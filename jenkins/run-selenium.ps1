@@ -1,0 +1,81 @@
+<#
+Runs the Selenium suite against freshly started servers (the Jenkins "Test" stage).
+
+  1. Creates a Python venv (.ci-venv) with the backend + test dependencies.
+  2. Starts the FastAPI backend on :8000 and the built Next.js frontend on :3000.
+  3. Waits until both respond, then runs pytest with headless Chrome.
+  4. Always stops both servers. Server output is written to logs\.
+
+Prerequisites: `npm run build` already ran in ai_investment_platform\, and the backend's
+env vars are set (Jenkins injects them; locally backend\.env is loaded instead).
+Set $env:PYTHON to a python.exe path if `python` isn't on PATH (e.g. Jenkins service).
+
+Run locally from the repo root:  powershell -ExecutionPolicy Bypass -File jenkins\run-selenium.ps1
+#>
+# "Continue", not "Stop": in Windows PowerShell 5.1, native tools writing to stderr (pip warnings)
+# would otherwise abort the script. Failures are checked explicitly via $LASTEXITCODE.
+$ErrorActionPreference = "Continue"
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+Set-Location $root
+$logs = Join-Path $root "logs"
+New-Item -ItemType Directory -Force $logs | Out-Null
+
+function Wait-Http([string]$url, $proc, [int]$seconds) {
+  $deadline = (Get-Date).AddSeconds($seconds)
+  while ((Get-Date) -lt $deadline) {
+    if ($proc.HasExited) { throw "Server for $url exited early. See logs\." }
+    try { Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 5 | Out-Null; return }
+    catch { if ($_.Exception.Response) { return } }   # any HTTP status means the server is up
+    Start-Sleep -Seconds 2
+  }
+  throw "Timed out after ${seconds}s waiting for $url"
+}
+
+$backend = $null; $frontend = $null; $exitCode = 1
+try {
+  # 1. Python environment (venv is reused between builds; pip skips what's installed)
+  $python = if ($env:PYTHON) { $env:PYTHON } else { "python" }
+  $venvPy = Join-Path $root ".ci-venv\Scripts\python.exe"
+  if (-not (Test-Path $venvPy)) {
+    Write-Host "Creating venv with $python ..."
+    & $python -m venv .ci-venv
+    if ($LASTEXITCODE) { throw "Could not create venv. Is Python installed? Set PYTHON to python.exe's full path." }
+  }
+  & $venvPy -m pip install --quiet --disable-pip-version-check -r backend\requirements.txt -r testing_scripts\requirements.txt
+  if ($LASTEXITCODE) { throw "pip install failed" }
+
+  # 2. Start servers (refuse if something else, e.g. your dev servers, already holds the ports)
+  foreach ($port in 3000, 8000) {
+    if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
+      throw "Port $port is already in use. Stop whatever is running on it and re-run."
+    }
+  }
+  Write-Host "Starting backend (:8000) and frontend (:3000) ..."
+  $backend = Start-Process $venvPy -ArgumentList "-m", "uvicorn", "main:app", "--port", "8000" `
+    -WorkingDirectory (Join-Path $root "backend") -NoNewWindow -PassThru `
+    -RedirectStandardOutput "$logs\backend.out.log" -RedirectStandardError "$logs\backend.err.log"
+  $frontend = Start-Process "cmd.exe" -ArgumentList "/c", "npm start" `
+    -WorkingDirectory (Join-Path $root "ai_investment_platform") -NoNewWindow -PassThru `
+    -RedirectStandardOutput "$logs\frontend.out.log" -RedirectStandardError "$logs\frontend.err.log"
+
+  Wait-Http "http://127.0.0.1:8000/health" $backend 90
+  Wait-Http "http://localhost:3000/" $frontend 90
+  Write-Host "Both servers are up."
+
+  # 3. Run the tests (headless: the Jenkins service has no desktop to open a window on)
+  $env:HEADLESS = "1"
+  & $venvPy -m pytest testing_scripts -v
+  $exitCode = $LASTEXITCODE
+}
+catch {
+  Write-Host "ERROR: $_"
+  $exitCode = 1
+}
+finally {
+  # 4. Stop servers, including child processes (npm -> node)
+  foreach ($p in $backend, $frontend) {
+    if ($p -and -not $p.HasExited) { taskkill /T /F /PID $p.Id *> $null }
+  }
+  Write-Host "Servers stopped."
+}
+exit $exitCode
