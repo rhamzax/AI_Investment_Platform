@@ -1,6 +1,7 @@
-// CI pipeline: triggered by a push to main (GitHub webhook).
-// Stages: Build -> Test -> Docker Build -> Docker Push. A failing stage stops
-// the pipeline, so only builds whose tests pass get pushed to Docker Hub.
+// CI/CD pipeline: triggered by a push to main (GitHub webhook).
+// Stages: Build -> Test -> Docker Build -> Docker Push -> Terraform (EC2) ->
+// Ansible (Docker + k3s) -> Run Container -> Kubernetes. A failing stage stops
+// the pipeline, so only builds whose tests pass get pushed and deployed.
 pipeline {
   agent any
 
@@ -134,6 +135,13 @@ pipeline {
       steps {
         runAnsible('run-container.yml')
         echo "Container running at http://${env.SERVER_IP}"
+      }
+    }
+
+    stage('Kubernetes Orchestration') {
+      steps {
+        runAnsible('deploy-automation.yml')
+        echo "Kubernetes app at http://${env.SERVER_IP}:<NodePort shown in the services output above>"
       }
     }
   }
