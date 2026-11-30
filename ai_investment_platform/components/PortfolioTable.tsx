@@ -57,7 +57,7 @@ function ValueCell({ position, price }: { position: Position; price: DailyPrice 
   return (
     <div className="min-w-28 text-right">
       <p className="text-sm font-medium">
-        ${marketValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+        ${marketValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}
       </p>
       <p className={`text-xs ${gainPct >= 0 ? "text-good" : "text-critical"}`}>
         {gainPct >= 0 ? "+" : ""}
@@ -197,7 +197,7 @@ export function PortfolioTable({
                 {companyNames[position.ticker] ?? position.ticker}
               </p>
               <p className="text-xs text-ink-muted">
-                {position.shares} sh · ${position.cost_basis.toLocaleString()} avg
+                {position.shares} sh · ${position.cost_basis.toLocaleString("en-US")} avg
               </p>
             </Link>
 

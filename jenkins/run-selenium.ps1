@@ -11,7 +11,13 @@ env vars are set (Jenkins injects them; locally backend\.env is loaded instead).
 Set $env:PYTHON to a python.exe path if `python` isn't on PATH (e.g. Jenkins service).
 
 Run locally from the repo root:  powershell -ExecutionPolicy Bypass -File jenkins\run-selenium.ps1
+  -Tests <path>   run only these tests, e.g. -Tests testing_scripts\test_1.py (default: all)
+  -ShowBrowser    open a visible Chrome window instead of headless (local runs only)
 #>
+param(
+  [string]$Tests = "testing_scripts",
+  [switch]$ShowBrowser
+)
 # "Continue", not "Stop": in Windows PowerShell 5.1, native tools writing to stderr (pip warnings)
 # would otherwise abort the script. Failures are checked explicitly via $LASTEXITCODE.
 $ErrorActionPreference = "Continue"
@@ -72,8 +78,8 @@ try {
   Write-Host "Both servers are up."
 
   # 3. Run the tests (headless: the Jenkins service has no desktop to open a window on)
-  $env:HEADLESS = "1"
-  & $venvPy -m pytest testing_scripts -v
+  if ($ShowBrowser) { $env:HEADLESS = $null } else { $env:HEADLESS = "1" }
+  & $venvPy -m pytest $Tests -v
   $exitCode = $LASTEXITCODE
 }
 catch {

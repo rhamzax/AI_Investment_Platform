@@ -53,8 +53,11 @@ def test_add_position(driver, wait, base_url, db):
 
     try:
         add_position(driver, wait)
-    finally:
         remove_position(driver, wait)
+    finally:
+        # Backstop: if the test failed before the row showed up, the UI
+        # cleanup can't click its remove button, so delete it directly.
+        remove_positions(db, TICKER)
 
 
 def add_position(driver, wait):

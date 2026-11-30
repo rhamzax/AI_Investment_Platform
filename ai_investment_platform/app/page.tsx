@@ -85,11 +85,11 @@ export default async function PortfolioPage() {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile
             label="Market value"
-            value={`$${totalMarketValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+            value={`$${totalMarketValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
           />
           <StatTile
             label="Total cost basis"
-            value={`$${totalCostBasis.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+            value={`$${totalCostBasis.toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
           />
           <StatTile label="Positions" value={String(positions.length)} />
           <StatTile

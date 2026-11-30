@@ -57,11 +57,11 @@ def test_refresh_prices(driver, wait, base_url, db, hold_position):
     # The most recent trading day, formatted the same way the UI formats it.
     latest = latest_trading_day(held_tickers(db))
     latest_subtitle = driver.execute_script(
-        "return new Date(arguments[0] + 'T00:00:00').toLocaleDateString()", latest
+        "return new Date(arguments[0] + 'T00:00:00').toLocaleDateString('en-US')", latest
     )
     latest_chart = driver.execute_script(
         "return new Date(arguments[0] + 'T00:00:00')"
-        ".toLocaleDateString(undefined, {month: 'short', day: 'numeric'})",
+        ".toLocaleDateString('en-US', {month: 'short', day: 'numeric'})",
         latest,
     )
 
