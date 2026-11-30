@@ -32,11 +32,37 @@ def driver():
     options = webdriver.ChromeOptions()
     if os.environ.get("HEADLESS") == "1":
         options.add_argument("--headless=new")
+        # CI (Jenkins) runs Chrome as the LocalSystem service account, where
+        # Chrome's sandbox can't be set up and page loads hang forever.
+        # Safe here because the browser only visits localhost.
+        options.add_argument("--no-sandbox")
+        options.add_argument("--disable-dev-shm-usage")
+        options.add_argument("--disable-gpu")
     options.add_argument("--window-size=1400,1000")
 
     drv = webdriver.Chrome(options=options)
+    # Fail a stuck page load after 30s instead of hanging ~5 min per test.
+    drv.set_page_load_timeout(30)
+
+    # driver.get() returns once the HTML loads, but React attaches click
+    # handlers a moment later (hydration). Clicks before then are silently
+    # lost, so every page load also waits until React has taken over.
+    load_page = drv.get
+
+    def get_and_wait_for_react(url):
+        load_page(url)
+        WebDriverWait(drv, 15).until(lambda d: d.execute_script(HYDRATED_JS))
+
+    drv.get = get_and_wait_for_react
     yield drv
     drv.quit()
+
+
+# True once React has attached its props to every button and link on the page.
+HYDRATED_JS = """
+const els = [...document.querySelectorAll('button, a')];
+return els.length > 0 && els.every(el => Object.keys(el).some(k => k.startsWith('__reactProps')));
+"""
 
 
 @pytest.fixture
