@@ -90,6 +90,10 @@ pipeline {
         bat 'powershell -NoProfile -Command "$env:DOCKERHUB_PSW | docker login -u $env:DOCKERHUB_USR --password-stdin; exit $LASTEXITCODE"'
         bat 'docker push %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER%'
         bat 'docker push %DOCKERHUB_USR%/%IMAGE_NAME%:latest'
+        script {
+          // Read by the deploy stages; the server pulls this tag from Docker Hub.
+          env.FULL_IMAGE = "${DOCKERHUB_USR}/${IMAGE_NAME}:${BUILD_NUMBER}"
+        }
       }
       post {
         always {
@@ -119,5 +123,20 @@ pipeline {
         echo "EC2 server public IP: ${env.SERVER_IP}"
       }
     }
+
+    stage('Ansible: Configure Server') {
+      steps {
+        runAnsible('configure.yml')
+      }
+    }
+  }
+}
+
+// Ansible doesn't run on Windows, so run it in a Linux container with the
+// ansible/ folder mounted at /work. SERVER_IP and IMAGE are passed via -e.
+// The SSH key (ansible/key.pem) is written by Terraform in stage 5.
+def runAnsible(String playbook) {
+  withEnv(["IMAGE=${env.FULL_IMAGE}"]) {
+    bat "docker run --rm -v \"%WORKSPACE%\\ansible:/work\" -e SERVER_IP -e IMAGE python:3.12-slim sh /work/run.sh ${playbook}"
   }
 }
