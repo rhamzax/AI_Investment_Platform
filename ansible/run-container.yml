@@ -3,6 +3,25 @@
   become: true
   name: Run Web Application as a Docker Container on Target Node
   tasks:
+    - name: Copy backend API keys to the server (root-only)
+      copy:
+        src: backend.env
+        dest: /root/backend.env
+        mode: "0600"
+
+    - name: Remove old backend container if it exists
+      shell: docker rm -f backend-container || true
+
+    - name: Run the backend container (host port 8000 -> container port 8000)
+      shell: docker run -d --name backend-container --restart unless-stopped -p 8000:8000 --env-file /root/backend.env {{ backend_image }}
+
+    # Docker keeps the values in the container; the file isn't needed anymore.
+    # (Also stops deploy-k8s-app.sh from loading backend keys into the frontend pods.)
+    - name: Delete the API key file from the server
+      file:
+        path: /root/backend.env
+        state: absent
+
     - name: Remove old container if it exists
       shell: docker rm -f web-project-container || true
 

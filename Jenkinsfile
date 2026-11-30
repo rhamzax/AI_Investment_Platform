@@ -61,6 +61,10 @@ pipeline {
         // "Username with password" credential: sets DOCKERHUB_USR / DOCKERHUB_PSW.
         // Scoped to the Docker stages so earlier stages never see the password.
         DOCKERHUB = credentials('dockerhub')
+        // The deployed frontend calls the backend container on the EC2 server
+        // (the Test stage keeps using its own localhost backend).
+        // shortcut: the server's current IP; update it if the server is recreated.
+        NEXT_PUBLIC_TRIGGER_API_URL = 'http://3.23.129.7:8000'
       }
       steps {
         // Fails fast with a clear message if Docker Desktop isn't running.
@@ -78,6 +82,8 @@ pipeline {
               .
           """
         }
+        // Backend API image: no secrets inside, they're passed at run time.
+        bat 'docker build -t %DOCKERHUB_USR%/%IMAGE_NAME%-backend:%BUILD_NUMBER% backend'
       }
     }
 
@@ -91,16 +97,18 @@ pipeline {
         bat 'powershell -NoProfile -Command "$env:DOCKERHUB_PSW | docker login -u $env:DOCKERHUB_USR --password-stdin; exit $LASTEXITCODE"'
         bat 'docker push %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER%'
         bat 'docker push %DOCKERHUB_USR%/%IMAGE_NAME%:latest'
+        bat 'docker push %DOCKERHUB_USR%/%IMAGE_NAME%-backend:%BUILD_NUMBER%'
         script {
-          // Read by the deploy stages; the server pulls this tag from Docker Hub.
+          // Read by the deploy stages; the server pulls these tags from Docker Hub.
           env.FULL_IMAGE = "${DOCKERHUB_USR}/${IMAGE_NAME}:${BUILD_NUMBER}"
+          env.BACKEND_IMAGE = "${DOCKERHUB_USR}/${IMAGE_NAME}-backend:${BUILD_NUMBER}"
         }
       }
       post {
         always {
           bat 'docker logout'
           // Free disk space: the pushed tags live on Docker Hub now.
-          bat 'docker image rm %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER% %DOCKERHUB_USR%/%IMAGE_NAME%:latest || exit 0'
+          bat 'docker image rm %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER% %DOCKERHUB_USR%/%IMAGE_NAME%:latest %DOCKERHUB_USR%/%IMAGE_NAME%-backend:%BUILD_NUMBER% || exit 0'
         }
       }
     }
@@ -132,9 +140,27 @@ pipeline {
     }
 
     stage('Run Container') {
+      // Backend API keys, written to a temporary env file for the server.
+      environment {
+        SUPABASE_URL          = credentials('supabase-url')
+        SUPABASE_SECRET_KEY   = credentials('supabase-secret-key')
+        GEMINI_API_KEY        = credentials('gemini-api-key')
+        FRED_API_KEY          = credentials('fred-api-key')
+        FINNHUB_API_KEY       = credentials('finnhub-api-key')
+        ALPHA_VANTAGE_API_KEY = credentials('alpha-vantage-api-key')
+        SEC_EDGAR_USER_AGENT  = credentials('sec-edgar-user-agent')
+      }
       steps {
-        runAnsible('run-container.yml')
-        echo "Container running at http://${env.SERVER_IP}"
+        script {
+          try {
+            bat 'powershell -NoProfile -ExecutionPolicy Bypass -File jenkins\\write-backend-env.ps1'
+            runAnsible('run-container.yml')
+          } finally {
+            // Never leave the API keys lying in the workspace.
+            bat 'del /F /Q ansible\\backend.env 2>nul & exit 0'
+          }
+        }
+        echo "Container running at http://${env.SERVER_IP} (backend API at http://${env.SERVER_IP}:8000)"
       }
     }
 
@@ -148,10 +174,10 @@ pipeline {
 }
 
 // Ansible doesn't run on Windows, so run it in a Linux container with the
-// ansible/ folder mounted at /work. SERVER_IP and IMAGE are passed via -e.
+// ansible/ folder mounted at /work. SERVER_IP and the image names are passed via -e.
 // The SSH key (ansible/key.pem) is written by Terraform in stage 5.
 def runAnsible(String playbook) {
   withEnv(["IMAGE=${env.FULL_IMAGE}"]) {
-    bat "docker run --rm -v \"%WORKSPACE%\\ansible:/work\" -e SERVER_IP -e IMAGE python:3.12-slim sh /work/run.sh ${playbook}"
+    bat "docker run --rm -v \"%WORKSPACE%\\ansible:/work\" -e SERVER_IP -e IMAGE -e BACKEND_IMAGE python:3.12-slim sh /work/run.sh ${playbook}"
   }
 }
