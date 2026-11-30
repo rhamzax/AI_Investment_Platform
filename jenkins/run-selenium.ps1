@@ -34,9 +34,18 @@ function Wait-Http([string]$url, $proc, [int]$seconds) {
 $backend = $null; $frontend = $null; $exitCode = 1
 try {
   # 1. Python environment (venv is reused between builds; pip skips what's installed)
-  $python = if ($env:PYTHON) { $env:PYTHON } else { "python" }
   $venvPy = Join-Path $root ".ci-venv\Scripts\python.exe"
   if (-not (Test-Path $venvPy)) {
+    # Find Python: $env:PYTHON, then PATH, then standard install folders. The Jenkins service
+    # (LocalSystem) doesn't see per-user installs on PATH, hence the folder search.
+    $python = $env:PYTHON
+    if (-not $python -and (Get-Command python -ErrorAction SilentlyContinue)) { $python = "python" }
+    if (-not $python) {
+      $python = @(Get-ChildItem "C:\Users\*\AppData\Local\Programs\Python\Python3*\python.exe",
+                                "C:\Program Files\Python3*\python.exe" -ErrorAction SilentlyContinue |
+                  Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName)[0]
+    }
+    if (-not $python) { throw "Python not found. Install it, or set a PYTHON env var to python.exe's full path." }
     Write-Host "Creating venv with $python ..."
     & $python -m venv .ci-venv
     if ($LASTEXITCODE) { throw "Could not create venv. Is Python installed? Set PYTHON to python.exe's full path." }
