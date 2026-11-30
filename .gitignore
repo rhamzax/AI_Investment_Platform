@@ -5,3 +5,8 @@ __pycache__/
 # Jenkins test stage (jenkins/run-selenium.ps1)
 .ci-venv/
 logs/
+
+# Deploy stages (terraform/, ansible/)
+terraform/.terraform/
+terraform/*.tfstate*
+ansible/key.pem

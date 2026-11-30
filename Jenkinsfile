@@ -5,7 +5,7 @@ pipeline {
   agent any
 
   options {
-    timeout(time: 45, unit: 'MINUTES')    // kill hung builds
+    timeout(time: 60, unit: 'MINUTES')    // kill hung builds
     buildDiscarder(logRotator(numToKeepStr: '20'))
   }
 
@@ -97,6 +97,26 @@ pipeline {
           // Free disk space: the pushed tags live on Docker Hub now.
           bat 'docker image rm %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER% %DOCKERHUB_USR%/%IMAGE_NAME%:latest || exit 0'
         }
+      }
+    }
+
+    stage('Terraform: Deploy Server') {
+      environment {
+        AWS_ACCESS_KEY_ID     = credentials('aws-access-key-id')
+        AWS_SECRET_ACCESS_KEY = credentials('aws-secret-access-key')
+      }
+      steps {
+        dir('terraform') {
+          bat 'terraform version'
+          bat 'terraform init -input=false -no-color'
+          // Local state in the workspace: reruns find the existing server and change nothing.
+          bat 'terraform apply -auto-approve -input=false -no-color'
+          script {
+            // "@" stops bat echoing the command into the captured output.
+            env.SERVER_IP = bat(script: '@terraform output -raw public_ip', returnStdout: true).trim()
+          }
+        }
+        echo "EC2 server public IP: ${env.SERVER_IP}"
       }
     }
   }
