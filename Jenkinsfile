@@ -129,6 +129,13 @@ pipeline {
         runAnsible('configure.yml')
       }
     }
+
+    stage('Run Container') {
+      steps {
+        runAnsible('run-container.yml')
+        echo "Container running at http://${env.SERVER_IP}"
+      }
+    }
   }
 }
 

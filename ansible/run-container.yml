@@ -1,0 +1,17 @@
+---
+- hosts: test
+  become: true
+  name: Run Web Application as a Docker Container on Target Node
+  tasks:
+    - name: Remove old container if it exists
+      shell: docker rm -f web-project-container || true
+
+    - name: Run the app container (host port 80 -> container port 3000)
+      shell: docker run -d --name web-project-container -p 80:3000 {{ image }}
+
+    - name: Show running containers
+      shell: docker ps
+      register: container_output
+
+    - name: Output container logs
+      debug: msg="{{ container_output.stdout_lines }}"
