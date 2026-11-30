@@ -1,0 +1,15 @@
+# Rebuilt inside the image
+node_modules
+.next
+
+# Local env files: build args are passed explicitly instead
+.env*
+
+# Not needed in the image
+.git
+*.log
+README.md
+AGENTS.md
+CLAUDE.md
+Dockerfile
+.dockerignore

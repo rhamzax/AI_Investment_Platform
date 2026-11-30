@@ -1,5 +1,6 @@
 // CI pipeline: triggered by a push to main (GitHub webhook).
-// Stages so far: Build, Test. Next: Docker build, Docker push.
+// Stages: Build -> Test -> Docker Build -> Docker Push. A failing stage stops
+// the pipeline, so only builds whose tests pass get pushed to Docker Hub.
 pipeline {
   agent any
 
@@ -15,6 +16,9 @@ pipeline {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = credentials('supabase-publishable-key')
     NEXT_PUBLIC_TRIGGER_API_URL          = credentials('trigger-api-url')
     NEXT_TELEMETRY_DISABLED              = '1'
+
+    // Pushed to Docker Hub as <dockerhub username>/ai-investment-platform.
+    IMAGE_NAME = 'ai-investment-platform'
   }
 
   stages {
@@ -47,6 +51,51 @@ pipeline {
         always {
           // Server output, downloadable from the build page (useful when a test fails).
           archiveArtifacts artifacts: 'logs/*.log, logs/*.png', allowEmptyArchive: true
+        }
+      }
+    }
+
+    stage('Docker Build') {
+      environment {
+        // "Username with password" credential: sets DOCKERHUB_USR / DOCKERHUB_PSW.
+        // Scoped to the Docker stages so earlier stages never see the password.
+        DOCKERHUB = credentials('dockerhub')
+      }
+      steps {
+        // Fails fast with a clear message if Docker Desktop isn't running.
+        bat 'docker version'
+        dir('ai_investment_platform') {
+          // "--build-arg NAME" (no value) reads NAME from the environment, so the
+          // values never appear on the command line or in the console log.
+          bat """
+            docker build ^
+              --build-arg NEXT_PUBLIC_SUPABASE_URL ^
+              --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ^
+              --build-arg NEXT_PUBLIC_TRIGGER_API_URL ^
+              -t %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER% ^
+              -t %DOCKERHUB_USR%/%IMAGE_NAME%:latest ^
+              .
+          """
+        }
+      }
+    }
+
+    stage('Docker Push') {
+      environment {
+        DOCKERHUB = credentials('dockerhub')
+      }
+      steps {
+        // Password goes in via stdin, never on the command line. PowerShell
+        // rather than "echo |" so special characters in the password are safe.
+        bat 'powershell -NoProfile -Command "$env:DOCKERHUB_PSW | docker login -u $env:DOCKERHUB_USR --password-stdin; exit $LASTEXITCODE"'
+        bat 'docker push %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER%'
+        bat 'docker push %DOCKERHUB_USR%/%IMAGE_NAME%:latest'
+      }
+      post {
+        always {
+          bat 'docker logout'
+          // Free disk space: the pushed tags live on Docker Hub now.
+          bat 'docker image rm %DOCKERHUB_USR%/%IMAGE_NAME%:%BUILD_NUMBER% %DOCKERHUB_USR%/%IMAGE_NAME%:latest || exit 0'
         }
       }
     }

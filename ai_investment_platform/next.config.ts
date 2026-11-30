@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname),
   },
+  // The Docker image (see Dockerfile) sets this to get a self-contained
+  // .next/standalone server with only the node_modules files it needs.
+  // Regular builds (local, Jenkins Build/Test stages) keep using `next start`.
+  output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
 };
 
 export default nextConfig;
