@@ -16,6 +16,7 @@ import json
 import os
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -113,6 +114,9 @@ def seed_thesis(db):
             "summary": text.format("summary"),
             "bull_thesis_id": ids["bull"],
             "bear_thesis_id": ids["bear"],
+            # Backdated so the page's "new memo since my click" check (browser
+            # clock) can't mistake it for the regenerated one on a slow clock.
+            "created_at": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),
         }).execute().data
         memo_ids.append(memo[0]["id"])
 
