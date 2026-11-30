@@ -1,10 +1,13 @@
 """
 Test case 3: Generating a thesis and confirming a thesis is generated.
 
-Precondition: TICKER is on the holdings page and has no thesis yet.
+Precondition: TICKER is on the holdings page and has no thesis yet. The
+test setup adds the position if needed and deletes TICKER's existing theses.
 """
 
 import re
+
+from conftest import clear_theses
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
@@ -27,7 +30,11 @@ BULL_CASE = (By.XPATH, "//h3[normalize-space()='Bull Case']/ancestor::div[contai
 BEAR_CASE = (By.XPATH, "//h3[normalize-space()='Bear Case']/ancestor::div[contains(@class, 'rounded-2xl')][1]//p")
 
 
-def test_generate_thesis(driver, wait, base_url):
+def test_generate_thesis(driver, wait, base_url, db, hold_position):
+
+    # Setup: the ticker is held and has no thesis yet.
+    hold_position(TICKER)
+    clear_theses(db, TICKER)
 
     # Click on the name of the ticker in the holdings table.
     driver.get(base_url)

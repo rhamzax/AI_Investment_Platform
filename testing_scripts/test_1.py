@@ -2,11 +2,14 @@
 Test case 1: Adding a new position to the watchlist and confirming its price
 is fetched immediately and it's ready to have a thesis generated.
 
-Precondition: TICKER is not already on the holdings page. The test removes
-the position again afterwards, so it can be re-run.
+Precondition: TICKER is not already on the holdings page. The test setup
+removes any existing TICKER position first, and the test removes the one it
+adds afterwards, so it can be re-run.
 """
 
 import re
+
+from conftest import remove_positions
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
@@ -38,7 +41,10 @@ def remove_position(driver, wait):
     wait.until(EC.invisibility_of_element_located(TICKER_LINK))
 
 
-def test_add_position(driver, wait, base_url):
+def test_add_position(driver, wait, base_url, db):
+
+    # Setup: the ticker isn't already held.
+    remove_positions(db, TICKER)
 
     # Precondition check: the ticker isn't already held.
     driver.get(base_url)

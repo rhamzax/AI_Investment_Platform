@@ -1,2 +1,6 @@
 selenium>=4.20
 pytest>=8.0
+# Test data setup (conftest.py) and the expected price date (test_2.py)
+supabase>=2.10.0
+python-dotenv>=1.0.0
+yfinance>=0.2.0

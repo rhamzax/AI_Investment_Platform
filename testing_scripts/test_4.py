@@ -2,7 +2,9 @@
 Test case 4: Regenerating a thesis and confirming a new and unique thesis
 is generated.
 
-Precondition: TICKER is on the holdings page and already has a thesis.
+Precondition: TICKER is on the holdings page and already has a thesis. The
+test setup adds the position if needed and seeds a placeholder thesis as the
+initial one, so this test doesn't depend on test_3 having run first.
 """
 
 import re
@@ -36,7 +38,11 @@ def read_thesis(wait) -> dict[str, str]:
     }
 
 
-def test_regenerate_thesis(driver, wait, base_url):
+def test_regenerate_thesis(driver, wait, base_url, hold_position, seed_thesis):
+
+    # Setup: the ticker is held and already has a thesis.
+    hold_position(TICKER)
+    seed_thesis(TICKER)
 
     # Click on the name of the ticker in the holdings table.
     driver.get(base_url)

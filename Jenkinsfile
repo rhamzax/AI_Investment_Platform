@@ -46,7 +46,7 @@ pipeline {
       post {
         always {
           // Server output, downloadable from the build page (useful when a test fails).
-          archiveArtifacts artifacts: 'logs/*.log', allowEmptyArchive: true
+          archiveArtifacts artifacts: 'logs/*.log, logs/*.png', allowEmptyArchive: true
         }
       }
     }
