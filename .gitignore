@@ -11,3 +11,4 @@ terraform/.terraform/
 terraform/*.tfstate*
 ansible/key.pem
 ansible/backend.env
+
