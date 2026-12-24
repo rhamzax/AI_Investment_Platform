@@ -38,7 +38,7 @@ export type CurvePoint = { date: string; strategy: number; spy: number }; // bot
 export type TradeRow = {
   ticker: string;
   entry_date: string;
-  exit_date: string;
+  exit_date: string | null; // null: still held at the end of the test, return is up to the last close
   return: number;
   reason: string;
 };

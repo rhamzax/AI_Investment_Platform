@@ -70,7 +70,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     ["Return, built on", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "seen"],
     ["Return, held out",(m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "held"],
     ["Biggest fall", (m) => signedPct(m.max_drawdown), "seen"],
-    ["Trades", (m) => String(m.trades), "seen"],
+    ["Trades closed", (m) => String(m.trades), "seen"],
     ["Win rate", (m) => orNone(m.win_rate, plainPct), "seen"],
     ["Sharpe ratio", (m) => orNone(m.sharpe, (n) => n.toFixed(2)), "seen"],
   ];
