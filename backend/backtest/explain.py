@@ -11,8 +11,11 @@ from strategy.spec import Comparison, FieldRef, Indicator, MaxHoldingDays, Strat
 def details(record: dict, spec: StrategySpec) -> dict:
     """GET /backtests/{id}/details: the daily curves and the workings behind the headline numbers."""
     d = record["days"]
-    return {"dates": d["dates"], "strategy": d["value"], "spy": d["spy"], "tickers": d["tickers"],
-            "split_date": d["split_date"], "max_positions": spec.max_positions, "workings": record["workings"]}
+    out = {"dates": d["dates"], "strategy": d["value"], "spy": d["spy"], "tickers": d["tickers"],
+           "split_date": d["split_date"], "max_positions": spec.max_positions, "workings": record["workings"]}
+    if "QQQ" in d.get("benchmarks", {}):  # older records and runs without QQQ leave the key out
+        out["qqq"] = d["benchmarks"]["QQQ"]
+    return out
 
 
 def _group(spec, k):
