@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-up: inspect a test day by day · Agentum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<style>
+/* Tokens copied from ai_investment_platform/app/globals.css. Dark is the default. */
+:root {
+  color-scheme: dark;
+  --surface-page: #101114; --surface-card: #1f2126; --surface-card-hover: #30333b;
+  --text-primary: #ffffff; --text-secondary: #a5a8b3; --border: #30333b;
+  --accent: #8ea4ff; --good: #45d99b; --critical: #ff8e70; --neutral-surface: #30333b;
+  --action: #2f55ff; --action-hover: #4a6bff; --action-ink: #ffffff;
+  --action-2: #22338a; --action-2-hover: #2c42ad; --action-2-ink: #ffffff;
+  --warning: #ffcd33; --warning-ink: #0c1130; --chart-line: #7f97ff;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-page: #ffffff; --surface-card: #eef2ff; --surface-card-hover: #dee7ff;
+  --text-primary: #0c1130; --text-secondary: #565b78; --border: #dee7ff;
+  --accent: #1735c9; --good: #08764a; --critical: #c02f17; --neutral-surface: #dee7ff;
+  --action: #2048ff; --action-hover: #1735c9;
+  --action-2: #dee7ff; --action-2-hover: #cad7ff; --action-2-ink: #1735c9; --chart-line: #2048ff;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-block: 24px 110px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--surface-page); color: var(--text-primary); font: 400 1rem/1.5 Jost, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, dl, dd, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sm { font-size: 0.875rem; }
+.muted { color: var(--text-secondary); }
+.num-t { font-variant-numeric: tabular-nums; }
+.good { color: var(--good); }
+.bad { color: var(--critical); }
+h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+
+/* Mock-up bar: not part of the app. */
+.mockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; border-bottom: 2px dashed var(--warning); font-size: 0.875rem; }
+.mockbar strong { color: var(--warning); font-weight: 600; letter-spacing: 0.04em; }
+.mockbar .grp { display: flex; gap: 8px; margin-inline-start: auto; flex-wrap: wrap; }
+.mockbar button { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: transparent; cursor: pointer; }
+.mockbar button[aria-pressed="true"] { background: var(--surface-card); border-color: var(--text-secondary); }
+
+/* The frame is the container, so "Phone, 390 px" really lays the page out at 390 px. */
+.frame { container: frame / inline-size; margin-inline: auto; }
+.frame.phone { max-width: 390px; border-inline: 1px solid var(--border); }
+.shell { display: grid; min-height: 100dvh; }
+.side { display: none; }
+.tabs { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface-page); border-top: 1px solid var(--border); }
+.tabs a, .side a { display: flex; align-items: center; min-height: 52px; color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; }
+.tabs a { justify-content: center; }
+.tabs a[aria-current], .side a[aria-current] { color: var(--text-primary); font-weight: 600; }
+.app { width: 100%; max-width: 72rem; margin-inline: auto; padding: 24px 24px 48px; display: grid; gap: 40px; min-width: 0; }
+@container frame (min-width: 900px) {
+  .shell { grid-template-columns: 224px minmax(0, 1fr); }
+  .side { display: block; position: sticky; top: 0; height: 100dvh; padding: 24px 16px; border-inline-end: 1px solid var(--border); }
+  .side .brand { font-weight: 600; font-size: 1.125rem; padding: 0 12px 16px; }
+  .side a { padding-inline: 12px; border-radius: 12px; min-height: 44px; }
+  .side a[aria-current] { background: var(--surface-card); }
+  .tabs { display: none; }
+  .app { padding: 40px 48px 64px; gap: 48px; }
+}
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; font-weight: 500; cursor: pointer; text-decoration: none; transition: background-color 150ms ease-out; }
+.btn.pri { background: var(--action); color: var(--action-ink); }
+.btn.sec { background: var(--action-2); color: var(--action-2-ink); }
+.btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.icon-btn { width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 0; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1; flex-shrink: 0; }
+@media (hover: hover) {
+  .btn.pri:hover { background: var(--action-hover); }
+  .btn.sec:not([aria-disabled="true"]):hover { background: var(--action-2-hover); }
+  .icon-btn:hover, .trow:hover { background: var(--surface-card-hover); }
+  .num:hover { text-decoration-color: currentColor; }
+}
+/* A number you can tap to see its sum. The dotted underline is the only hint, as in a footnote. */
+.num { background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-align: start; font-variant-numeric: tabular-nums; text-decoration: underline dotted 1.5px; text-decoration-color: var(--text-secondary); text-underline-offset: 6px; }
+.big { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.head .back { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; }
+.sim { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 8px; background: var(--neutral-surface); font-size: 0.875rem; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hls { display: grid; gap: 24px; }
+@container frame (min-width: 600px) { .hls { grid-template-columns: 1fr 1fr; } }
+.hl { display: grid; gap: 4px; }
+
+/* Inspect area: one column on a phone; chart on the left and the day beside it on a wide screen. */
+.inspect { display: grid; gap: 32px; }
+@container frame (min-width: 900px) {
+  .inspect { grid-template-columns: minmax(0, 1fr) 22rem; column-gap: 48px; }
+  .inspect > .main, .inspect > .stock { grid-column: 1; }
+  .inspect > .panel { grid-column: 2; grid-row: 1 / span 2; align-self: start; position: sticky; top: 24px; }
+}
+.readout { display: grid; gap: 8px; }
+.readout .val { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+figure { margin: 0; display: grid; gap: 12px; }
+.chart { display: block; width: 100%; height: 220px; border-radius: 16px; background: var(--surface-card); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: crosshair; }
+#stock { height: 260px; }
+@container frame (min-width: 900px) { .chart { height: 300px; } #stock { height: 320px; } }
+.ends { display: flex; justify-content: space-between; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 0.875rem; }
+.key li { display: flex; align-items: center; gap: 8px; }
+.key svg { flex-shrink: 0; }
+
+/* Chart drawing */
+.held { fill: var(--neutral-surface); }
+.svgtext { fill: var(--text-secondary); font: 500 13px Jost, system-ui, sans-serif; }
+.strat { fill: none; stroke: var(--chart-line); stroke-width: 3; stroke-linejoin: round; }
+.spy { fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-dasharray: 6 5; }
+.rsi { fill: none; stroke: var(--text-primary); stroke-width: 1.5; }
+.thr { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 4 4; }
+.cur { stroke: var(--text-primary); stroke-width: 1.5; }
+.hov { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; }
+.m-buy { fill: var(--text-primary); stroke: var(--surface-card); stroke-width: 2; }
+.m-sell { fill: var(--surface-card); stroke: var(--text-primary); stroke-width: 2.5; }
+.dot { stroke: var(--surface-card); stroke-width: 2; }
+.dot.s { fill: var(--chart-line); }
+.dot.p { fill: var(--text-primary); }
+
+/* Day panel */
+.panel { display: grid; gap: 16px; padding: 20px; border-radius: 20px; background: var(--surface-card); }
+.dp-top { display: flex; align-items: center; gap: 4px; margin: -8px -8px 0; }
+.dp-top h2 { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.dp-top h2:focus { outline: none; }
+.dp-top h2:focus-visible { outline: 3px solid var(--accent); }
+.what { display: grid; gap: 8px; }
+.what h3 { display: flex; align-items: center; gap: 8px; }
+.what h3 svg { flex-shrink: 0; }
+.sumline { font-variant-numeric: tabular-nums; }
+.held-list { display: grid; border-top: 1px solid var(--border); }
+.held-list div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.held-list dt { color: var(--text-secondary); }
+.held-list dd { font-variant-numeric: tabular-nums; text-align: end; }
+.held-list .total dd, .held-list .total dt { color: var(--text-primary); font-weight: 600; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.below { display: grid; gap: 40px; }
+@container frame (min-width: 900px) { .below { grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); column-gap: 48px; } }
+section.block { display: grid; gap: 12px; align-content: start; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 4px 0; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+thead th { font-size: 0.875rem; color: var(--text-secondary); font-weight: 600; text-align: end; padding-block: 8px; }
+tbody th { text-align: start; font-weight: 400; color: var(--text-secondary); padding-inline-end: 12px; }
+td { text-align: end; padding-inline-start: 12px; }
+td .num { text-align: end; }
+.warn { display: grid; gap: 8px; padding: 20px; border-radius: 20px; background: var(--warning); color: var(--warning-ink); }
+.warn ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 6px; }
+.trow { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; margin-inline: -12px; width: calc(100% + 24px); border: 0; border-radius: 12px; background: transparent; text-align: start; cursor: pointer; }
+.trades li + li { border-top: 1px solid var(--border); }
+
+/* Overnight and other states */
+.variants { display: grid; gap: 24px; }
+@container frame (min-width: 900px) { .variants { grid-template-columns: 22rem minmax(0, 1fr); column-gap: 48px; } }
+.states { display: grid; gap: 16px; }
+@container frame (min-width: 600px) { .states { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.state { display: grid; gap: 12px; align-content: start; padding: 20px; border-radius: 20px; background: var(--surface-card); }
+.state .label { font-size: 0.875rem; color: var(--text-secondary); }
+.skel { height: 14px; border-radius: 7px; background: var(--neutral-surface); }
+.skel.tall { height: 96px; border-radius: 12px; }
+.pulse { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+.foot { border-top: 1px solid var(--border); padding-top: 16px; }
+
+/* How it is worked out */
+dialog { width: calc(100% - 32px); max-width: 28rem; padding: 24px; border: 0; border-radius: 20px; background: var(--surface-card); color: var(--text-primary); overscroll-behavior: contain; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+dialog[open] { animation: up 200ms ease-out both; }
+@keyframes up { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 600px) { dialog { margin: auto 0 0; width: 100%; max-width: none; border-radius: 20px 20px 0 0; padding-bottom: 32px; } }
+.dlg { display: grid; gap: 16px; }
+.dlg .sum { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4; padding: 16px; border-radius: 12px; background: var(--surface-page); }
+.dlg dl div { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.dlg dt { color: var(--text-secondary); font-size: 0.875rem; }
+.dlg dd { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+
+<div class="mockbar">
+  <strong>MOCK-UP</strong>
+  <span>M1-23 · inspect a test day by day. Made-up test. Prices are close to real 2024 prices, not exact.</span>
+  <div class="grp">
+    <button type="button" id="wPhone" aria-pressed="false">Phone, 390 px</button>
+    <button type="button" id="wFull" aria-pressed="true">Full width</button>
+    <button type="button" id="theme">Switch to light</button>
+  </div>
+</div>
+
+<div class="frame" id="frame">
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <p class="brand">Agentum</p>
+    <a href="#">Home</a>
+    <a href="#">New test</a>
+    <a href="#" aria-current="page">Strategies</a>
+    <a href="#">Holdings</a>
+    <a href="#">Explore</a>
+  </nav>
+
+  <main class="app">
+    <header class="head">
+      <div>
+        <a class="back" href="#"><span aria-hidden="true">‹&nbsp;</span>Strategies</a>
+        <h1>AAPL dip buyer · version 2</h1>
+        <p class="sm muted">Buys AAPL when RSI(14) closes below 30. Sells when it closes above 55. $100,000 start, 2 Jan to 31 Dec 2024.</p>
+        <p class="sim">Simulated results, not investment advice</p>
+      </div>
+      <a class="btn pri" href="#">Edit rules</a>
+    </header>
+
+    <section aria-label="Returns" class="hls" id="headlines"></section>
+
+    <div class="inspect">
+      <section class="main" aria-labelledby="main-h">
+        <h2 id="main-h" class="sr">Value of $100,000, day by day</h2>
+        <div class="readout">
+          <p class="sm muted num-t" id="ro-date"></p>
+          <div class="pair">
+            <div>
+              <p class="sm muted">Your strategy</p>
+              <p class="val" id="ro-s"></p>
+              <p class="sm num-t" id="ro-sc"></p>
+            </div>
+            <div>
+              <p class="sm muted">SPY, same $100,000</p>
+              <p class="val" id="ro-p"></p>
+              <p class="sm num-t" id="ro-pc"></p>
+            </div>
+          </div>
+          <p class="sm muted" id="ro-gap"></p>
+        </div>
+        <figure style="margin-top:16px">
+          <svg id="main" class="chart" tabindex="0" role="slider" aria-label="Day on the value chart" aria-valuemin="0"></svg>
+          <div class="ends sm muted num-t"><span>2 Jan 2024</span><span>31 Dec 2024</span></div>
+          <figcaption class="grid">
+            <ul class="key" aria-label="Chart key">
+              <li><svg width="28" height="6" aria-hidden="true"><line x1="0" y1="3" x2="28" y2="3" class="strat"/></svg>Strategy</li>
+              <li><svg width="28" height="6" aria-hidden="true"><line x1="0" y1="3" x2="28" y2="3" class="spy"/></svg>SPY</li>
+              <li><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" class="m-buy"/></svg>Bought</li>
+              <li><svg width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" class="m-sell"/></svg>Sold</li>
+              <li class="muted">Shaded: held-out dates</li>
+            </ul>
+            <p class="sm muted" style="margin-top:8px">Drag across the chart or tap a day. With a keyboard, use the arrow keys.</p>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="panel" aria-labelledby="dp-h">
+        <div class="dp-top">
+          <button type="button" class="icon-btn" id="prevDay" aria-label="Previous day"><span aria-hidden="true">‹</span></button>
+          <h2 id="dp-h" tabindex="-1"></h2>
+          <button type="button" class="icon-btn" id="nextDay" aria-label="Next day"><span aria-hidden="true">›</span></button>
+        </div>
+        <div class="what" id="dp-what"></div>
+        <div>
+          <p class="sm muted" style="margin-bottom:4px">At the close</p>
+          <dl class="held-list" id="dp-held"></dl>
+        </div>
+        <div class="row2">
+          <button type="button" class="btn sec" id="prevT"><span aria-hidden="true">‹</span> Previous trade</button>
+          <button type="button" class="btn sec" id="nextT">Next trade <span aria-hidden="true">›</span></button>
+        </div>
+        <p role="status" class="sr" id="status"></p>
+      </section>
+
+      <section class="stock" aria-labelledby="stock-h">
+        <div style="display:grid;gap:4px;margin-bottom:12px">
+          <h2 id="stock-h">AAPL and the number the rule uses</h2>
+          <p class="sm muted num-t" id="ro-stock"></p>
+        </div>
+        <figure>
+          <svg id="stock" class="chart" tabindex="0" role="slider" aria-label="Day on the AAPL chart" aria-valuemin="0"></svg>
+          <p class="sm muted">Top: AAPL closing price. Bottom: RSI(14), with the buy level at 30 and the sell level at 55. The markers are the same trades as above.</p>
+        </figure>
+      </section>
+    </div>
+
+    <div class="below">
+      <section class="block" aria-labelledby="numbers-h">
+        <h2 id="numbers-h">The numbers</h2>
+        <p class="sm muted">Tap any number to see how it is worked out.</p>
+        <table id="numbers">
+          <caption class="sr">Key numbers for the built-on and held-out dates</caption>
+        </table>
+      </section>
+      <div class="grid" style="display:grid;gap:40px;align-content:start">
+        <section class="warn" aria-labelledby="warn-h">
+          <h2 id="warn-h">Warnings</h2>
+          <ul id="warnings"></ul>
+        </section>
+        <section class="block" aria-labelledby="trades-h">
+          <h2 id="trades-h">Trades</h2>
+          <ul class="trades" id="trades"></ul>
+        </section>
+      </div>
+    </div>
+
+    <section class="block" aria-labelledby="var-h">
+      <h2 id="var-h">Mock-up only: other cases</h2>
+      <div class="variants">
+        <div class="block">
+          <h3 class="sm muted">The day panel for an overnight strategy</h3>
+          <section class="panel" aria-label="Overnight strategy, one day" id="overnight"></section>
+        </div>
+        <div class="block">
+          <h3 class="sm muted">Loading, error and no trades</h3>
+          <div class="states">
+            <div class="state" aria-busy="true">
+              <p class="label">Loading</p>
+              <div class="skel pulse" style="width:60%"></div>
+              <div class="skel tall pulse"></div>
+              <p class="sm muted">Loading each day of the test…</p>
+            </div>
+            <div class="state">
+              <p class="label">Error</p>
+              <p>The day-by-day detail didn’t load. The numbers at the top are still from the finished test.</p>
+              <button type="button" class="btn sec">Try again</button>
+            </div>
+            <div class="state">
+              <p class="label">No trades</p>
+              <p>This test made no trades. RSI(14) never closed below 30 between 2 Jan and 31 Dec 2024, so the strategy held cash all year.</p>
+              <a class="btn sec" href="#">Edit rules</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p class="sm muted foot">Simulated results, not investment advice. Every number on this page would come from the backtester.</p>
+  </main>
+
+  <nav class="tabs" aria-label="Main">
+    <a href="#">Home</a>
+    <a href="#">New test</a>
+    <a href="#" aria-current="page">Strategies</a>
+    <a href="#">Holdings</a>
+  </nav>
+</div>
+</div>
+
+<dialog id="sum" aria-labelledby="sum-h">
+  <div class="dlg">
+    <h2 id="sum-h"></h2>
+    <p id="sum-p" class="muted"></p>
+    <p class="sum" id="sum-f"></p>
+    <dl id="sum-rows"></dl>
+    <button type="button" class="btn sec" id="sum-close">Close</button>
+  </div>
+</dialog>
+
+<!-- Data model: no DOM here, so it can be checked on its own. Prices: a seeded walk pinned to close-to-real 2024 closes. -->
+<script id="model">
+const M = (() => {
+  const HOL = new Set(['2023-12-25', '2024-01-01', '2024-01-15', '2024-02-19', '2024-03-29', '2024-05-27', '2024-06-19', '2024-07-04', '2024-09-02', '2024-11-28', '2024-12-25']);
+  const D = [];
+  for (const d = new Date(Date.UTC(2023, 11, 1)); d <= new Date(Date.UTC(2024, 11, 31)); d.setUTCDate(d.getUTCDate() + 1)) {
+    const s = d.toISOString().slice(0, 10), w = d.getUTCDay();
+    if (w > 0 && w < 6 && !HOL.has(s)) D.push(s);
+  }
+  let seed = 7;
+  const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  const zm = D.map(gauss), za = D.map(gauss), zo = D.map(gauss);
+  const cents = (x) => Math.round(x * 100) / 100;
+  // A random walk between anchor closes, bent so it lands on each anchor exactly.
+  function path(anchors, shock) {
+    const pts = anchors.map(([d, p]) => { const i = D.indexOf(d); if (i < 0) throw new Error('not a trading day: ' + d); return [i, Math.log(p)]; });
+    const out = [];
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [a, la] = pts[k], [b, lb] = pts[k + 1], walk = [0];
+      for (let i = a + 1; i <= b; i++) walk.push(walk[walk.length - 1] + shock[i]);
+      for (let i = a; i <= b; i++) { const f = (i - a) / (b - a); out[i] = cents(Math.exp(la + (lb - la) * f + walk[i - a] - walk[b - a] * f)); }
+    }
+    return out;
+  }
+  const aapl = path([['2023-12-01', 191.24], ['2023-12-29', 192.53], ['2024-01-05', 181.18], ['2024-01-24', 194.5], ['2024-02-01', 186.86], ['2024-02-28', 181.42], ['2024-03-07', 169.0], ['2024-03-28', 171.48], ['2024-04-19', 165.0], ['2024-05-03', 183.38], ['2024-05-31', 192.25], ['2024-06-12', 213.07], ['2024-07-15', 234.4], ['2024-07-31', 222.08], ['2024-08-05', 209.27], ['2024-08-30', 229.0], ['2024-09-06', 220.82], ['2024-09-30', 233.0], ['2024-10-31', 225.91], ['2024-11-15', 225.0], ['2024-12-26', 259.02], ['2024-12-31', 250.42]],
+    D.map((_, i) => 0.0105 * (0.6 * zm[i] + 0.8 * za[i])));
+  const spy = path([['2023-12-01', 459.1], ['2023-12-29', 475.31], ['2024-01-05', 467.92], ['2024-01-31', 482.88], ['2024-02-29', 508.08], ['2024-03-28', 523.07], ['2024-04-19', 495.16], ['2024-05-31', 527.37], ['2024-06-28', 544.22], ['2024-07-16', 564.86], ['2024-08-05', 517.38], ['2024-08-30', 563.68], ['2024-09-06', 540.36], ['2024-09-30', 573.76], ['2024-10-31', 568.64], ['2024-11-29', 602.55], ['2024-12-06', 607.81], ['2024-12-18', 586.28], ['2024-12-31', 586.08]],
+    D.map((_, i) => 0.0068 * zm[i]));
+  const spyOpen = spy.map((c, i) => (i ? cents(spy[i - 1] * Math.exp(0.0035 * zo[i])) : c));
+
+  // RSI(14), Wilder's smoothing, rounded to one decimal before the rule compares it.
+  const rsi = Array(D.length).fill(null);
+  let g = 0, l = 0;
+  for (let i = 1; i < D.length; i++) {
+    const ch = aapl[i] - aapl[i - 1], up = Math.max(ch, 0), dn = Math.max(-ch, 0);
+    if (i <= 14) { g += up / 14; l += dn / 14; } else { g = (g * 13 + up) / 14; l = (l * 13 + dn) / 14; }
+    if (i >= 14) rsi[i] = Math.round((l === 0 ? 100 : 100 - 100 / (1 + g / l)) * 10) / 10;
+  }
+
+  // The rule: buy with all cash at the close when RSI(14) < 30; sell everything at the close when RSI(14) > 55. No fees.
+  const s0 = D.indexOf('2024-01-02');
+  let cash = 100000, sh = 0, open = null;
+  const rec = [], closed = [];
+  for (let i = s0; i < D.length; i++) {
+    const c = aapl[i], r = rsi[i];
+    let ev = null;
+    if (!sh && r < 30) {
+      const n = Math.floor(cash / c);
+      cash = cents(cash - n * c); sh = n;
+      open = { j: rec.length, price: c, n, date: D[i] };
+      ev = { type: 'buy', n, price: c };
+    } else if (sh && r > 55) {
+      const got = cents(sh * c), pnl = cents(got - open.n * open.price);
+      cash = cents(cash + got);
+      ev = { type: 'sell', n: sh, price: c, got, buy: open, pnl, pct: c / open.price - 1 };
+      closed.push({ ...ev, j: rec.length, date: D[i] });
+      sh = 0; open = null;
+    }
+    rec.push({ date: D[i], close: c, rsi: r, spy: spy[i], cash, sh, value: cents(cash + sh * c), spyValue: cents((100000 * spy[i]) / spy[s0]), ev });
+  }
+
+  function period(a, b) {
+    const s = rec[a], e = rec[b], rets = [];
+    let peak = s, dd = 0, ddPeak = s, ddLow = s;
+    for (let j = a + 1; j <= b; j++) {
+      const r = rec[j];
+      rets.push(r.value / rec[j - 1].value - 1);
+      if (r.value > peak.value) peak = r;
+      const d = r.value / peak.value - 1;
+      if (d < dd) { dd = d; ddPeak = peak; ddLow = r; }
+    }
+    const trades = closed.filter((t) => t.j > a && t.j <= b);
+    const mean = rets.reduce((x, y) => x + y, 0) / rets.length;
+    const sd = Math.sqrt(rets.reduce((x, y) => x + (y - mean) ** 2, 0) / (rets.length - 1));
+    return { s, e, ret: e.value / s.value - 1, spyRet: e.spy / s.spy - 1, dd, ddPeak, ddLow, trades, wins: trades.filter((t) => t.pnl > 0).length, mean, sd, sharpe: sd ? (mean / sd) * Math.sqrt(252) : null, days: rets.length };
+  }
+  const split = rec.findIndex((r) => r.date >= '2024-10-01');
+  const stats = { built: period(0, split - 1), held: period(split - 1, rec.length - 1) };
+
+  console.assert(rec.every((r) => Math.abs(r.value - (r.cash + r.sh * r.close)) < 0.01), 'value = cash + shares × close');
+  console.assert(aapl[D.indexOf('2024-08-05')] === 209.27 && spy[D.indexOf('2024-12-31')] === 586.08, 'anchors hit');
+  console.assert(rec.every((r) => r.cash >= 0), 'cash never below 0');
+  return { D, aapl, spy, spyOpen, rsi, rec, closed, stats, split, open };
+})();
+</script>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const R = M.rec, N = R.length, S = M.stats;
+  const EV = R.map((r, i) => (r.ev ? i : -1)).filter((i) => i >= 0);
+
+  const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const usd = (n) => (n < 0 ? '−$' : '$') + nf0.format(Math.abs(n));
+  const usd2 = (n) => (n < 0 ? '−$' : '$') + nf2.format(Math.abs(n));
+  const r1 = (x) => Math.round(x * 1000) / 10;
+  const pctNum = (x) => { const v = r1(x); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%'; };
+  const arrow = (x) => (r1(x) > 0 ? '▲ ' : r1(x) < 0 ? '▼ ' : '');
+  const signed = (x) => arrow(x) + pctNum(x);
+  const tone = (x) => (r1(x) > 0 ? 'good' : r1(x) < 0 ? 'bad' : '');
+  const money = (x) => (x > 0 ? '▲ +$' : x < 0 ? '▼ −$' : '$') + nf0.format(Math.abs(x));
+  const pts = (a, b) => Math.round((r1(a) - r1(b)) * 10) / 10;
+  const gapText = (p) => (p === 0 ? 'Level with SPY' : (p > 0 ? 'Ahead of SPY by ' : 'Behind SPY by ') + Math.abs(p).toFixed(1) + ' points');
+  const fLong = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const fShort = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const fDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const dt = (s) => new Date(s + 'T00:00:00Z');
+  const long = (s) => fLong.format(dt(s)), short = (s) => fShort.format(dt(s)), dm = (s) => fDay.format(dt(s));
+  const BUY = '<svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" class="m-buy"/></svg>';
+  const SELL = '<svg width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" class="m-sell"/></svg>';
+  const tip = '<span class="sr">, show how it is worked out</span>';
+
+  let sel = N - 1, hov = null;
+
+  // ---------- Charts ----------
+  const PAD = { t: 28, r: 14, b: 14, l: 14 };
+  const xOf = (w) => (i) => PAD.l + (i / (N - 1)) * (w - PAD.l - PAD.r);
+  function heldOut(X, w, h) {
+    const x = X(M.split);
+    return `<rect x="${x}" y="0" width="${w - x}" height="${h}" class="held"/><text x="${x + 8}" y="19" class="svgtext">Held out</text>`;
+  }
+  function marks(X, Y) {
+    return EV.map((i) => {
+      const x = X(i).toFixed(1), y = Y(i).toFixed(1);
+      return R[i].ev.type === 'buy' ? `<circle cx="${x}" cy="${y}" r="6.5" class="m-buy"/>` : `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" class="m-sell"/>`;
+    }).join('');
+  }
+  function cursors(X, h) {
+    let s = `<line x1="${X(sel)}" x2="${X(sel)}" y1="0" y2="${h}" class="cur"/>`;
+    if (hov != null && hov !== sel) s += `<line x1="${X(hov)}" x2="${X(hov)}" y1="0" y2="${h}" class="hov"/>`;
+    return s;
+  }
+  const pathOf = (X, Y, i0 = 0) => R.slice(i0).map((_, k) => (k ? 'L' : 'M') + X(k + i0).toFixed(1) + ' ' + Y(k + i0).toFixed(1)).join('');
+  function size(svg) { const w = svg.clientWidth, h = svg.clientHeight; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); return [w, h]; }
+
+  function drawMain() {
+    const svg = $('#main'), [w, h] = size(svg);
+    if (!w) return;
+    const all = R.flatMap((r) => [r.value, r.spyValue]), lo = Math.min(...all), hi = Math.max(...all);
+    const X = xOf(w), V = (v) => PAD.t + (1 - (v - lo) / (hi - lo)) * (h - PAD.t - PAD.b);
+    const Ys = (i) => V(R[i].value), Yp = (i) => V(R[i].spyValue), c = hov ?? sel;
+    svg.innerHTML = heldOut(X, w, h) + `<path d="${pathOf(X, Yp)}" class="spy"/><path d="${pathOf(X, Ys)}" class="strat"/>` + cursors(X, h) + marks(X, Ys)
+      + `<circle cx="${X(c)}" cy="${Yp(c)}" r="5" class="dot p"/><circle cx="${X(c)}" cy="${Ys(c)}" r="6" class="dot s"/>`;
+  }
+
+  function drawStock() {
+    const svg = $('#stock'), [w, h] = size(svg);
+    if (!w) return;
+    const ph = Math.round(h * 0.58), rt = ph + 22, rb = h - PAD.b;
+    const lo = Math.min(...R.map((r) => r.close)), hi = Math.max(...R.map((r) => r.close));
+    const X = xOf(w), Yp = (i) => PAD.t + (1 - (R[i].close - lo) / (hi - lo)) * (ph - PAD.t), Rv = (v) => rt + (1 - v / 100) * (rb - rt), Yr = (i) => Rv(R[i].rsi), c = hov ?? sel;
+    const thr = (v, label) => `<line x1="${PAD.l}" x2="${w - PAD.r}" y1="${Rv(v)}" y2="${Rv(v)}" class="thr"/><text x="${w - PAD.r}" y="${Rv(v) - 5}" text-anchor="end" class="svgtext">${label}</text>`;
+    svg.innerHTML = heldOut(X, w, h)
+      + `<text x="${PAD.l}" y="19" class="svgtext">AAPL</text><text x="${PAD.l}" y="${rt - 6}" class="svgtext">RSI(14)</text>`
+      + thr(30, 'Buy below 30') + thr(55, 'Sell above 55')
+      + `<path d="${pathOf(X, Yp)}" class="strat"/><path d="${pathOf(X, Yr)}" class="rsi"/>`
+      + cursors(X, h) + marks(X, Yp) + marks(X, Yr)
+      + `<circle cx="${X(c)}" cy="${Yp(c)}" r="6" class="dot s"/><circle cx="${X(c)}" cy="${Yr(c)}" r="5" class="dot p"/>`;
+  }
+
+  // ---------- Readouts ----------
+  function readout() {
+    const r = R[hov ?? sel], sr = r.value / 100000 - 1, pr = r.spyValue / 100000 - 1;
+    $('#ro-date').textContent = long(r.date);
+    $('#ro-s').textContent = usd(r.value);
+    $('#ro-p').textContent = usd(r.spyValue);
+    const sc = $('#ro-sc'), pc = $('#ro-pc');
+    sc.textContent = signed(sr) + ' since 2 Jan'; sc.className = 'sm num-t ' + tone(sr);
+    pc.textContent = signed(pr) + ' since 2 Jan'; pc.className = 'sm num-t ' + tone(pr);
+    $('#ro-gap').textContent = gapText(pts(sr, pr));
+    $('#ro-stock').textContent = `${long(r.date)} · AAPL ${usd2(r.close)} · RSI(14) ${r.rsi.toFixed(1)}`;
+    const s = R[sel];
+    for (const id of ['#main', '#stock']) {
+      const el = $(id);
+      el.setAttribute('aria-valuemax', N - 1);
+      el.setAttribute('aria-valuenow', sel);
+      el.setAttribute('aria-valuetext', id === '#main'
+        ? `${long(s.date)}. Strategy ${usd(s.value)}, SPY ${usd(s.spyValue)}.${s.ev ? (s.ev.type === 'buy' ? ' Bought.' : ' Sold.') : ''}`
+        : `${long(s.date)}. AAPL ${usd2(s.close)}, RSI(14) ${s.rsi.toFixed(1)}.`);
+    }
+  }
+
+  function whatHappened(r) {
+    const e = r.ev;
+    if (e && e.type === 'buy') return `<h3>${BUY}Bought ${e.n} AAPL at ${usd2(e.price)}</h3>
+      <p>RSI(14) closed at ${r.rsi.toFixed(1)}, below 30. The rule buys at the close when that happens.</p>
+      <p class="sm muted sumline">${e.n} × ${usd2(e.price)} = ${usd2(e.n * e.price)}, which left ${usd2(r.cash)} in cash.</p>`;
+    if (e && e.type === 'sell') return `<h3>${SELL}Sold ${e.n} AAPL at ${usd2(e.price)}</h3>
+      <p>RSI(14) closed at ${r.rsi.toFixed(1)}, above 55. The rule sells everything at the close when that happens.</p>
+      <p class="sm muted sumline">${e.n} × ${usd2(e.price)} = ${usd2(e.got)}</p>
+      <p class="sumline">This trade: <span class="${tone(e.pct)}">${money(e.pnl)} (${signed(e.pct)})</span>. Bought at ${usd2(e.buy.price)} on ${dm(e.buy.date)}.</p>`;
+    if (r.sh) return `<h3>No trade</h3><p>RSI(14) closed at ${r.rsi.toFixed(1)}. The rule sells only when it closes above 55, so it kept the ${r.sh} shares.</p>`;
+    return `<h3>No trade</h3><p>RSI(14) closed at ${r.rsi.toFixed(1)}. The rule buys only when it closes below 30, so it stayed in cash.</p>`;
+  }
+
+  function panel() {
+    const r = R[sel], sr = r.value / 100000 - 1, pr = r.spyValue / 100000 - 1;
+    $('#dp-h').textContent = long(r.date);
+    $('#dp-what').innerHTML = whatHappened(r);
+    $('#dp-held').innerHTML = [
+      ['AAPL', r.sh ? `${r.sh} × ${usd2(r.close)} = ${usd2(r.sh * r.close)}` : 'None'],
+      ['Cash', usd2(r.cash)],
+      ['Strategy total', `${usd2(r.value)} <span class="${tone(sr)}">${signed(sr)}</span>`, 'total'],
+      ['SPY, same $100,000', `${usd2(r.spyValue)} <span class="${tone(pr)}">${signed(pr)}</span>`, 'total'],
+    ].map(([k, v, c]) => `<div class="${c || ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    $('#prevT').setAttribute('aria-disabled', String(!EV.some((i) => i < sel)));
+    $('#nextT').setAttribute('aria-disabled', String(!EV.some((i) => i > sel)));
+    $('#prevDay').setAttribute('aria-disabled', String(sel === 0));
+    $('#nextDay').setAttribute('aria-disabled', String(sel === N - 1));
+  }
+
+  let lastSel = -1;
+  function render() {
+    drawMain(); drawStock(); readout();
+    if (sel !== lastSel) { panel(); lastSel = sel; }
+  }
+  const setSel = (i) => { sel = Math.max(0, Math.min(N - 1, i)); render(); };
+  const setHov = (i) => { if (hov !== i) { hov = i; render(); } };
+
+  // ---------- Pointer and keys ----------
+  function bind(svg) {
+    let mode = null, startX = 0;
+    const idxAt = (e) => { const b = svg.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.round(((e.clientX - b.left - PAD.l) / (b.width - PAD.l - PAD.r)) * (N - 1)))); };
+    // A tap near a marker lands on the trade.
+    const snap = (e, i, near) => {
+      const b = svg.getBoundingClientRect(), px = (b.width - PAD.l - PAD.r) / (N - 1);
+      const t = EV.reduce((best, j) => (Math.abs(j - i) < Math.abs(best - i) ? j : best), EV[0]);
+      return t != null && Math.abs(t - i) * px <= near ? t : i;
+    };
+    svg.addEventListener('pointerdown', (e) => {
+      startX = e.clientX;
+      if (e.pointerType === 'mouse') { mode = 'drag'; svg.setPointerCapture(e.pointerId); hov = null; setSel(idxAt(e)); }
+      else mode = 'touch'; // wait: a vertical move is a page scroll, and the browser cancels the pointer
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (mode === 'touch' && Math.abs(e.clientX - startX) > 6) { mode = 'drag'; svg.setPointerCapture(e.pointerId); }
+      if (mode === 'drag') setSel(idxAt(e));
+      else if (!mode && e.pointerType === 'mouse') setHov(idxAt(e));
+    });
+    svg.addEventListener('pointerup', (e) => {
+      if (mode === 'touch') setSel(snap(e, idxAt(e), 16));
+      else if (mode === 'drag' && Math.abs(e.clientX - startX) < 4) setSel(snap(e, idxAt(e), 10));
+      mode = null;
+    });
+    svg.addEventListener('pointercancel', () => { mode = null; });
+    svg.addEventListener('pointerleave', () => { if (!mode) setHov(null); });
+    svg.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -21, PageUp: 21 }[e.key];
+      if (step) setSel(sel + step);
+      else if (e.key === 'Home') setSel(0);
+      else if (e.key === 'End') setSel(N - 1);
+      else return;
+      e.preventDefault();
+    });
+  }
+  bind($('#main')); bind($('#stock'));
+
+  const say = (t) => { $('#status').textContent = t; };
+  const tradeWords = (i) => { const e = R[i].ev; return `${long(R[i].date)}: ${e.type === 'buy' ? 'bought' : 'sold'} ${e.n} AAPL at ${usd2(e.price)}.`; };
+  $('#prevT').addEventListener('click', () => { const i = EV.filter((j) => j < sel).pop(); if (i == null) return say('No earlier trade in this test.'); setSel(i); say(tradeWords(i)); });
+  $('#nextT').addEventListener('click', () => { const i = EV.find((j) => j > sel); if (i == null) return say('No later trade in this test.'); setSel(i); say(tradeWords(i)); });
+  $('#prevDay').addEventListener('click', () => { setSel(sel - 1); say(long(R[sel].date)); });
+  $('#nextDay').addEventListener('click', () => { setSel(sel + 1); say(long(R[sel].date)); });
+
+  // ---------- Headline, numbers, trades ----------
+  const P = { built: 'Built on', held: 'Held out' };
+  function headline(k) {
+    const p = S[k];
+    return `<div class="hl">
+      <p class="sm muted num-t">${P[k]} · ${dm(p.s.date)} to ${short(p.e.date)}</p>
+      <div class="pair">
+        <div><p class="sm muted">Your strategy</p><button type="button" class="num big ${tone(p.ret)}" data-sum="${k}:ret">${signed(p.ret)}${tip}</button></div>
+        <div><p class="sm muted">SPY</p><button type="button" class="num big ${tone(p.spyRet)}" data-sum="${k}:spy">${signed(p.spyRet)}${tip}</button></div>
+      </div>
+      <p><button type="button" class="num sm muted" data-sum="${k}:vs">${gapText(pts(p.ret, p.spyRet))}${tip}</button></p>
+    </div>`;
+  }
+  $('#headlines').innerHTML = headline('built') + headline('held');
+
+  const ROWS = [
+    ['Return', 'ret', (p) => `<span class="${tone(p.ret)}">${signed(p.ret)}</span>`],
+    ['SPY, same dates', 'spy', (p) => signed(p.spyRet)],
+    ['Against SPY', 'vs', (p) => { const v = pts(p.ret, p.spyRet); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' pts'; }],
+    ['Biggest fall', 'dd', (p) => signed(p.dd)],
+    ['Trades closed', 'tr', (p) => String(p.trades.length)],
+    ['Win rate', 'win', (p) => (p.trades.length ? Math.round((p.wins / p.trades.length) * 100) + '%' : '–')],
+    ['Sharpe ratio', 'sh', (p) => (p.sharpe == null ? '–' : p.sharpe.toFixed(2))],
+  ];
+  $('#numbers').insertAdjacentHTML('beforeend', `<thead><tr><td></td><th scope="col">Built on</th><th scope="col">Held out</th></tr></thead><tbody>`
+    + ROWS.map(([label, key, cell]) => `<tr><th scope="row">${label}</th>${['built', 'held'].map((k) => `<td><button type="button" class="num" data-sum="${k}:${key}">${cell(S[k])}${tip}</button></td>`).join('')}</tr>`).join('')
+    + '</tbody>');
+
+  const nClosed = M.closed.length;
+  $('#warnings').innerHTML = `<li>Only ${nClosed} trades closed in the whole year. That is too few to tell a good rule from luck.</li><li>All of the money goes into one stock on each buy.</li>`;
+
+  const tradeRows = M.closed.map((t) => ({ j: t.buy.j, text: `Bought ${dm(t.buy.date)} at ${usd2(t.buy.price)} · sold ${dm(t.date)} at ${usd2(t.price)}`, pct: t.pct, so: '' }));
+  if (M.open) { const last = R[N - 1]; tradeRows.push({ j: M.open.j, text: `Bought ${dm(M.open.date)} at ${usd2(M.open.price)} · still held on 31 Dec`, pct: last.close / M.open.price - 1, so: ' so far' }); }
+  $('#trades').innerHTML = tradeRows.map((t) => `<li><button type="button" class="trow" data-j="${t.j}"><span>${t.text}</span><span class="num-t ${tone(t.pct)}" style="white-space:nowrap">${signed(t.pct)}${t.so}</span></button></li>`).join('');
+  $('#trades').addEventListener('click', (e) => {
+    const b = e.target.closest('.trow'); if (!b) return;
+    setSel(Number(b.dataset.j));
+    const h = $('#dp-h'); h.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); h.focus({ preventScroll: true });
+  });
+
+  // ---------- How it is worked out ----------
+  const holding = (r) => (r.sh ? `${r.sh} AAPL × ${usd2(r.close)} + ${usd2(r.cash)} cash` : 'All cash');
+  function explain(key) {
+    const [k, what] = key.split(':'), p = S[k], from = short(p.s.date), to = short(p.e.date), which = k === 'built' ? 'built-on' : 'held-out';
+    const tradeList = p.trades.map((t) => [`Bought ${dm(t.buy.date)}, sold ${dm(t.date)}`, `${money(t.pnl)} (${signed(t.pct)})`]);
+    switch (what) {
+      case 'ret': return { t: `Return, ${which} dates`, p: `How much the strategy’s value changed from the close on ${from} to the close on ${to}.`,
+        f: `${usd(p.e.value)} ÷ ${usd(p.s.value)} − 1 = ${pctNum(p.ret)}`,
+        rows: [[`Value at the close on ${from}`, `${usd2(p.s.value)} · ${holding(p.s)}`], [`Value at the close on ${to}`, `${usd2(p.e.value)} · ${holding(p.e)}`]] };
+      case 'spy': return { t: 'SPY, same dates', p: 'What the same money would have done in SPY over the same dates. It is the yardstick for the strategy.',
+        f: `${usd2(p.e.spy)} ÷ ${usd2(p.s.spy)} − 1 = ${pctNum(p.spyRet)}`,
+        rows: [[`SPY close on ${from}`, usd2(p.s.spy)], [`SPY close on ${to}`, usd2(p.e.spy)]] };
+      case 'vs': { const v = pts(p.ret, p.spyRet); return { t: 'Against SPY', p: 'The strategy’s return minus SPY’s return for the same dates. One point is one percentage point.',
+        f: `${pctNum(p.ret)} − (${pctNum(p.spyRet)}) = ${(v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1)} points`,
+        rows: [['Strategy return', pctNum(p.ret)], ['SPY return', pctNum(p.spyRet)]] }; }
+      case 'dd': return p.dd === 0
+        ? { t: 'Biggest fall', p: 'The largest drop from a high to a later low.', f: 'No fall: the value never closed below an earlier high.', rows: [] }
+        : { t: 'Biggest fall', p: 'The largest drop in value from a high to a later low, using closing values.',
+          f: `${usd(p.ddLow.value)} ÷ ${usd(p.ddPeak.value)} − 1 = ${pctNum(p.dd)}`,
+          rows: [[`High, ${short(p.ddPeak.date)}`, `${usd2(p.ddPeak.value)} · ${holding(p.ddPeak)}`], [`Low, ${short(p.ddLow.date)}`, `${usd2(p.ddLow.value)} · ${holding(p.ddLow)}`]] };
+      case 'tr': return { t: 'Trades closed', p: 'Trades bought and then sold within these dates. A trade still open on the last day is not counted.',
+        f: `${p.trades.length} closed`, rows: tradeList };
+      case 'win': return p.trades.length
+        ? { t: 'Win rate', p: 'The share of closed trades that sold for more than they cost.', f: `${p.wins} ÷ ${p.trades.length} = ${Math.round((p.wins / p.trades.length) * 100)}%`, rows: tradeList }
+        : { t: 'Win rate', p: 'The share of closed trades that sold for more than they cost.', f: 'No trades closed on these dates, so there is no win rate.', rows: [] };
+      case 'sh': return p.sharpe == null
+        ? { t: 'Sharpe ratio', p: 'Return for each unit of ups and downs.', f: 'The value never changed on these dates, so there is no Sharpe ratio.', rows: [] }
+        : { t: 'Sharpe ratio', p: 'Return for each unit of ups and downs. Worked out from the daily change in value and scaled to a year of 252 trading days. This mock-up takes the risk-free rate as 0.',
+        f: `${(p.mean * 100).toFixed(3)}% ÷ ${(p.sd * 100).toFixed(3)}% × √252 = ${p.sharpe.toFixed(2)}`,
+        rows: [['Trading days counted', String(p.days)], ['Average daily change', (p.mean * 100).toFixed(3) + '%'], ['Daily spread (standard deviation)', (p.sd * 100).toFixed(3) + '%']] };
+    }
+  }
+  const dlg = $('#sum');
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sum]'); if (!b) return;
+    const x = explain(b.dataset.sum);
+    $('#sum-h').textContent = x.t; $('#sum-p').textContent = x.p; $('#sum-f').textContent = x.f;
+    $('#sum-rows').innerHTML = x.rows.map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
+    dlg.showModal();
+  });
+  $('#sum-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+  // ---------- Overnight strategy: one day ----------
+  (() => {
+    const i = M.D.indexOf('2024-08-05'), buy = M.spy[i], sell = M.spyOpen[i + 1], before = 103418.27;
+    const n = Math.floor(before / buy), left = Math.round((before - n * buy) * 100) / 100, got = Math.round(n * sell * 100) / 100, pnl = got - n * buy, pct = sell / buy - 1;
+    $('#overnight').innerHTML = `
+      <div class="dp-top" style="margin:0"><h2 style="text-align:start">${long('2024-08-05')}</h2></div>
+      <p class="sm muted">SPY overnight: buys at every close and sells at the next open.</p>
+      <div class="what">
+        <h3>${BUY}Bought ${n} SPY at ${usd2(buy)}, the close</h3>
+        <p class="sm muted sumline">${n} × ${usd2(buy)} = ${usd2(n * buy)}, which left ${usd2(left)} in cash.</p>
+        <h3>${SELL}Sold ${n} SPY at ${usd2(sell)}, the next open</h3>
+        <p class="sm muted sumline">${long(M.D[i + 1])}, 9:30 am. ${n} × ${usd2(sell)} = ${usd2(got)}</p>
+        <p class="sumline">Overnight: <span class="${tone(pct)}">${money(pnl)} (${signed(pct)})</span></p>
+        <p>The rule holds nothing while the market is open, so the strategy can only gain or lose between the close and the next open.</p>
+      </div>
+      <dl class="held-list">
+        <div><dt>Market hours, 9:30 am to 4:00 pm</dt><dd>${usd2(before)} cash, no shares</dd></div>
+        <div><dt>Overnight</dt><dd>${n} SPY + ${usd2(left)} cash</dd></div>
+      </dl>`;
+  })();
+
+  // ---------- Mock-up controls ----------
+  const frame = $('#frame');
+  const width = (phone) => { frame.classList.toggle('phone', phone); $('#wPhone').setAttribute('aria-pressed', phone); $('#wFull').setAttribute('aria-pressed', !phone); };
+  $('#wPhone').addEventListener('click', () => width(true));
+  $('#wFull').addEventListener('click', () => width(false));
+  $('#theme').addEventListener('click', (e) => {
+    const light = document.documentElement.dataset.theme !== 'light';
+    if (light) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme;
+    e.currentTarget.textContent = light ? 'Switch to dark' : 'Switch to light';
+  });
+  new ResizeObserver(() => { drawMain(); drawStock(); }).observe(frame);
+  // Open on the first trade so the panel has something to explain.
+  sel = EV[0] ?? N - 1;
+  render();
+})();
+</script>
+</body>
+</html>
