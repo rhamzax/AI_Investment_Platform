@@ -76,7 +76,7 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-card min-[900px]:block">
+      <div className="@container hidden overflow-x-auto rounded-2xl border border-line bg-card min-[900px]:block">
         <table className="w-full border-collapse text-start">
           <caption className="sr-only">Your strategies</caption>
           <thead>
@@ -88,11 +88,11 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
               <th scope="col" className="py-3 pe-3 text-end font-medium">SPY</th>
               <th scope="col" className="py-3 pe-3 text-end font-medium">Held-out dates</th>
               <th scope="col" className="py-3 pe-3 text-end font-medium">SPY</th>
-              <th scope="col" className="py-3 pe-3 text-end font-medium">
+              <th scope="col" className="hidden py-3 pe-3 text-end font-medium @4xl:table-cell">
                 Against SPY<span className="block font-normal">backtest dates</span>
               </th>
-              <th scope="col" className="hidden py-3 pe-4 text-end font-medium min-[1100px]:table-cell">Versions</th>
-              <th scope="col" className="py-3 text-end font-medium">Changed</th>
+              <th scope="col" className="hidden py-3 pe-4 text-end font-medium @4xl:table-cell">Versions</th>
+              <th scope="col" className="hidden py-3 text-end font-medium @4xl:table-cell">Changed</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -109,11 +109,11 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
                 <td className="pe-3 text-end">{r.ret !== null ? spyCell(r.spy) : DASH}</td>
                 <td className="pe-3 text-end">{r.held !== null ? <Return value={r.held} /> : DASH}</td>
                 <td className="pe-3 text-end">{r.held !== null ? spyCell(r.heldSpy) : DASH}</td>
-                <td className={`pe-3 text-end tabular-nums ${r.vsSpy !== null ? tone(r.vsSpy / 100) : ""}`}>
+                <td className={`hidden whitespace-nowrap pe-3 text-end tabular-nums @4xl:table-cell ${r.vsSpy !== null ? tone(r.vsSpy / 100) : ""}`}>
                   {r.vsSpy !== null ? signedPoints(r.vsSpy) : DASH}
                 </td>
-                <td className="hidden pe-4 text-end tabular-nums min-[1100px]:table-cell">{r.versions}</td>
-                <td className="text-end text-sm text-ink-secondary">{day(r.changed)}</td>
+                <td className="hidden pe-4 text-end tabular-nums @4xl:table-cell">{r.versions}</td>
+                <td className="hidden whitespace-nowrap text-end text-sm text-ink-secondary @4xl:table-cell">{day(r.changed)}</td>
               </tr>
             ))}
           </tbody>

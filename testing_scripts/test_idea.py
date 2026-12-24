@@ -77,20 +77,19 @@ def test_idea_to_result(driver, signed_in, base_url):
     text = content(d)
     assert "Simulated results, not investment advice." in text
 
-    heads = d.find_elements(By.XPATH, "//section[@aria-label='Returns']//p[contains(@class,'text-3xl')]")
-    spys = d.find_elements(By.XPATH, "//section[@aria-label='Returns']//p[contains(., 'SPY on the same dates')]")
-    labels = d.find_elements(By.XPATH, "//section[@aria-label='Returns']//p[contains(., ' · ')][not(contains(., 'SPY'))]")
-    assert len(heads) == len(spys) == len(labels) == 2, "expected built-on and held-out headlines"
-    tops = [pct(h.text) for h in heads]
-    for s in spys:
-        pct(s.text.split("SPY on the same dates:")[1])
+    pairs = d.find_elements(By.XPATH, "//section[@aria-label='Returns']//div[p[normalize-space()='Your strategy'] or p[normalize-space()='SPY']]")
+    labels = d.find_elements(By.XPATH, "//section[@aria-label='Returns']//p[contains(., ' · ')]")
+    assert len(pairs) == 4 and len(labels) == 2, "expected strategy and SPY for built-on and held-out dates"
+    numbers = [p.find_elements(By.TAG_NAME, "p")[1] for p in pairs]
+    tops, spys = [pct(n.text) for n in numbers[::2]], [pct(n.text) for n in numbers[1::2]]
+    # SPY is as prominent as the strategy.
+    assert len({(n.value_of_css_property("font-size"), n.value_of_css_property("font-weight")) for n in numbers}) == 1
+    assert len(re.findall(r"\d+\.\d points (?:ahead of|behind) SPY|Level with SPY", text)) == 2
 
     row = d.find_elements(By.XPATH, "//table[.//th[normalize-space()='Built on']]//tr[th[normalize-space()='Return']]/td")
     assert [pct(c.text) for c in row] == tops, "headline returns differ from the table"
     spy_row = d.find_elements(By.XPATH, "//table[.//th[normalize-space()='Built on']]//tr[th[contains(.,'SPY, same dates')]]/td")
-    assert len(spy_row) == 2
-    for c in spy_row:
-        pct(c.text)
+    assert [pct(c.text) for c in spy_row] == spys, "SPY returns differ from the table"
 
     dates = []
     for label in labels:

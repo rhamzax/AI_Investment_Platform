@@ -18,7 +18,7 @@ export const StatusChip = ({ status }: { status: Status }) => <Chip>{STATUS_LABE
 // The return as a signed number, with its own arrow. Colour is a second signal only.
 export function Return({ value, className = "" }: { value: number | null; className?: string }) {
   if (value === null) return <span className="text-ink-secondary">Not tested yet</span>;
-  return <span className={`font-semibold tabular-nums ${tone(value)} ${className}`}>{signedPct(value)}</span>;
+  return <span className={`whitespace-nowrap font-semibold tabular-nums ${tone(value)} ${className}`}>{signedPct(value)}</span>;
 }
 
 // Small chart: solid line is the strategy, dashed is SPY, both on one scale.
