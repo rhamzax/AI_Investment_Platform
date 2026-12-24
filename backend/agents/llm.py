@@ -79,8 +79,11 @@ class ModelPrice:
 
 
 # Keyed by "provider:model". Add a row only from the provider's published price list.
-# Empty on purpose: no price could be confirmed when this was written (see price_for).
-PRICES: dict[str, ModelPrice] = {}
+# From https://ai.google.dev/gemini-api/docs/pricing, read 2026-12-24.
+PRICES: dict[str, ModelPrice] = {
+    "google_genai:gemini-3.5-flash-lite": ModelPrice(Decimal("0.30"), Decimal("2.50")),
+    "google_genai:gemini-3.8-flash": ModelPrice(Decimal("1.50"), Decimal("7.50")),  # the price from 2027-01-01
+}
 
 
 def price_for(model: str, prices: dict[str, ModelPrice] | None = None) -> ModelPrice:
