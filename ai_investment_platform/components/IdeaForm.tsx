@@ -43,23 +43,14 @@ export function BlockedBanner({ blocked }: { blocked: Blocked }) {
   );
 }
 
-// `off`: the tables are not in the database yet, so an idea could not be saved. The button says so instead of failing.
-export function IdeaForm({ off = false }: { off?: boolean }) {
+// Sends an idea to the Strategist and moves to its run page. Shared by the form and the "Try again" button.
+function useSendIdea() {
   const router = useRouter();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const [idea, setIdea] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [blocked, setBlocked] = useState<Blocked>(null);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const text = idea.trim();
-    if (!text) {
-      setError("Describe an idea first, or pick one of the examples.");
-      ref.current?.focus();
-      return;
-    }
+  async function send(text: string) {
     setError("");
     setSending(true);
     try {
@@ -75,6 +66,41 @@ export function IdeaForm({ off = false }: { off?: boolean }) {
       setError(NETWORK_ERROR);
     }
     setSending(false);
+  }
+  return { send, error, setError, sending, blocked };
+}
+
+export function RetryIdea({ idea }: { idea: string }) {
+  const { send, error, sending, blocked } = useSendIdea();
+  return (
+    <div className="grid gap-3">
+      <BlockedBanner blocked={blocked} />
+      <button type="button" onClick={() => send(idea)} disabled={sending || !!blocked} className={APP_PRIMARY}>
+        {sending ? "Sending…" : "Try again"}
+      </button>
+      <p role="alert" className="text-critical empty:hidden">
+        {error}
+      </p>
+    </div>
+  );
+}
+
+// `off`: the tables are not in the database yet, so an idea could not be saved. The button says so instead of failing.
+// `initialIdea`: fills the box, for "Edit my idea".
+export function IdeaForm({ off = false, initialIdea = "" }: { off?: boolean; initialIdea?: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [idea, setIdea] = useState(initialIdea);
+  const { send, error, setError, sending, blocked } = useSendIdea();
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const text = idea.trim();
+    if (!text) {
+      setError("Describe an idea first, or pick one of the examples.");
+      ref.current?.focus();
+      return;
+    }
+    return send(text);
   }
 
   return (
