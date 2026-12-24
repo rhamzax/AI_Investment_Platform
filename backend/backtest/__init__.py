@@ -1,5 +1,5 @@
 """The backtester, exactly as docs/design/M1-2.md says. Pure: no network, clock, database or randomness."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
@@ -93,6 +93,22 @@ class BacktestResult:
     hold_ticker: str | None = None
     hold_return_pct: Decimal | None = None
     next_orders: dict | None = None
+    # M1-27 A2: None unless asked for (they cost a run each). See backtest/baselines.py.
+    baselines: tuple["BaselineRow", ...] | None = None
+
+
+@dataclass(frozen=True)
+class BaselineRow:
+    """A fixed rule set run by the same engine on the strategy's tickers, dates and money."""
+    name: str
+    start_value: Decimal
+    end_value: Decimal
+    return_pct: Decimal
+    cagr_pct: Decimal | None
+    max_drawdown_pct: Decimal
+    sharpe: Decimal | None
+    trades: int  # closed trades; positions still held at the end are not counted
+    params: str
 
 
 def _round(x: Fraction, places: int) -> Decimal:
@@ -129,13 +145,38 @@ def _drawdown(start: Fraction, values: Sequence[Fraction]):
     return worst, at
 
 
-def _sharpe(start: Fraction, values: Sequence[Fraction]):
-    """(sharpe or None, number of daily returns, mean daily return, sd of daily returns)."""
+RF_MAX_AGE_DAYS = 7  # a risk-free rate older than this (calendar days) is a gap, not carried forward
+
+
+def daily_risk_free(days: Sequence[date], yields_pct: Mapping[date, Decimal]) -> list[Decimal]:
+    """M1-27 A3: the daily risk-free rate for the return ending on each day. It is the annual yield
+    in percent (DTB3, as FRED gives it) dated before that day, the latest one, turned into a daily
+    rate as (1 + y)^(1/252) - 1. Bond holidays differ from stock holidays, so the latest rate up to
+    RF_MAX_AGE_DAYS old is used; an older or missing one raises, never guessed."""
+    known = sorted(yields_pct.items())
+    out, j = [], -1
+    with localcontext(prec=60):
+        for d in days:
+            while j + 1 < len(known) and known[j + 1][0] < d:
+                j += 1
+            if j < 0 or (d - known[j][0]).days > RF_MAX_AGE_DAYS:
+                raise ValueError(f"No risk-free rate in the {RF_MAX_AGE_DAYS} days before {d}.")
+            y = Decimal(known[j][1]) / 100
+            out.append(((1 + y).ln() / 252).exp() - 1)
+    return out
+
+
+def _sharpe(start: Fraction, values: Sequence[Fraction], rf: Sequence[Decimal] | None = None):
+    """(sharpe or None, number of daily returns, mean daily return, sd of daily returns).
+    rf: one daily risk-free rate per value (daily_risk_free); the returns are then r - rf.
+    Without it rf is 0, and every number is exactly what it was before rf existed."""
     # shortcut: 60-digit Decimal, not Fraction, because exact sums of thousands of ratios get huge.
     # Deterministic, and wrong at 2 places only if the true value is within 1e-50 of a rounding edge.
     with localcontext(prec=60):
         series = [Decimal(v.numerator) / v.denominator for v in [start, *values]]
         r = [b / a - 1 for a, b in zip(series, series[1:])]
+        if rf is not None:
+            r = [x - f for x, f in zip(r, rf, strict=True)]
         if len(r) < 2:
             return None, len(r), None, None
         mean = sum(r) / len(r)
@@ -179,10 +220,10 @@ def _hold(cols: Columns, days, start: Fraction = START_CASH):
     return {"raw": raw, "price": price, "shares": shares, "cash": cash, "values": values}
 
 
-def _stats(days, start: Fraction, values: Sequence[Fraction]):
+def _stats(days, start: Fraction, values: Sequence[Fraction], rf=None):
     """Return, drawdown and Sharpe, each with the working it was rounded from."""
     worst, (peak_i, trough_i, peak, trough) = _drawdown(start, values)
-    sharpe, n, mean, sd = _sharpe(start, values)
+    sharpe, n, mean, sd = _sharpe(start, values, rf)
     ret, dd = _return_pct(start, values), _round(worst * 100, 2)
     work = {"start_value": _f(start, 2), "end_value": _f(values[-1], 2), "return": float(values[-1] / start - 1),
             "return_pct": float(ret),
@@ -191,13 +232,15 @@ def _stats(days, start: Fraction, values: Sequence[Fraction]):
                          "trough": _f(trough, 2), "fall": float(worst), "pct": float(dd)},
             "sharpe": {"returns": n, "mean_daily": None if mean is None else float(mean),
                        "sd_daily": None if sd is None else float(sd), "value": None if sharpe is None else float(sharpe)}}
+    if rf is not None:
+        work["sharpe"]["minus_risk_free"] = True  # mean and sd above are of r - rf
     return ret, dd, sharpe, work
 
 
-def _period(days, values, start, spy_values, spy_start, closed) -> tuple[PeriodResult, dict]:
+def _period(days, values, start, spy_values, spy_start, closed, rf=None) -> tuple[PeriodResult, dict]:
     wins = sum(c.sell_price > c.buy_price for c in closed)
-    ret, dd, sharpe, work = _stats(days, start, values)
-    spy_ret, spy_dd, spy_sharpe, spy_work = _stats(days, spy_start, spy_values)
+    ret, dd, sharpe, work = _stats(days, start, values, rf)
+    spy_ret, spy_dd, spy_sharpe, spy_work = _stats(days, spy_start, spy_values, rf)
     win_rate = _round(Fraction(wins * 100, len(closed)), 2) if closed else None
     vs = _vs_spy(start, values, spy_start, spy_values)
     work.update(start_date=days[0].isoformat(), end_date=days[-1].isoformat(), trades=len(closed), wins=wins,
@@ -256,16 +299,24 @@ def _trade(c: ClosedPosition) -> Trade:
 
 
 def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Sequence[Bar],
-                 start: date, end: date, benchmarks: Mapping[str, Sequence[Bar]] = {}) -> BacktestResult:
+                 start: date, end: date, benchmarks: Mapping[str, Sequence[Bar]] = {},
+                 risk_free: Mapping[date, Decimal] | None = None, baselines: bool = False) -> BacktestResult:
     """One continuous run from $100,000 over the SPY dates from start to end. Bars before start
     only warm up indicators; bars after end are never read for any day up to end.
     benchmarks (e.g. {"QQQ": bars}) are bought and held like SPY; one without a bar on the first
-    day is left out, never guessed, with the warning benchmark_left_out."""
+    day is left out, never guessed, with the warning benchmark_left_out.
+    risk_free: annual yields in percent by date (see daily_risk_free); Sharpe is then of r - rf.
+    baselines=True also runs backtest/baselines.py; it costs about one more run per baseline."""
     if isinstance(spec, CorePositionSpec):
         from backtest.core_position import run_core_position  # imports this module, so imported here
         if set(bars) != {spec.ticker}:
             raise ValueError("bars must have exactly one entry, for the spec's ticker.")
-        return run_core_position(spec, bars[spec.ticker], spy, start, end)  # shortcut: benchmarks ignored; the fund held is the comparison
+        r = run_core_position(spec, bars[spec.ticker], spy, start, end, risk_free=risk_free)  # shortcut: benchmarks ignored; the fund held is the comparison
+        if baselines:
+            from backtest.baselines import run_baselines
+            rows, left_out = run_baselines([spec.ticker], bars, spy, start, end, risk_free, 2 * spec.fraction("base"))
+            r = replace(r, baselines=rows, warnings=r.warnings + left_out)
+        return r
     if not isinstance(spec, StrategySpec):
         raise TypeError("spec must be a StrategySpec.")
     if start > end:
@@ -319,10 +370,11 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
 
     k = n - held
     split = days[k]
+    rf = None if risk_free is None else daily_risk_free(days, risk_free)
     in_sample, in_work = _period(days[:k], values[:k], START_CASH, spy_values[:k], START_CASH,
-                                 [c for c in closed if c.sell_date < split])
+                                 [c for c in closed if c.sell_date < split], rf and rf[:k])
     held_out, out_work = _period(days[k:], values[k:], values[k - 1], spy_values[k:], spy_values[k - 1],
-                                 [c for c in closed if c.sell_date >= split])
+                                 [c for c in closed if c.sell_date >= split], rf and rf[k:])
     log = account.log
     record = {
         "format": 1,
@@ -357,10 +409,16 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
                (("open_positions",) if account.positions else ()) + \
                (("daily_trading_costs",) if same_day else ()) + \
                (("benchmark_left_out",) if len(bench) < len(benchmarks) else ())
+    base_rows = None
+    if baselines:
+        from backtest.baselines import baseline_rows  # imports this module, so imported here
+        base_rows, left_out = baseline_rows(spec.universe, bars, {t: s.c for t, s in signals.items()}, days, rf,
+                                         START_CASH)
+        warnings += left_out
     return BacktestResult(in_sample, held_out, split, curve, tuple(map(_trade, closed)), warnings,
                           _vs_spy(START_CASH, values, START_CASH, spy_values), _return_pct(START_CASH, spy_values),
                           tuple(OpenTrade(t, p.buy_date, p.shares, _round(p.buy_price, 4),
                                           _round(account.last_close[t], 4),
                                           _round((account.last_close[t] / p.buy_price - 1) * 100, 2))
                                 for t, p in account.positions.items()),
-                          _round(account.slippage, 2), record, comparison)
+                          _round(account.slippage, 2), record, comparison, baselines=base_rows)

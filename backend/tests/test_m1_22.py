@@ -8,7 +8,7 @@ import pytest
 from agents.strategist import Built, _judge
 from market.base import Bar
 from strategy.possible import problems
-from strategy.signals import entry_signals
+from strategy.signals import Columns, entry_signals
 from strategy.spec import parse_spec
 
 
@@ -126,7 +126,7 @@ def _bars(r, n):
 
 def test_random_impossible_specs_never_fire():
     r = random.Random(22)
-    series = [_bars(r, 400) for _ in range(5)]
+    series = [Columns(_bars(r, 400)) for _ in range(5)]  # checked once and indicators cached, shared by every spec
     checked = 0
     for _ in range(4000):
         conds = [_cond(r) for _ in range(r.randint(1, 2))]

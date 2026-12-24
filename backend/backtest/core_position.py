@@ -9,7 +9,7 @@ from math import floor
 from typing import Sequence
 
 from backtest import (HELD_OUT_PCT, MIN_TRADES, BacktestResult, _f, _hold, _period, _return_pct, _round, _row,
-                      _vs_spy)
+                      _vs_spy, daily_risk_free)
 from backtest.engine import BUY_SLIPPAGE, SELL_SLIPPAGE
 from market.base import Bar
 from strategy.describe import _num
@@ -170,7 +170,7 @@ def _orders_json(o: CoreOrders, spec: CorePositionSpec) -> dict:
 
 
 def run_core_position(spec: CorePositionSpec, bars: Sequence[Bar], spy: Sequence[Bar], start, end,
-                      both_first: str = "sell") -> BacktestResult:
+                      both_first: str = "sell", risk_free=None) -> BacktestResult:
     """One run over the SPY dates from start to end, starting with 2 × base: base in shares bought at
     the first open, the rest as the reserve. Value = shares × close + reserve + income taken.
     SPY and the fund bought and held start with the same money on the same dates."""
@@ -250,8 +250,9 @@ def run_core_position(spec: CorePositionSpec, bars: Sequence[Bar], spy: Sequence
     split = days[k]
     spy_v, fund_v = spy_h["values"], fund["values"]
     n_in = sum(d < split for d in fill_days)
-    in_s, in_w = _period(days[:k], values[:k], start_cash, spy_v[:k], start_cash, [])
-    out, out_w = _period(days[k:], values[k:], values[k - 1], spy_v[k:], spy_v[k - 1], [])
+    rf = None if risk_free is None else daily_risk_free(days, risk_free)
+    in_s, in_w = _period(days[:k], values[:k], start_cash, spy_v[:k], start_cash, [], rf and rf[:k])
+    out, out_w = _period(days[k:], values[k:], values[k - 1], spy_v[k:], spy_v[k - 1], [], rf and rf[k:])
     in_s = replace(in_s, trades=n_in, hold_return_pct=_return_pct(start_cash, fund_v[:k]))
     out = replace(out, trades=len(fill_days) - n_in, hold_return_pct=_return_pct(fund_v[k - 1], fund_v[k:]))
     in_w.update(trades=n_in, hold_return_pct=float(in_s.hold_return_pct))
