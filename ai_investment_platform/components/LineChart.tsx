@@ -1,6 +1,6 @@
 "use client";
 
-import { day, usd2 } from "@/lib/format";
+import { clock, day, usd2 } from "@/lib/format";
 import { useScrub } from "@/lib/useScrub";
 
 const W = 640;
@@ -26,13 +26,14 @@ export function LineChart({ points, label, tone = "neutral" }: { points: LinePoi
     points.map((p, k) => `${k ? "L" : "M"}${x(k).toFixed(1)} ${y(p[key] ?? p.value).toFixed(1)}`).join(" ");
   const p = points[i];
   const lineClass = two ? "stroke-chart-line" : tone === "good" ? "stroke-good" : tone === "critical" ? "stroke-critical" : "stroke-chart-line";
-  const text = `${day(p.date)}: ${usd2(p.value)}${p.spy != null ? `. SPY ${usd2(p.spy)}` : ""}`;
+  const when = p.date.length > 10 ? clock(p.date) : day(p.date); // a time (1D) or a date
+  const text = `${when}: ${usd2(p.value)}${p.spy != null ? `. SPY ${usd2(p.spy)}` : ""}`;
 
   return (
     <figure className="grid gap-2">
       {/* Fixed height, so nothing jumps while the pick moves. */}
       <p className="flex min-h-5 flex-wrap gap-x-4 text-sm tabular-nums text-ink-secondary" aria-hidden="true">
-        <span>{day(p.date)}</span>
+        <span>{when}</span>
         <span className="text-ink">{two ? "Account " : ""}{usd2(p.value)}</span>
         {p.spy != null ? <span className="text-ink">SPY {usd2(p.spy)}</span> : null}
       </p>

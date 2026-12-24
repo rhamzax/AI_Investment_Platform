@@ -11,7 +11,7 @@ import { placedMessage } from "@/components/OrderForm";
 import { SpyPair } from "@/components/SpyPair";
 import { Badge, ROW } from "@/components/StockRow";
 import { apiFetch, errorMessage } from "@/lib/api";
-import type { AccountHistory, Order, PaperAccount } from "@/lib/brokerTypes";
+import type { AccountHistory, Order, PaperAccount, StockDetail } from "@/lib/brokerTypes";
 import { day, plainNumber, signedPercent, signedUsd, toneUsd, usd2 } from "@/lib/format";
 import { detailText, NETWORK_ERROR } from "@/lib/m1Api";
 import { useApi } from "@/lib/useApi";
@@ -27,6 +27,10 @@ function orderTitle(o: Order) {
 function Waiting({ orders, onChanged }: { orders: Order[]; onChanged: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Only the stock route says whether the market is open, and it is open for every stock at once: ask about the first waiting order's.
+  const first = orders[0]?.ticker;
+  const market = useApi<StockDetail>(first ? `/market/stocks/${encodeURIComponent(first)}` : null);
+  const marketOpen = market.data?.market_open ?? null;
 
   async function cancel(o: Order) {
     setBusy(o.id);
@@ -57,7 +61,7 @@ function Waiting({ orders, onChanged }: { orders: Order[]; onChanged: () => void
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{orderTitle(o)}</p>
-                  <p className="text-ink-secondary">{placedMessage(o)}</p>
+                  <p className="text-ink-secondary">{placedMessage(o, marketOpen)}</p>
                 </div>
                 <button type="button" onClick={() => cancel(o)} disabled={busy === o.id} aria-label={`Cancel order: ${orderTitle(o)}`} className={APP_SECONDARY}>
                   {busy === o.id ? "Cancelling…" : "Cancel"}

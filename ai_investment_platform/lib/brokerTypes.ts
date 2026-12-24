@@ -19,6 +19,7 @@ export type Order = {
   fill_price: Money | null;
   company_name: string;
   estimated_value: Money | null;
+  price_time?: string | null; // UTC; only when POST /paper/orders filled it from the latest price
 };
 
 export type PaperHolding = {
@@ -57,6 +58,8 @@ export type StockDetail = {
   exchange: string | null;
   kind: "stock" | "etf";
   price: Money;
+  price_time: string | null; // UTC time of the latest price, or null when price is the last close
+  market_open: boolean;
   as_of: string;
   day_change: Money;
   day_change_pct: Pct;
@@ -79,7 +82,8 @@ export type StockChart = {
   change_pct: Pct;
 };
 
-export const RANGES = ["1W", "1M", "3M", "1Y", "5Y"] as const;
+// For 1D, `date` is a UTC time (one point a minute); for the others it is a date.
+export const RANGES = ["1D", "1W", "1M", "3M", "1Y", "5Y"] as const;
 export type Range = (typeof RANGES)[number];
 
 export type ExploreStock = { ticker: string; company_name: string; price: Money; day_change_pct: Pct; spark: number[] };

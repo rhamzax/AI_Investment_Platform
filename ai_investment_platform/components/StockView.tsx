@@ -11,7 +11,7 @@ import { LoadError, Loading } from "@/components/Notices";
 import { OrderForm, type OrderDraft } from "@/components/OrderForm";
 import { Badge } from "@/components/StockRow";
 import { RANGES, type PaperAccount, type Range, type StockChart, type StockDetail } from "@/lib/brokerTypes";
-import { compact, day, NONE, plainNumber, signedPercent, signedUsd, tonePercent, toneUsd, usd2 } from "@/lib/format";
+import { clock, compact, day, NONE, plainNumber, signedPercent, signedUsd, tonePercent, toneUsd, usd2 } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
 const DESKTOP = "(min-width: 900px)";
@@ -36,7 +36,7 @@ function RangeChange({ range, data }: { range: Range; data: StockChart }) {
       <span className={tonePercent(data.change_pct)}>
         {signedUsd(data.change)} ({signedPercent(data.change_pct)})
       </span>{" "}
-      <span className="font-normal text-ink-secondary">past {range}</span>
+      <span className="font-normal text-ink-secondary">{range === "1D" ? "this session" : `past ${range}`}</span>
     </p>
   );
 }
@@ -48,18 +48,22 @@ function Chart({ ticker, range, setRange, chart }: { ticker: string; range: Rang
     <section aria-label="Price chart" className="grid gap-3">
       {loading ? <div aria-busy="true" className="aspect-[640/220] animate-pulse rounded-2xl bg-neutral-surface" /> : null}
       {error ? <LoadError message={error} onRetry={reload} /> : null}
-      {data && data.points.length === 0 ? <p className="rounded-2xl bg-card p-5 text-ink-secondary">There are no prices for this range yet.</p> : null}
+      {data && data.points.length === 0 ? (
+        <p className="rounded-2xl bg-card p-5 text-ink-secondary">
+          {range === "1D" ? "There are no minute prices for the latest session. Pick another range." : "There are no prices for this range yet."}
+        </p>
+      ) : null}
       {data && data.points.length > 0 ? (
         <>
           <LineChart
             key={range}
-            label={`${ticker} closing prices, ${range}`}
+            label={`${ticker} ${range === "1D" ? "prices" : "closing prices"}, ${range}`}
             tone={tone === "text-good" ? "good" : tone === "text-critical" ? "critical" : "neutral"}
             points={data.points.map((p) => ({ date: p.date, value: Number(p.close) }))}
           />
         </>
       ) : null}
-      <div role="group" aria-label="Chart range" className="grid grid-cols-5 gap-1 rounded-full bg-neutral-surface p-1">
+      <div role="group" aria-label="Chart range" className="grid grid-cols-6 gap-1 rounded-full bg-neutral-surface p-1">
         {RANGES.map((r) => (
           <button
             key={r}
@@ -170,14 +174,14 @@ function OrderPanel({ s, account, side, draft, onDraft, onClose }: { s: StockDet
   if (account.loading) return <Loading rows={3} />;
   if (account.error || !account.data) return <LoadError message={account.error ?? "We couldn't load your account."} onRetry={account.reload} />;
   return (
-    <OrderForm ticker={s.ticker} name={s.company_name} price={s.price} account={account.data} initialSide={side} draft={draft} onDraft={onDraft} onPlaced={account.refresh} onClose={onClose} />
+    <OrderForm ticker={s.ticker} name={s.company_name} price={s.price} priceTime={s.price_time} marketOpen={s.market_open} account={account.data} initialSide={side} draft={draft} onDraft={onDraft} onPlaced={account.refresh} onClose={onClose} />
   );
 }
 
 export function StockView({ ticker }: { ticker: string }) {
   const stock = useApi<StockDetail>(`/market/stocks/${encodeURIComponent(ticker)}`);
   const account = useApi<PaperAccount>("/paper/account");
-  const [range, setRange] = useState<Range>("1M");
+  const [range, setRange] = useState<Range>("1M"); // 1D is first in the control but not the start: it is empty when the market has not opened
   const chart = useApi<StockChart>(`/market/stocks/${encodeURIComponent(ticker)}/chart?range=${range}`);
   const desktop = useDesktop();
   const sheet = useRef<HTMLDialogElement>(null);
@@ -234,7 +238,9 @@ export function StockView({ ticker }: { ticker: string }) {
               <div>
                 <p className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-3xl font-semibold tracking-tight tabular-nums">{usd2(s.price)}</span>
-                  <span className="text-ink-secondary">As of {day(s.as_of)} close</span>
+                  <span className="text-ink-secondary">
+                    {s.price_time ? `As of ${clock(s.price_time)}, can be delayed` : `As of ${day(s.as_of)} close`}
+                  </span>
                 </p>
                 <div className="mt-1 grid gap-0.5 text-sm">
                   <p className={`font-semibold tabular-nums ${toneUsd(s.day_change)}`}>
@@ -256,7 +262,11 @@ export function StockView({ ticker }: { ticker: string }) {
                 <About text={s.about} />
               </section>
             ) : null}
-            <p className="text-ink-secondary">Prices are the last closing prices, not live quotes.</p>
+            <p className="text-ink-secondary">
+              {s.price_time
+                ? "The price shown is the latest we have and can be delayed. It is not a live quote. Open, high, low, volume and 52-week figures are from the last close."
+                : "Prices are the last closing prices, not live quotes."}
+            </p>
             <Disclaimer />
           </div>
 

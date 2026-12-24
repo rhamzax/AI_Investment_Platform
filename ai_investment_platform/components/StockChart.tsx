@@ -147,7 +147,7 @@ export function StockChart({ s: full, dates, sel, onPick, width }: { s: StockSer
                 <g key={k}>
                   <line x1={PAD} x2={W - R} y1={y(l.value)} y2={y(l.value)} className="stroke-ink-secondary" strokeDasharray="4 4" />
                   <text x={W - R + 6} y={y(l.value)} dominantBaseline="middle" className="fill-ink-secondary text-[11px]">
-                    {indicatorName(l.label)}
+                    {l.label.startsWith("exit") ? "Sell" : "Buy"} {plainNumber(l.value)}
                   </text>
                 </g>
               ))}

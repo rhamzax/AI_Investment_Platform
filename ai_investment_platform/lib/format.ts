@@ -89,4 +89,8 @@ export const signedPercent = (pct: string | number | null | undefined) => {
 export const tonePercent = (pct: string | number | null | undefined) => tone((num(pct) ?? 0) / 100);
 
 const DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+// A UTC time shown in the reader's own time zone, like "10:42 AM".
+const CLOCK = new Intl.DateTimeFormat("en-US", { timeStyle: "short" });
+export const clock = (iso: string | null) => (iso ? CLOCK.format(new Date(iso)) : NONE);
+
 export const day = (iso: string | null) => (iso ? DATE.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : NONE);

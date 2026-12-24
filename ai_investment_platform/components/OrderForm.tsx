@@ -6,7 +6,7 @@ import { APP_PRIMARY, APP_SECONDARY } from "@/components/AuthCard";
 import { Disclaimer } from "@/components/Disclaimer";
 import { errorMessage } from "@/lib/api";
 import type { Order, PaperAccount } from "@/lib/brokerTypes";
-import { day, plainNumber, usd2 } from "@/lib/format";
+import { clock, day, plainNumber, usd2 } from "@/lib/format";
 import { detailText, NETWORK_ERROR, postJson } from "@/lib/m1Api";
 
 const FIELD = "mt-1 min-h-11 w-full rounded-lg border border-field-edge bg-page px-3 text-base tabular-nums text-ink";
@@ -40,13 +40,21 @@ function Choice<T extends string>({ legend, value, options, onChange }: { legend
   );
 }
 
-export function placedMessage(o: Order): string {
-  if (o.status === "filled") return `Filled: ${plainNumber(o.fill_shares)} shares at ${usd2(o.fill_price)}.`;
+// `marketOpen` comes from GET /market/stocks/{ticker}, never the browser's clock. null = not known yet.
+export function fillWording(marketOpen: boolean | null): string {
+  if (marketOpen == null) return "fills when a price is available";
+  return marketOpen ? "fills now at the latest price" : "fills at the next market open";
+}
+
+export function placedMessage(o: Order, marketOpen: boolean | null = null): string {
+  if (o.status === "filled") return `Filled: ${plainNumber(o.fill_shares)} shares at ${usd2(o.fill_price)}${o.price_time ? ` at ${clock(o.price_time)}` : ""}.`;
   if (o.status === "cancelled") return "Cancelled.";
   if (o.status === "rejected") return `Not placed: ${o.reason ?? "the order was rejected."}`;
   return o.type === "limit"
     ? `Waiting: fills when the price reaches ${usd2(o.limit_price)}. It stays until you cancel it.`
-    : "Waiting: fills at the next market open.";
+    : marketOpen
+      ? "Waiting: fills when the next price arrives."
+      : `Waiting: ${fillWording(marketOpen)}.`;
 }
 
 type Step = "edit" | "review" | "done";
@@ -67,6 +75,8 @@ export function OrderForm({
   ticker,
   name,
   price,
+  priceTime,
+  marketOpen,
   account,
   initialSide = "buy",
   draft,
@@ -77,6 +87,8 @@ export function OrderForm({
   ticker: string;
   name: string;
   price: string;
+  priceTime: string | null;
+  marketOpen: boolean;
   account: PaperAccount;
   initialSide?: "buy" | "sell";
   draft?: OrderDraft | null;
@@ -181,7 +193,7 @@ export function OrderForm({
     return (
       <div className="grid gap-4" aria-live="polite">
         <h2 className="text-lg font-semibold">{placed.status === "rejected" ? "Order not placed" : "Order placed"}</h2>
-        <p>{placedMessage(placed)}</p>
+        <p>{placedMessage(placed, marketOpen)}</p>
         <p className="text-ink-secondary">
           {placed.side === "buy" ? "Buy" : "Sell"} {name} ({ticker}), {placed.shares ? `${plainNumber(placed.shares)} shares` : usd2(placed.dollars)},{" "}
           {placed.type} order
@@ -221,7 +233,7 @@ export function OrderForm({
         </dl>
         <p className="text-sm text-ink-secondary">
           {type === "market"
-            ? "A market order fills at the next market open, so the price can differ from the last close."
+            ? `A market order ${fillWording(marketOpen)}, so the price can differ from the estimate.`
             : "A limit order fills only when the price reaches your limit, and stays until you cancel it."}{" "}
           This uses practice money. Nothing real is bought or sold.
         </p>
@@ -304,7 +316,10 @@ export function OrderForm({
         <span className="text-ink-secondary">{side === "buy" ? "Estimated cost" : "Estimated proceeds"}</span>
         <span className="font-semibold tabular-nums">{estimate == null ? "–" : usd2(estimate)}</span>
       </p>
-      <p className="-mt-2 text-sm text-ink-secondary">Estimated from {type === "limit" ? "your limit price" : `the last close, ${usd2(price)}`}.</p>
+      <p className="-mt-2 text-sm text-ink-secondary">
+        Estimated from {type === "limit" ? "your limit price" : priceTime ? `the latest price, ${usd2(price)}, as of ${clock(priceTime)}` : `the last close, ${usd2(price)}`}.
+        {type === "market" ? ` A market order ${fillWording(marketOpen)}.` : ""}
+      </p>
 
       <button type="submit" className={`${APP_PRIMARY} w-full`}>
         Review order
