@@ -20,10 +20,10 @@ def env(monkeypatch):
     return monkeypatch, calls
 
 
-def test_default_is_opus_for_both(env):
+def test_default_is_gemini_for_both(env):
     _, calls = env
     get_agent_llm(); get_strategist_llm()
-    assert [c[0] for c in calls] == ["anthropic:claude-opus-5-6"] * 2
+    assert [c[0] for c in calls] == ["google_genai:gemini-3.5-flash-lite"] * 2  # Hamza, 2026-12-24
 
 
 def test_agent_model_sets_all_and_specific_settings_override(env):
@@ -37,14 +37,13 @@ def test_agent_model_sets_all_and_specific_settings_override(env):
     assert [c[0] for c in calls] == ["anthropic:cheap", "anthropic:cheap", "openai:s", "anthropic:cheap", "google_genai:r"]
 
 
-def test_every_agent_falls_back_to_gemini_only_when_nothing_set_and_no_anthropic_key(env):
+def test_a_setting_without_its_key_is_never_swapped_for_another_model(env):
     mp, calls = env
     mp.delenv("ANTHROPIC_API_KEY")
-    get_agent_llm(); get_strategist_llm()  # Hamza, 2026-12-24: the Strategist uses the Gemini key too
-    assert [(c[0], c[1]["api_key"]) for c in calls] == [(llm.GEMINI_FALLBACK, "g-key")] * 2
     mp.setenv("AGENT_MODEL", "anthropic:x")
     with pytest.raises(LLMConfigError, match="AGENT_MODEL"):
-        get_agent_llm()  # a setting is never overridden silently
+        get_agent_llm()
+    assert not calls
 
 
 @pytest.mark.parametrize("value", ["claude-opus", "nope:model", "anthropic:", ":m"])
@@ -67,7 +66,7 @@ def test_missing_key_names_setting_and_key_but_not_other_keys(env):
 def test_key_is_never_logged(env, caplog):
     caplog.set_level("INFO")
     get_agent_llm()
-    assert "a-key" not in caplog.text and "claude-opus-5-6" in caplog.text
+    assert "g-key" not in caplog.text and "gemini-3.5-flash-lite" in caplog.text
 
 
 def test_unknown_price_counts_at_the_highest():
