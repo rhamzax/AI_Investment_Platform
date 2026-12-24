@@ -6,11 +6,11 @@ from fractions import Fraction
 from math import floor
 from typing import Mapping, Sequence
 
-from backtest.engine import (BUY_SLIPPAGE, Account, ClosedPosition, decide_orders, fill_orders,
-                             mark)
+from backtest.engine import (BUY_SLIPPAGE, Account, ClosedPosition, decide_orders, decide_same_day,
+                             fill_orders, fill_same_day, mark)
 from market.base import Bar
 from strategy.signals import Columns, Signals
-from strategy.spec import Comparison, FieldRef, Indicator, StrategySpec
+from strategy.spec import Comparison, FieldRef, StrategySpec, Value
 
 START_CASH = Fraction(100_000)
 HELD_OUT_PCT = 30
@@ -72,6 +72,7 @@ class BacktestResult:
     vs_spy_points: Decimal  # whole run, start to end
     spy_return_pct: Decimal  # SPY over the whole run, start to end
     open_positions: tuple[OpenTrade, ...] = ()  # not counted in trades, win rate or any return above
+    slippage_paid: Decimal = Decimal(0)  # dollars, every fill: shares times |slipped price - raw price|
 
 
 def _round(x: Fraction, places: int) -> Decimal:
@@ -128,11 +129,16 @@ def _num(v) -> str:
 
 
 def _describe(cond) -> str:
+    if isinstance(cond, str):
+        return cond  # next_open or same_close: the schedule sold it
     if isinstance(cond, Comparison):
         def side(x):
-            if isinstance(x, Indicator):
-                return f"{x.indicator}({x.period})"
-            return x.field if isinstance(x, FieldRef) else _num(x.value)
+            if isinstance(x, Value):
+                return _num(x.value)
+            s = x.field if isinstance(x, FieldRef) else \
+                f"{x.indicator}({x.period})" if x.of is None else f"{x.indicator}({x.of},{x.period})"
+            s += f"[{x.days_ago} days ago]" if x.days_ago else ""
+            return s if x.times is None else f"{_num(x.times)}*{s}"
         return f"{side(cond.left)} {cond.op} {side(cond.right)}"
     return f"{cond.rule} {_num(cond.value)}"
 
@@ -166,13 +172,15 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
     spy_shares = floor(START_CASH / spy_price)
     spy_cash = START_CASH - spy_shares * spy_price
     values, spy_values, closed = [], [], []
+    same_day = spec.schedule != "daily_after_close"
     for day in days:
         today = {t: bars[t][s.index[day]] for t, s in signals.items() if day in s.index}
-        closed += fill_orders(account, day, today, spec.max_positions)
+        closed += (fill_same_day(spec, account, day, today) if same_day
+                   else fill_orders(account, day, today, spec.max_positions))
         value = mark(account, today)
         values.append(value)
         spy_values.append(spy_cash + spy_shares * spy_cols.cols["close"][spy_cols.index[day]])
-        decide_orders(spec, account, day, signals, value)
+        (decide_same_day if same_day else decide_orders)(spec, account, day, signals, value)
     # Orders decided on the last day are never filled; open positions stay open.
 
     k = n - held
@@ -184,10 +192,12 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
     curve = tuple((days[i], _round(values[i], 2), _round(spy_values[i], 2)) for i in range(n)
                   if i in (0, n - 1) or days[i].isocalendar()[:2] != days[i + 1].isocalendar()[:2])
     warnings = (("too_few_trades",) if len(closed) < MIN_TRADES else ()) + \
-               (("open_positions",) if account.positions else ())
+               (("open_positions",) if account.positions else ()) + \
+               (("daily_trading_costs",) if same_day else ())
     return BacktestResult(in_sample, held_out, split, curve, tuple(map(_trade, closed)), warnings,
                           _vs_spy(START_CASH, values, START_CASH, spy_values), _return_pct(START_CASH, spy_values),
                           tuple(OpenTrade(t, p.buy_date, p.shares, _round(p.buy_price, 4),
                                           _round(account.last_close[t], 4),
                                           _round((account.last_close[t] / p.buy_price - 1) * 100, 2))
-                                for t, p in account.positions.items()))
+                                for t, p in account.positions.items()),
+                          _round(account.slippage, 2))

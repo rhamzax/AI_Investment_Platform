@@ -3,7 +3,8 @@
 Day t only ever reads bars[0..t]. A condition with a None value is false.
 crosses_above on day t: yesterday left <= right and today left > right (crosses_below mirrors it).
 So touching the line is not a cross, and going from equal to above is one. Same as verify/Agentum.
-Indicators are computed on close.
+Indicators are computed on close unless `of` names another field. `days_ago` reads bar t-n
+(None before the first bar), and crosses_* shifts both of its days. `times` multiplies exactly.
 """
 import datetime
 from decimal import Decimal
@@ -13,7 +14,7 @@ from typing import Mapping, Sequence
 from market.base import BadDataError, Bar, check_bar
 from strategy.indicators import BY_NAME
 from strategy.spec import (FIELDS, Comparison, FieldRef, Group, Indicator, MaxHoldingDays,
-                           StopLossPct, StrategySpec, Value)
+                           StopLossPct, StrategySpec, GainTargetPct, Value)
 
 Number = Decimal | int | Fraction
 
@@ -54,10 +55,10 @@ class Columns:
         self.cols = {f: [Fraction(getattr(b, f)) for b in bars] for f in FIELDS}
         self._cache = {}
 
-    def indicator(self, name: str, period: int) -> list:
-        key = (name, period)
+    def indicator(self, name: str, period: int, of: str = "close") -> list:
+        key = (name, period, of)
         if key not in self._cache:
-            self._cache[key] = BY_NAME[name](self.cols["close"], period)
+            self._cache[key] = BY_NAME[name](self.cols[of], period)
         return self._cache[key]
 
     def at(self, operand, t: int) -> Fraction | None:
@@ -65,10 +66,16 @@ class Columns:
             return None
         if isinstance(operand, Value):
             return operand.fraction
+        t -= operand.days_ago or 0
+        if t < 0:
+            return None  # not enough history: the condition is false
         if isinstance(operand, FieldRef):
-            return self.cols[operand.field][t]
-        assert isinstance(operand, Indicator)
-        return self.indicator(operand.indicator, operand.period)[t]
+            v = self.cols[operand.field][t]
+        else:
+            assert isinstance(operand, Indicator)
+            v = self.indicator(operand.indicator, operand.period, operand.of or "close")[t]
+        k = operand.times_fraction
+        return v if v is None or k is None else v * k
 
 
 def _lt(a, b) -> bool:
@@ -81,6 +88,9 @@ def _holds(cond, c: Columns, t: int, held: int | None, entry_price: Fraction | N
     if isinstance(cond, StopLossPct):
         # Equality triggers: close exactly at the stop level sells.
         return held is not None and c.cols["close"][t] <= entry_price * (1 - Fraction(str(cond.value)) / 100)
+    if isinstance(cond, GainTargetPct):
+        # Equality triggers, like the stop.
+        return held is not None and c.cols["close"][t] >= entry_price * (1 + Fraction(str(cond.value)) / 100)
     assert isinstance(cond, Comparison)
     a, b = c.at(cond.left, t), c.at(cond.right, t)
     if cond.op == "<":
@@ -112,10 +122,13 @@ class Signals:
         self.dates, self.index = self.c.dates, self.c.index
 
     def entry(self, t: int) -> bool:
-        return _group_reason(self.spec.entry, self.c, t) is not None
+        # No entry group (overnight, open_to_close only) means every day that has a bar.
+        return self.spec.entry is None or _group_reason(self.spec.entry, self.c, t) is not None
 
     def exit_reason(self, t: int, held: int, entry_price: Fraction) -> tuple | None:
         """The exit conditions that hold on day t for a position held `held` bars, or None."""
+        if self.spec.exit is None:
+            return None  # the schedule is the exit
         return _group_reason(self.spec.exit, self.c, t, held, entry_price)
 
     def rank(self, t: int) -> Fraction | None:
