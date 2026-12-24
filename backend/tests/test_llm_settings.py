@@ -85,3 +85,9 @@ def test_spec_as_json_text_is_accepted_and_bad_text_is_not():
     assert ok.spec == {"a": 1}
     with pytest.raises(ValueError):
         StrategistReply.model_validate({"kind": "spec", "spec": "not json"})
+
+
+def test_the_model_is_asked_for_the_spec_as_json_text():
+    # A free-form object made Gemini return broken specs (2026-12-24).
+    kinds = {t["type"] for t in StrategistReply.model_json_schema()["properties"]["spec"]["anyOf"]}
+    assert kinds == {"string", "null"}

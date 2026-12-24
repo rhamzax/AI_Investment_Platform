@@ -13,7 +13,7 @@ from decimal import Decimal
 from html import escape
 from typing import Annotated, Callable, Literal, Sequence
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, WithJsonSchema, field_validator, model_validator
 
 from agents.llm import get_configured_llm
 from agents.prompts import STRATEGIST_SYSTEM_PROMPT
@@ -85,7 +85,9 @@ _FORBIDDEN = re.compile(r"verif|profit|safe|recommend|guarantee|://|www\.|\]\(|\
 class StrategistReply(_Strict):
     kind: Literal["questions", "spec", "unsupported"]
     questions: list[Annotated[str, Field(min_length=1, max_length=200)]] | None = Field(None, max_length=2)
-    spec: dict | None = None
+    # Asked for as JSON text: Gemini fills a free-form object with broken pieces. The validator below parses it.
+    spec: Annotated[dict | None, WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}],
+                                                 "description": "The StrategySpec, written as JSON text"})] = None
     missing: Annotated[str, Field(min_length=1, max_length=300)] | None = None
 
     @field_validator("spec", mode="before")
