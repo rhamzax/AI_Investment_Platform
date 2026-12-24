@@ -77,7 +77,7 @@ export function PortfolioChart({ points }: { points: PortfolioPoint[] }) {
     <div className="rounded-2xl border border-line bg-card p-5">
       <div className="flex items-baseline justify-between">
         <div>
-          <p className="text-xs text-ink-muted">Portfolio value</p>
+          <p className="text-xs text-ink-muted">Your current holdings over time</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight">
             {formatValue(last.value)}
           </p>

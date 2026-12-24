@@ -148,13 +148,16 @@ export async function fetchResult(
   if (!detail || !found) return null;
   let byId: BacktestRow | null = null;
   if (testId) {
-    const { data } = await db
+    const { data, error } = await db
       .from("backtests")
       .select("*")
       .eq("id", testId)
       .eq("strategy_version_id", found.version.id)
       .maybeSingle();
+    // A wrong id (a bad uuid is an error too) or another version's test is not found, never another test's numbers.
+    if (error && unset(error)) fail(error);
     byId = (data as BacktestRow | null) ?? null;
+    if (!byId) return null;
   }
   return {
     strategy: detail.strategy,
@@ -291,8 +294,9 @@ export async function fetchLatestMemoSince(
 
 export type PortfolioPoint = { date: string; value: number };
 
-// Value of all holdings per date. Prices arrive at different times, so a ticker with no price on a date
-// keeps its last close. A ticker adds nothing before its first price. `prices` is in date order.
+// Today's shares times each past close: your current holdings over time, not the history of the account.
+// It starts on the first date every priced holding has a price, so a ticker joining late never looks like a gain.
+// A ticker with no price at all is left out. A date where one ticker has no price keeps its last close. `prices` is in date order.
 export function buildPortfolioSeries(
   positions: Position[],
   prices: DailyPrice[],
@@ -300,11 +304,13 @@ export function buildPortfolioSeries(
   const shares = new Map<string, number>();
   for (const p of positions) shares.set(p.ticker, (shares.get(p.ticker) ?? 0) + p.shares);
 
+  const priced = new Set(prices.filter((p) => shares.has(p.ticker)).map((p) => p.ticker));
   const close = new Map<string, number>();
   const byDate = new Map<string, number>();
   for (const price of prices) {
-    if (!shares.has(price.ticker)) continue;
+    if (!priced.has(price.ticker)) continue;
     close.set(price.ticker, price.close);
+    if (close.size < priced.size) continue;
     byDate.set(price.date, [...close].reduce((sum, [ticker, c]) => sum + shares.get(ticker)! * c, 0));
   }
   return [...byDate].map(([date, value]) => ({ date, value }));

@@ -1,4 +1,5 @@
 import type { BacktestRow, StrategySummary } from "@/lib/m1Types";
+import { sentences } from "@/lib/rulesText";
 
 export type Status = "tested" | "running" | "failed" | "draft";
 
@@ -77,8 +78,7 @@ export function changeList(prev: string, next: string) {
 
 // Lines in `next` that `prev` does not have, and the other way round. For "what changed" and "rules that differ".
 export function lineDiff(prev: string, next: string) {
-  const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
-  const a = lines(prev);
-  const b = lines(next);
+  const a = sentences(prev);
+  const b = sentences(next);
   return { added: b.filter((l) => !a.includes(l)), removed: a.filter((l) => !b.includes(l)) };
 }

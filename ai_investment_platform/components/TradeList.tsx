@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { day, signedPct, tone } from "@/lib/format";
 import type { TradeRow } from "@/lib/m1Types";
+import { sellReason } from "@/lib/rulesText";
 
 const FIRST = 10;
 
@@ -28,7 +29,7 @@ export function TradeList({ trades }: { trades: TradeRow[] }) {
             <tr key={i}>
               <th scope="row" className="py-3 pe-4 text-start font-semibold">{t.ticker}</th>
               <td className="pe-4">{day(t.entry_date)} to {day(t.exit_date)}</td>
-              <td className="pe-4">{t.reason}</td>
+              <td className="pe-4">{sellReason(t.reason)}</td>
               <td className={`text-end font-semibold tabular-nums ${tone(t.return)}`}>{signedPct(t.return)}</td>
             </tr>
           ))}
@@ -42,7 +43,7 @@ export function TradeList({ trades }: { trades: TradeRow[] }) {
             <span className="text-sm text-ink-secondary">
               {day(t.entry_date)} to {day(t.exit_date)}
             </span>
-            <span className="col-span-2 text-sm text-ink-secondary">{t.reason}</span>
+            <span className="col-span-2 text-sm text-ink-secondary">{sellReason(t.reason)}</span>
           </li>
         ))}
       </ul>

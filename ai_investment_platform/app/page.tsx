@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { APP_PRIMARY } from "@/components/AuthCard";
+import { NotSetUp } from "@/components/NotSetUp";
 import { PortfolioChart } from "@/components/PortfolioChart";
 import { StrategiesSection } from "@/components/StrategiesSection";
 import {
@@ -49,7 +50,7 @@ export default async function HomePage() {
       <div className="mt-6 grid items-start gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 gap-6">
           {positions.length > 0 ? <PortfolioChart points={buildPortfolioSeries(positions, prices)} /> : null}
-          <StrategiesSection rows={rows} headingId="home-list" />
+          {loaded.ready ? <StrategiesSection rows={rows} headingId="home-list" /> : <NotSetUp />}
         </div>
 
         <aside className="grid gap-6">
