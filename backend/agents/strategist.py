@@ -15,7 +15,7 @@ from typing import Annotated, Callable, Literal, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, WithJsonSchema, field_validator, model_validator
 
-from agents.llm import get_configured_llm
+from agents.llm import LLMConfigError, fallback_model, get_configured_llm
 from agents.prompts import STRATEGIST_SYSTEM_PROMPT
 from strategy.describe import describe
 from strategy.spec import SpecError, StrategySpec, parse_spec
@@ -28,11 +28,52 @@ CALL_ATTEMPTS = 2  # one try plus one retry, so one model call takes at most 60 
 WORST_CALL_SECONDS = CALL_TIMEOUT * CALL_ATTEMPTS
 INVALID_MESSAGE = "We couldn't build that idea. Try describing it more simply."
 MODEL_ERROR_MESSAGE = "The assistant is unavailable right now. Try again in a few minutes."
+# The page tells "busy" from "could not build" by agent_runs.error == BUSY_MESSAGE (status "failed"). Keep it fixed.
+BUSY_MESSAGE = "The AI service is busy right now. Your idea was not used up, try again in a few minutes."
+_BUSY_WORDS = re.compile(r"RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|overloaded", re.I)
 
 
 def get_strategist_llm():
     # Model name and timeout are settings, not code. Nothing is bound to the model, so it has no tools.
     return get_configured_llm("strategist", timeout=CALL_TIMEOUT, max_retries=CALL_ATTEMPTS - 1)  # Gemini is often briefly overloaded (503)
+
+
+def get_strategist_fallback_llm():
+    """The second model, or None when it is off or cannot be built (the run then has no fallback)."""
+    name = fallback_model()
+    if not name:
+        return None
+    try:
+        return get_configured_llm("strategist", model=name, timeout=CALL_TIMEOUT, max_retries=CALL_ATTEMPTS - 1)
+    except LLMConfigError as e:
+        log.warning("No Strategist fallback model: %s", e)
+        return None
+
+
+def _is_busy(e: BaseException) -> bool:
+    """True for a 429, a 5xx or a timeout, anywhere in the error's cause chain. A bad key or request is not."""
+    seen = 0
+    while e is not None and seen < 5:
+        status = getattr(e, "status_code", None) or getattr(e, "code", None)
+        if isinstance(status, int) and not isinstance(status, bool) and (status == 429 or 500 <= status < 600):
+            return True
+        if isinstance(e, TimeoutError) or any("timeout" in c.__name__.lower() for c in type(e).__mro__) \
+                or _BUSY_WORDS.search(str(e)[:300]):
+            return True
+        e, seen = e.__cause__ or e.__context__, seen + 1
+    return False
+
+
+def _refused(e: BaseException) -> bool:
+    """True only for an HTTP 429 or 5xx in the cause chain: the provider did no work and bills nothing.
+    A timeout or an error without a status may have been billed, so it is not."""
+    seen = 0
+    while e is not None and seen < 5:
+        status = getattr(e, "status_code", None) or getattr(e, "code", None)
+        if isinstance(status, int) and not isinstance(status, bool) and (status == 429 or 500 <= status < 600):
+            return True
+        e, seen = e.__cause__ or e.__context__, seen + 1
+    return False
 
 
 class _Strict(BaseModel):
@@ -145,7 +186,7 @@ class Unsupported:
 
 @dataclass(frozen=True)
 class Failed:
-    reason: Literal["invalid", "model_error"]
+    reason: Literal["invalid", "model_error"]  # busy is a model_error whose message is BUSY_MESSAGE
     message: str
 
 
@@ -153,6 +194,8 @@ class Failed:
 class Usage:
     input_tokens: int | None  # None means unknown (the provider sent no usage), never 0
     output_tokens: int | None
+    fallback: bool = False  # the call went to the fallback model, so it is priced as that model
+    refused: bool = False  # answered 429 or 5xx: no work done, costs nothing
 
 
 @dataclass(frozen=True)
@@ -188,12 +231,12 @@ def _short_errors(e: ValidationError) -> list[str]:
     return out[:5]
 
 
-def _usage(raw) -> Usage:
+def _usage(raw, fallback: bool = False) -> Usage:
     u = getattr(raw, "usage_metadata", None) or {}
     def count(k):
         v = u.get(k)
         return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
-    return Usage(count("input_tokens"), count("output_tokens"))
+    return Usage(count("input_tokens"), count("output_tokens"), fallback)
 
 
 def _previous_output(out) -> str:
@@ -233,8 +276,11 @@ def _judge(out, asked: bool) -> Questions | Built | Unsupported | list[str]:
 
 def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None,
                    current_spec: StrategySpec | None = None, in_sample: InSample | dict | None = None,
-                   before_call: Callable[[], None] | None = None) -> StrategistResult:
+                   before_call: Callable[[], None] | None = None, fallback_llm=None) -> StrategistResult:
     """`request` is the idea, or the change request when `current_spec` is given.
+
+    `fallback_llm` takes over for the rest of the run when a call fails with 429, 5xx or a timeout.
+    That call and the first call on the fallback each use up one of the three tries, so the limits hold.
 
     `answers` means questions were already asked this run, so asking again is refused.
     `before_call` runs before every model call. If it raises (a quota says no), the error goes to the caller
@@ -247,6 +293,7 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
             {"role": "user", "content": _user_message(inp)}]
     structured = llm.with_structured_output(StrategistReply, include_raw=True)
     messages, usage = base, []
+    on_fallback = busy = False
     for n in range(1, MAX_TRIES + 1):
         if before_call:
             try:
@@ -256,13 +303,21 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
                 raise
         try:
             out = structured.invoke(messages)
-        except Exception:  # timeout, rate limit, provider error: the user gets a fixed message, the log gets the detail
+        except Exception as e:  # timeout, rate limit, provider error: the user gets a fixed message, the log gets the detail
             log.exception("Strategist model call failed")
-            usage.append(Usage(None, None))  # the call was made, so its tokens are unknown, not zero
-            return StrategistResult(Failed("model_error", MODEL_ERROR_MESSAGE), tuple(usage), n)
+            # The call was made, so its tokens are unknown, not zero, unless the provider refused it with 429 or 5xx.
+            usage.append(Usage(None, None, on_fallback, _refused(e)))
+            busy = busy or _is_busy(e)
+            if busy and fallback_llm is not None and not on_fallback and n < MAX_TRIES:
+                structured = fallback_llm.with_structured_output(StrategistReply, include_raw=True)
+                on_fallback = True
+                continue
+            # A bad key or bad request is not "busy". After a busy first call, the fallback failing is still busy.
+            failed = Failed("model_error", BUSY_MESSAGE) if busy else Failed("model_error", MODEL_ERROR_MESSAGE)
+            return StrategistResult(failed, tuple(usage), n)
         if not isinstance(out, dict):
             out = {"parsed": out}
-        usage.append(_usage(out.get("raw")))
+        usage.append(_usage(out.get("raw"), on_fallback))
         verdict = _judge(out, inp.answers is not None)
         if not isinstance(verdict, list):
             return StrategistResult(verdict, tuple(usage), n)

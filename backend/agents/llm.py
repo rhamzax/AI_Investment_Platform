@@ -17,7 +17,8 @@ log = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "google_genai:gemini-3.5-flash-lite"
 KEY_ENV = {"anthropic": "ANTHROPIC_API_KEY", "google_genai": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}
-ROLE_SETTING = {"strategist": "STRATEGIST_MODEL", "research": "RESEARCH_MODEL"}
+FALLBACK_DEFAULT = "google_genai:gemini-3.8-flash"
+ROLE_SETTING ={"strategist": "STRATEGIST_MODEL", "research": "RESEARCH_MODEL"}
 
 
 class LLMConfigError(Exception):
@@ -32,9 +33,15 @@ def _setting(role: str) -> tuple[str, str]:
     return "default", DEFAULT_MODEL
 
 
-def get_configured_llm(role: str, **kwargs) -> BaseChatModel:
-    """The chat model for "strategist" or "research", from the settings above."""
-    setting, value = _setting(role)
+def fallback_model() -> str | None:
+    """The Strategist's second model, or None when it is off. Unset means the default; set but empty means off."""
+    value = os.environ.get("STRATEGIST_FALLBACK_MODEL", FALLBACK_DEFAULT).strip()
+    return value if value and value != _setting("strategist")[1] else None
+
+
+def get_configured_llm(role: str, *, model: str | None = None, **kwargs) -> BaseChatModel:
+    """The chat model for "strategist" or "research", from the settings above. `model` is the fallback's name."""
+    setting, value = ("STRATEGIST_FALLBACK_MODEL", model) if model else _setting(role)
     provider, _, model = value.partition(":")
     if provider not in KEY_ENV or not model.strip():
         raise LLMConfigError(f'{setting} is "{value}". Use provider:model, with provider one of: {", ".join(KEY_ENV)}.')

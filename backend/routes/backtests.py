@@ -33,8 +33,8 @@ FAILED_MESSAGE = "Test failed, try again"
 NEW_YORK = ZoneInfo("America/New_York")
 
 # One provider for the life of the process, so its cache is kept between tests.
-# shortcut: no prices_daily read or write yet, so a restart refetches; add it with the M1-4 database cache.
-provider = CachedProvider(YFinanceProvider())
+# prices_daily keeps a day's downloads over a restart (see market/cached.py).
+provider = CachedProvider(YFinanceProvider(), table=lambda: get_client().table("prices_daily"))
 
 WARNING_TEXT = {
     "too_few_trades": "Fewer than 30 trades, so this result could be down to luck.",

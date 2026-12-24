@@ -16,9 +16,9 @@ from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from agents.llm import _setting, price_for  # _setting: the same model name get_strategist_llm uses
+from agents.llm import _setting, fallback_model, price_for  # _setting: the same model name get_strategist_llm uses
 from agents.strategist import (WORST_CALL_SECONDS, Answer, Built, Failed, Questions, Unsupported,
-                               get_strategist_llm, run_strategist)
+                               get_strategist_fallback_llm, get_strategist_llm, run_strategist)
 from auth import CurrentUser, get_current_user
 from db.client import get_client
 from limits import quota
@@ -59,14 +59,20 @@ class _Full(Exception):
 
 
 def reserve_cents() -> Decimal:
-    """Worst case for one model call, held before the call and partly given back after it."""
+    """Worst case for one model call, held before the call and partly given back after it.
+    The setting is for the main model. With a dearer fallback on, it is scaled by the price ratio, so a call
+    on either model fits in the reservation."""
+    value = Decimal(5)
     try:
-        value = Decimal(os.environ.get("STRATEGIST_MAX_CALL_CENTS", "5"))
-        if value.is_finite() and 0 < value <= 100:
-            return value
+        v = Decimal(os.environ.get("STRATEGIST_MAX_CALL_CENTS", "5"))
+        if v.is_finite() and 0 < v <= 100:
+            value = v
     except ArithmeticError:
         pass
-    return Decimal(5)
+    if (name := fallback_model()):
+        main, other = price_for(_setting("strategist")[1]), price_for(name)
+        value *= max(Decimal(1), other.input_per_mtok / main.input_per_mtok, other.output_per_mtok / main.output_per_mtok)
+    return value
 
 
 def _update(run_id: str, user_id: str, fields: dict) -> bool:
@@ -158,10 +164,14 @@ def _change_context(user_id: str, strategy_id: str, base_version: int):
 
 def _settle(user_id: str, usage) -> Decimal:
     """One reservation was held per model call. Give back what each call did not use; return the real cost."""
-    reserve, price = reserve_cents(), price_for(_setting("strategist")[1])
+    reserve, main = reserve_cents(), price_for(_setting("strategist")[1])
+    other = price_for(fallback_model() or _setting("strategist")[1])
     cost = back = over = Decimal(0)
     for u in usage:
-        if u.input_tokens is None or u.output_tokens is None:
+        price = other if getattr(u, "fallback", False) else main  # a call is priced as the model that answered
+        if getattr(u, "refused", False):
+            actual = Decimal(0)  # the provider did no work, so the whole reservation goes back
+        elif u.input_tokens is None or u.output_tokens is None:
             actual = reserve  # unknown tokens: keep the whole reservation
         else:
             actual = (u.input_tokens * price.input_per_mtok + u.output_tokens * price.output_per_mtok) / 10_000
@@ -238,7 +248,8 @@ def _run(run_id: str, user_id: str) -> None:
 
     try:
         result = run_strategist(get_strategist_llm(), run["idea"], answers=answers, current_spec=current,
-                                in_sample=in_sample, before_call=before_call)
+                                in_sample=in_sample, before_call=before_call,
+                                fallback_llm=get_strategist_fallback_llm())
         usage, tries, outcome = result.usage, result.tries, result.outcome
     except _Paused as e:
         usage, tries, outcome = getattr(e, "usage", ()), len(getattr(e, "usage", ())), \
