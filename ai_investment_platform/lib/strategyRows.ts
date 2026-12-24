@@ -32,7 +32,9 @@ export type ListRow = {
   status: Status;
   ret: number | null; // return on the dates the rules were built on
   held: number | null; // return on the held-out dates
-  vsSpy: number | null; // percentage points, as the backtester wrote them
+  spy: number | null; // SPY on the built-on dates
+  heldSpy: number | null; // SPY on the held-out dates
+  vsSpy: number | null; // percentage points on the built-on dates, as the backtester wrote them
   spark: SparkData | null;
 };
 
@@ -48,6 +50,8 @@ export function toListRow({ strategy, versions, changed, latest }: StrategySumma
     status: statusOf(t),
     ret: done?.in_sample?.total_return ?? null,
     held: done?.held_out?.total_return ?? null,
+    spy: done?.in_sample?.spy_return ?? null,
+    heldSpy: done?.held_out?.spy_return ?? null,
     vsSpy: done?.in_sample?.vs_spy_points ?? null,
     spark: sparkOf(done),
   };

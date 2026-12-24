@@ -33,14 +33,28 @@ export function BacktestChart({ curve, splitDate }: { curve: CurvePoint[]; split
         {split > 0 ? (
           <rect x={x(split)} y={0} width={W - x(split)} height={H} className="fill-neutral-surface" />
         ) : null}
-        <path d={line("spy")} fill="none" className="stroke-ink-secondary" strokeWidth={2} strokeDasharray="6 5" />
+        <path d={line("spy")} fill="none" className="stroke-ink" strokeWidth={2.5} strokeDasharray="7 5" />
         <path d={line("strategy")} pathLength={1} fill="none" className="draw stroke-chart-line" strokeWidth={3} strokeLinejoin="round" />
       </svg>
       <figcaption className="grid gap-2">
-        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-secondary" aria-label="Chart key">
-          <li>Solid line: strategy</li>
-          <li>Dashed line: SPY</li>
-          <li>Shaded: held-out dates</li>
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Chart key">
+          <li className="flex items-center gap-2">
+            <svg viewBox="0 0 28 4" className="h-1 w-7" aria-hidden="true">
+              <line x1="0" y1="2" x2="28" y2="2" className="stroke-chart-line" strokeWidth={3} />
+            </svg>
+            <span>
+              Strategy <span className="font-semibold tabular-nums">{usd(last.strategy)}</span>
+            </span>
+          </li>
+          <li className="flex items-center gap-2">
+            <svg viewBox="0 0 28 4" className="h-1 w-7" aria-hidden="true">
+              <line x1="0" y1="2" x2="28" y2="2" className="stroke-ink" strokeWidth={2.5} strokeDasharray="7 5" />
+            </svg>
+            <span>
+              SPY <span className="font-semibold tabular-nums">{usd(last.spy)}</span>
+            </span>
+          </li>
+          <li className="text-ink-secondary">Shaded: held-out dates</li>
         </ul>
         <p className="text-sm text-ink-secondary">{summary}</p>
       </figcaption>

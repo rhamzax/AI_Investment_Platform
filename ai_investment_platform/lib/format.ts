@@ -18,6 +18,15 @@ export function signedPoints(points: number): string {
   return "0.0 points";
 }
 
+// The stored vs_spy_points as a sentence: "19.7 points behind SPY". Not worked out here.
+export function againstSpy(points: number | null | undefined): string {
+  if (points == null) return NONE;
+  const r = Math.round(points * 10) / 10;
+  if (r > 0) return `${r.toFixed(1)} points ahead of SPY`;
+  if (r < 0) return `${Math.abs(r).toFixed(1)} points behind SPY`;
+  return "Level with SPY";
+}
+
 // Colour is only a second signal on top of signedPct.
 export function tone(fraction: number): string {
   const r = Math.round(fraction * 1000);

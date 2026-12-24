@@ -30,8 +30,8 @@ export function Spark({ data }: { data: SparkData }) {
     v.map((n, i) => `${((i / (v.length - 1)) * 80).toFixed(1)},${(26 - ((n - min) / span) * 24).toFixed(1)}`).join(" ");
   return (
     <svg viewBox="0 0 80 28" className="h-7 w-[72px] shrink-0" aria-hidden="true">
-      <polyline points={pts(data.b)} fill="none" className="stroke-ink-secondary" strokeWidth={1.4} strokeDasharray="3 3" />
-      <polyline points={pts(data.s)} fill="none" className="stroke-ink" strokeWidth={1.8} />
+      <polyline points={pts(data.b)} fill="none" className="stroke-ink" strokeWidth={1.6} strokeDasharray="4 3" />
+      <polyline points={pts(data.s)} fill="none" className="stroke-chart-line" strokeWidth={2.2} />
     </svg>
   );
 }
