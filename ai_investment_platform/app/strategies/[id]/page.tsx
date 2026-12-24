@@ -127,10 +127,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
             <div className="rounded-2xl border border-line bg-card p-5">
               <Rules text={latest.version.rules_text} wide />
             </div>
-          </section>
-
-          <section aria-label="Edit rules" className="grid max-w-xl content-start gap-3 min-[900px]:col-start-1 min-[900px]:row-start-3">
-            <Link href={`/strategies/${strategy.id}/edit`} className={`${APP_SECONDARY}`}>
+            <Link href={`/strategies/${strategy.id}/edit`} className={`${APP_SECONDARY} justify-self-start`}>
               Edit rules
             </Link>
           </section>

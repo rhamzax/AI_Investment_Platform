@@ -43,7 +43,6 @@ async function getLatestMemos(supabase: Client, tickers: string[]): Promise<Reco
   return latest;
 }
 
-// Also shown at "/" in a production build, until the strategy screens have a backend.
 export default async function HoldingsPage() {
   const supabase = await createClient();
   const positions = await getPositions(supabase);
@@ -61,10 +60,10 @@ export default async function HoldingsPage() {
     (sum, p) => sum + p.shares * p.cost_basis,
     0,
   );
-  const totalMarketValue = positions.reduce((sum, p) => {
-    const price = latestPrices[p.ticker];
-    return sum + p.shares * (price ? price.close : p.cost_basis);
-  }, 0);
+  // A holding with no price is left out of the market value, never valued at its cost.
+  const priced = positions.filter((p) => latestPrices[p.ticker]);
+  const unpriced = positions.length - priced.length;
+  const totalMarketValue = priced.reduce((sum, p) => sum + p.shares * latestPrices[p.ticker].close, 0);
   const withThesis = Object.keys(memos).length;
   const lastSynced = Object.values(latestPrices).sort((a, b) =>
     b.date.localeCompare(a.date),
@@ -89,7 +88,8 @@ export default async function HoldingsPage() {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile
             label="Market value"
-            value={`$${totalMarketValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
+            value={priced.length ? `$${totalMarketValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "–"}
+            hint={unpriced ? `${unpriced} of ${positions.length} holdings have no price and are left out` : undefined}
           />
           <StatTile
             label="Total cost basis"

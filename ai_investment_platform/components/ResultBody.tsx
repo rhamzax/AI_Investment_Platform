@@ -71,17 +71,26 @@ function Numbers({ seen, held }: { seen: PeriodMetrics | null; held: PeriodMetri
 export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRow; versionCount: number; rulesText: string }) {
   return (
     <div className="grid gap-12">
+      <section aria-label="Returns" className="grid gap-3">
+        <div className="grid gap-6 min-[600px]:grid-cols-2">
+          {test.in_sample ? (
+            <Headline label="Built on" dates={`${day(test.start_date)} to ${day(test.split_date)}`} m={test.in_sample} />
+          ) : (
+            <p className="text-ink-secondary">No numbers were saved for the built-on dates.</p>
+          )}
+          {test.held_out ? (
+            <Headline label="Held out" dates={`${day(test.split_date)} to ${day(test.end_date)}`} m={test.held_out} />
+          ) : (
+            <p className="text-ink-secondary">No numbers were saved for the held-out dates.</p>
+          )}
+        </div>
+        <p className="max-w-xl text-ink-secondary">
+          The held-out dates were kept out of sight while the rules were built. This is the fairer look.
+        </p>
+      </section>
+
       <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] min-[900px]:gap-12">
         <div className="grid gap-6">
-          {test.in_sample ? (
-            <Headline
-              label="Backtest return, on the dates the rules were built on"
-              dates={`${day(test.start_date)} to ${day(test.split_date)}`}
-              m={test.in_sample}
-            />
-          ) : (
-            <p className="text-ink-secondary">No numbers were saved for these dates.</p>
-          )}
           {test.curve && test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} /> : null}
         </div>
         <section aria-labelledby="numbers" className="grid gap-3">
@@ -95,20 +104,6 @@ export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRo
           </p>
         </section>
       </div>
-
-      <section aria-labelledby="held" className="grid max-w-xl gap-3">
-        <h2 id="held" className={H2}>
-          Held-out period
-        </h2>
-        <p className="text-ink-secondary">
-          The last part of the dates, kept out of sight while the rules were built. This is the fairer look.
-        </p>
-        {test.held_out ? (
-          <Headline label="Return" dates={`${day(test.split_date)} to ${day(test.end_date)}`} m={test.held_out} />
-        ) : (
-          <p className="text-ink-secondary">No numbers were saved for these dates.</p>
-        )}
-      </section>
 
       <section aria-labelledby="warn" className="grid gap-3 rounded-2xl bg-warning p-5 text-warning-ink">
         <h2 id="warn" className="flex items-center gap-2 text-base font-semibold">

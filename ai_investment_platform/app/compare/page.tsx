@@ -6,7 +6,7 @@ import { Disclaimer } from "@/components/Disclaimer";
 import { NotSetUp } from "@/components/NotSetUp";
 import { VersionPicker, type PickOption } from "@/components/VersionPicker";
 import { day, orNone, plainPct, signedPct, tone } from "@/lib/format";
-import type { PeriodMetrics, ResultData } from "@/lib/m1Types";
+import type { BacktestRow, PeriodMetrics, ResultData } from "@/lib/m1Types";
 import { fetchResult, fetchStrategies, fetchStrategyDetail, read } from "@/lib/queries";
 import { lineDiff } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
@@ -34,9 +34,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   // Drafts and unfinished tests are not listed: they have no results yet.
   const loaded = await read(async () => {
     const options: Option[] = [];
-    for (const { strategy } of await fetchStrategies(db)) {
-      const detail = await fetchStrategyDetail(db, strategy.id);
-      for (const { version, backtest } of detail?.versions ?? []) {
+    const [list, a, b] = await Promise.all([fetchStrategies(db), load(db, aRef), load(db, bRef)]);
+    const details = await Promise.all(list.map(({ strategy }) => fetchStrategyDetail(db, strategy.id)));
+    list.forEach(({ strategy }, i) => {
+      for (const { version, backtest } of details[i]?.versions ?? []) {
         if (backtest?.status !== "done") continue;
         options.push({
           value: `${strategy.id}:${version.version}`,
@@ -44,8 +45,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           group: strategy.name,
         });
       }
-    }
-    const [a, b] = await Promise.all([load(db, aRef), load(db, bRef)]);
+    });
     return { options, a, b };
   });
   if (!loaded.ready) {
@@ -67,8 +67,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
 
   const name = (r: ResultData) => `${r.strategy.name}, version ${r.version.version}`;
   const rows: [string, (m: PeriodMetrics) => React.ReactNode, "seen" | "held"][] = [
-    ["Return", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "seen"],
-    ["Held-out period", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "held"],
+    ["Return, built on", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "seen"],
+    ["Return, held out",(m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "held"],
     ["Biggest fall", (m) => signedPct(m.max_drawdown), "seen"],
     ["Trades", (m) => String(m.trades), "seen"],
     ["Win rate", (m) => orNone(m.win_rate, plainPct), "seen"],
@@ -128,13 +128,28 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               </p>
             )}
             <div className="grid gap-3">
+              <div className="grid gap-1 text-sm text-ink-secondary">
+                {(
+                  [
+                    ["Built on", (t: BacktestRow) => `${day(t.start_date)} to ${day(t.split_date)}`],
+                    ["Held out", (t: BacktestRow) => `${day(t.split_date)} to ${day(t.end_date)}`],
+                  ] as const
+                ).map(([label, range]) => {
+                  const ra = range(A.backtest!);
+                  const rb = range(B.backtest!);
+                  return (
+                    <p key={label}>
+                      {label}: {ra}
+                      {rb !== ra ? ` for A, ${rb} for B` : ""}
+                    </p>
+                  );
+                })}
+              </div>
               <table className="w-full border-collapse text-start">
                 <caption className="sr-only">Key numbers for A and B</caption>
                 <thead>
                   <tr className="border-b border-line text-sm text-ink-secondary">
-                    <td className="py-2">
-                      {day(A.backtest!.start_date)} to {day(A.backtest!.end_date)}
-                    </td>
+                    <td className="py-2" />
                     <th scope="col" className="py-2 text-end font-semibold">A</th>
                     <th scope="col" className="py-2 text-end font-semibold">B</th>
                   </tr>

@@ -62,9 +62,8 @@ export default async function NewPage({
       <section className="grid gap-5">
         <Poller active />
         {step ? <StepList step={step} /> : <WorkingOnIt>Turning your idea into rules.</WorkingOnIt>}
-        <p className="text-ink-secondary">
-          This is try {run.tries} of 3. You can leave this page and it keeps going.
-        </p>
+        {run.tries > 1 ? <p className="text-ink-secondary">This is try {run.tries} of 3.</p> : null}
+        <p className="text-ink-secondary">You can leave this page and it keeps going.</p>
         <SlowNotice since={run.created_at} />
       </section>
     );
