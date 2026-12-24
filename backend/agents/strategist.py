@@ -29,7 +29,7 @@ MODEL_ERROR_MESSAGE = "The assistant is unavailable right now. Try again in a fe
 
 def get_strategist_llm():
     # Model name and timeout are settings, not code. Nothing is bound to the model, so it has no tools.
-    return get_configured_llm("strategist", timeout=60, max_retries=0)
+    return get_configured_llm("strategist", timeout=60, max_retries=2)  # Gemini is often briefly overloaded (503)
 
 
 class _Strict(BaseModel):
