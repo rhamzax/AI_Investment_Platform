@@ -21,6 +21,7 @@ from market.base import (
 NEW_YORK = ZoneInfo("America/New_York")
 MARKET_CLOSE = time(16, 0)
 TIMEOUT_SECONDS = 10
+ROUNDING = Decimal("0.005")  # adjusting for dividends can push open or close just past high or low
 
 
 def _utc_now() -> datetime:
@@ -33,12 +34,10 @@ class YFinanceProvider:
     def __init__(self, now: Callable[[], datetime] = _utc_now):
         self._now = now
 
-    def _unfinished_day(self) -> date | None:
-        # shortcut: weekday + 16:00 ET only, ignores exchange holidays; fine because a holiday has no bar.
+    def _last_finished_day(self) -> date:
+        # Holidays and weekends need no special case: they have no bar.
         local = self._now().astimezone(NEW_YORK)
-        if local.weekday() < 5 and local.time() < MARKET_CLOSE:
-            return local.date()
-        return None
+        return local.date() if local.time() >= MARKET_CLOSE else local.date() - timedelta(days=1)
 
     def get_bars(self, ticker: str, start: date, end: date) -> tuple[Bar, ...]:
         check_ticker(ticker)
@@ -59,14 +58,14 @@ class YFinanceProvider:
         except Exception:  # yfinance and requests raise many types; never leak their text
             raise ProviderUnavailableError(f"Could not get prices for {ticker}. Try again later.") from None
 
-        unfinished = self._unfinished_day()
+        last = min(end, self._last_finished_day())
         bars = []
         for stamp, row in frame.iterrows():
             values = [row.get(c) for c in ("Open", "High", "Low", "Close")]
             if all(v is None or math.isnan(v) for v in values):
                 continue  # a missing day stays missing
             day = stamp.date()
-            if day == unfinished or not start <= day <= end:
+            if not start <= day <= last:
                 continue
             bars.append(self._bar(ticker, day, values, row.get("Volume")))
         if not bars:
@@ -82,5 +81,10 @@ class YFinanceProvider:
             vol = int(volume)
         except (ValueError, TypeError):
             raise BadDataError(f"Bad price values for {ticker} on {day}.") from None
-        # Adjusting for dividends can leave rounding gaps; widen high/low to contain open and close.
-        return Bar(day, o, max(o, h, l, c), min(o, h, l, c), c, vol)
+        top, bottom = max(o, c), min(o, c)
+        # Close a rounding gap only. Anything wider is left as is, and normalize() refuses it.
+        if h < top <= h * (1 + ROUNDING):
+            h = top
+        if l > bottom >= l * (1 - ROUNDING):
+            l = bottom
+        return Bar(day, o, h, l, c, vol)

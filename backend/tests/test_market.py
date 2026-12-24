@@ -183,9 +183,23 @@ def test_yf_returns_bars_with_gap_left_and_timeout(monkeypatch):
 
 
 def test_yf_makes_ohlc_consistent(monkeypatch):
-    fake(monkeypatch, frame([("2024-01-02", 10, 9.9, 10.1, 10.2, 5)]))
+    fake(monkeypatch, frame([("2024-01-02", 10.2, 10.19, 10.01, 10, 5)]))
     b = YFinanceProvider(AFTER_CLOSE).get_bars("SPY", START, END)[0]
-    assert b.high == D("10.2") and b.low == D("9.9")
+    assert b.high == D("10.2") and b.low == D("10")
+
+
+@pytest.mark.parametrize("row", [(100, 50, 200, 100, 1), (10, 10, 9, 100, 1), (100, 101, 100, 10, 1)])
+def test_yf_refuses_high_or_low_that_is_really_wrong(monkeypatch, row):
+    fake(monkeypatch, frame([("2024-01-02", *row)]))
+    with pytest.raises(BadDataError, match="SPY"):
+        YFinanceProvider(AFTER_CLOSE).get_bars("SPY", START, END)
+
+
+def test_yf_drops_a_day_that_is_still_in_the_future_in_new_york(monkeypatch):
+    # Monday 22:00 in New York is Tuesday noon in Tokyo.
+    fake(monkeypatch, frame([("2024-01-08", 10, 11, 9, 10, 1), ("2024-01-09", 10, 11, 9, 10, 1)]))
+    monday_night = lambda: datetime(2024, 1, 9, 3, 0, tzinfo=timezone.utc)
+    assert [b.date for b in YFinanceProvider(monday_night).get_bars("7203.T", START, END)] == [date(2024, 1, 8)]
 
 
 def test_yf_drops_unfinished_day_while_market_open(monkeypatch):
