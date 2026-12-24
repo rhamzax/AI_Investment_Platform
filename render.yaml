@@ -1,0 +1,44 @@
+# Render Blueprint for the FastAPI backend. Native Python, no container. See docs/HOSTING.md.
+# Only names of keys are here. Values are typed into Render's dashboard by Hamza (sync: false).
+services:
+  # A web service, not a "worker": Render workers get no address, so there is nothing to call or health-check.
+  # Always on needs a paid plan: free services sleep after 15 minutes idle and a sleep kills a running strategy build.
+  - type: web
+    name: agentum-api
+    runtime: python
+    plan: starter
+    region: oregon
+    rootDir: backend
+    branch: v2 # deploy only when v2 changes. Never main.
+    autoDeployTrigger: commit
+    buildCommand: pip install -r requirements.txt
+    # One process only: backend/limits/quota.py sweeps every "running" job on start, which is wrong with two workers.
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    numInstances: 1 # never scale out: same reason as above
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.2 # same minor as backend/Dockerfile (python:3.12)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: FRED_API_KEY
+        sync: false
+      - key: FINNHUB_API_KEY
+        sync: false
+      - key: ALPHA_VANTAGE_API_KEY
+        sync: false
+      - key: SEC_EDGAR_USER_AGENT
+        sync: false
+      # Exact page addresses allowed to call this API, comma-separated. Never *. See docs/HOSTING.md step 6.
+      - key: CORS_ORIGINS
+        sync: false
