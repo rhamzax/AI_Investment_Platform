@@ -40,7 +40,7 @@ You ──▶ Orchestrator (Claude Code, interactive)
 ```
 
 - Each of the 10 roles below the orchestrator is its own service with its own A2A agent card. The orchestrator finds a role by its card and sends it a task.
-- Eleven roles does not mean eleven at once. At most two work at a time, on different files, because you review everything.
+- Eleven roles does not mean eleven at once. At most five work at a time, on different files, because you review everything.
 - Only the orchestrator hands out work. Roles do not call each other, so every request is easy to trace.
 - Every brief, answer, model, time and cost is saved to `.company/messages.jsonl`.
 - **Why A2A here:** a role can move to another vendor's coding agent without changing the others. Do this for at least one role before launch (task M0-9), because it is the part plain Claude Code subagents cannot show.

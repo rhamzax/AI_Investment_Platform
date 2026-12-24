@@ -31,7 +31,7 @@ For each task:
 8. Update the task board and the build log. Take model, time and cost from `.company/messages.jsonl`. Then give Hamza a short summary: what changed, test results, what to look at, and any risk.
 
 Rules:
-- Two agents at most at the same time, and only when they change different files.
+- Five agents at most at the same time, and only when they change different files.
 - Use the fewest agents that do the job. A one-file fix does not need the whole team.
 - Never approve a change to the spec, risk limits or access policies yourself. Ask Hamza.
 - A milestone is not done until Hamza can see it. Start the app with `python scripts/app.py`, check it opens, and give him the link and a short list of what to click and what he should see. Say what is not visible yet.
