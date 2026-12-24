@@ -1,16 +1,18 @@
 """M0-4: the older routes need a login, positions belong to one user, CORS. No network: fake database."""
 import copy
+import re
 import uuid
 from types import SimpleNamespace
 
 import pytest
 from fastapi import APIRouter
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 import auth
 import main
 from main import app
+from market.base import SearchHit
+from paper import service
 
 A, B = str(uuid.uuid4()), str(uuid.uuid4())
 ORIGIN = "http://localhost:3000"
@@ -65,7 +67,6 @@ def db(monkeypatch):
     monkeypatch.setattr(main, "resolve_ticker", lambda t: (True, "Acme Inc"))
     monkeypatch.setattr(main, "ensure_ticker", lambda t, company_name=None: None)
     monkeypatch.setattr(main, "sync_daily_prices", lambda t: synced.append(t) or 3)
-    monkeypatch.setattr(main, "generate_thesis", lambda t: synced.append(("thesis", t)))
     fake.synced = synced
     return fake
 
@@ -87,38 +88,54 @@ def signed_out(monkeypatch):
     return TestClient(app)
 
 
+SAMPLE = {"ticker": "AAA", "version": "1", "day": "2024-01-02"}  # any other {name} gets a uuid
+
+
+def all_routes(routes=None, prefix=""):
+    """(full path, route) for every route, also those inside include_router()."""
+    for r in app.routes if routes is None else routes:
+        if hasattr(r, "original_router"):  # an included router
+            yield from all_routes(r.original_router.routes, prefix + r.include_context.prefix)
+        else:
+            yield prefix + r.path, r
+
+
 def test_every_route_but_health_needs_login(signed_out):
-    paths = [r for r in app.routes if isinstance(r, APIRoute) and r.path != "/health"]
-    assert paths
-    for route in paths:
-        url = route.path.replace("{ticker}", "AAA").replace("{position_id}", A).replace("{backtest_id}", A)
-        url = url.replace("{strategy_id}", A).replace("{run_id}", A).replace("{version}", "1")
+    # Walks every route the app has, so a new route (or docs page) is caught without editing this test.
+    found = [(p, r) for p, r in all_routes() if p != "/health"]
+    assert len(found) > 15  # the included routers really were walked
+    for path, route in found:
+        assert getattr(route, "methods", None), ("not a plain route, cover it by hand", path)
+        url = re.sub(r"\{(\w+)(?::\w+)?\}", lambda m: SAMPLE.get(m.group(1), A), path)
         for headers in ({}, {"Authorization": "Bearer junk"}):
             for method in route.methods:
                 r = signed_out.request(method, url, headers=headers, json={} if method == "POST" else None)
-                assert r.status_code == 401, (method, route.path, headers, r.status_code)
+                assert r.status_code == 401, (method, path, headers, r.status_code)
+
+
+def test_docs_pages_are_off_by_default():
+    assert {"/docs", "/redoc", "/openapi.json"}.isdisjoint(p for p, _ in all_routes())
 
 
 def test_health_needs_no_login(signed_out):
     assert signed_out.get("/health").status_code == 200
 
 
-# ---- /generate: owner only ----
+# ---- /generate is gone: nobody is an owner ----
 
-def test_generate_owner_only(db):
-    assert as_user(A, owner=False).post("/generate/aapl").status_code == 403
+def test_generate_route_is_gone(db):
+    for owner in (False, True):
+        assert as_user(A, owner).post("/generate/aapl").status_code == 404
     assert db.synced == []
-    r = as_user(A, owner=True).post("/generate/aapl")
-    assert r.status_code == 202 and r.json()["ticker"] == "AAPL"
-    assert db.synced == [("thesis", "AAPL")]
+    assert not any(p.startswith("/generate") for p, _ in all_routes())
 
 
 # ---- /tickers/search ----
 
 def test_search_needs_login_and_works_for_a_user(monkeypatch, signed_out):
     assert signed_out.get("/tickers/search", params={"q": "ap"}).status_code == 401
-    quote = {"symbol": "AAPL", "longname": "Apple Inc.", "exchDisp": "NASDAQ", "quoteType": "EQUITY"}
-    monkeypatch.setattr(main.yf, "Search", lambda q, max_results: SimpleNamespace(quotes=[quote]))
+    hit = SearchHit("AAPL", "Apple Inc.", "NASDAQ", "EQUITY")
+    monkeypatch.setattr(service.provider, "search", lambda q: (hit,))  # the route moved to routes/market.py
     r = as_user(A).get("/tickers/search", params={"q": "ap"})
     assert r.json()["results"][0]["ticker"] == "AAPL"
     assert as_user(A).get("/tickers/search", params={"q": "x" * 51}).status_code == 422
@@ -150,12 +167,23 @@ def test_create_position_rejects_bad_input(db):
 def test_delete_position_wrong_user_gets_404_and_keeps_row(db):
     db.tables["positions"] = [{"id": "11111111-1111-1111-1111-111111111111", "user_id": A, "ticker": "AAPL"}]
     url = "/positions/11111111-1111-1111-1111-111111111111"
-    assert as_user(B, owner=True).delete(url).status_code == 404  # even the owner flag does not reach another's row
+    assert as_user(B).delete(url).status_code == 404
     assert len(db.tables["positions"]) == 1
     assert as_user(A).delete(url).status_code == 204
     assert db.tables["positions"] == []
     assert as_user(A).delete(url).status_code == 404
     assert as_user(A).delete("/positions/not-a-uuid").status_code == 422
+
+
+def test_two_users_positions_stay_apart(db):
+    body = {"ticker": "AAPL", "shares": 1, "cost_basis": 1}
+    a_id = as_user(A).post("/positions", json=body).json()["id"]
+    b_id = as_user(B).post("/positions", json=body).json()["id"]
+    assert as_user(A).delete(f"/positions/{b_id}").status_code == 404
+    assert as_user(B).delete(f"/positions/{a_id}").status_code == 404
+    assert {r["user_id"] for r in db.tables["positions"]} == {A, B}
+    assert as_user(A).delete(f"/positions/{a_id}").status_code == 204
+    assert [r["user_id"] for r in db.tables["positions"]] == [B]
 
 
 def test_every_positions_query_filters_by_user(db):

@@ -5,13 +5,12 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from agents.pipeline import generate_thesis
-from auth import CurrentUser, get_current_user, require_owner
+from auth import CurrentUser, get_current_user
 from db.client import get_client
 from ingestion.base import ensure_ticker
 from ingestion.daily_price import sync_daily_prices
@@ -31,7 +30,10 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Agentum", lifespan=lifespan)
+# The docs pages answer without a token, so they are off unless ENABLE_API_DOCS=1 (local work only).
+_docs = os.environ.get("ENABLE_API_DOCS") == "1"
+app = FastAPI(title="Agentum", lifespan=lifespan, docs_url="/docs" if _docs else None,
+              redoc_url="/redoc" if _docs else None, openapi_url="/openapi.json" if _docs else None)
 app.include_router(backtests.router)
 app.include_router(strategies.router)
 app.include_router(strategist.router)
@@ -70,19 +72,7 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/generate/{ticker}", status_code=202)
-def trigger_generate(
-    ticker: str, background_tasks: BackgroundTasks, _owner: Annotated[CurrentUser, Depends(require_owner)]
-):
-    """Kick off the Bull/Bear/Judge pipeline for a ticker.
-
-    Runs in the background (ingestion + 3 LLM calls take a while) — the
-    dashboard picks up the result via the Supabase Realtime subscription on
-    `memos` rather than waiting on this request.
-    """
-    ticker = ticker.upper()
-    background_tasks.add_task(generate_thesis, ticker)
-    return {"status": "accepted", "ticker": ticker}
+# POST /generate/{ticker} was removed: nobody is an owner. agents/pipeline.py stays for M1-30.
 
 
 class CreatePosition(BaseModel):

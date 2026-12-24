@@ -137,8 +137,7 @@ alter table theses enable row level security;
 alter table memos enable row level security;
 alter table daily_prices enable row level security;
 
-create or replace function public.is_owner() returns boolean language sql stable set search_path = public as $$
-  select coalesce((auth.jwt() -> 'app_metadata' ->> 'is_owner')::boolean, false) $$;
+drop function if exists public.is_owner();  -- nobody is an owner
 
 drop policy if exists "read own - positions" on positions;
 create policy "read own - positions" on positions for select to authenticated
@@ -146,19 +145,17 @@ create policy "read own - positions" on positions for select to authenticated
 drop policy if exists "read - tickers" on tickers;
 create policy "read - tickers" on tickers for select to authenticated using (true);
 drop policy if exists "owner read - theses" on theses;
-create policy "owner read - theses" on theses for select to authenticated using ((select public.is_owner()));
 drop policy if exists "owner read - memos" on memos;
-create policy "owner read - memos" on memos for select to authenticated using ((select public.is_owner()));
--- Raw prices: any signed-in user, so Holdings values are right for non-owners.
+-- theses, memos and raw_data_cache: no policy, so only the secret key (the backend) can reach them.
+-- Raw prices: any signed-in user, so Holdings values are right.
 drop policy if exists "allow all - daily_prices" on daily_prices;
 drop policy if exists "owner read - daily_prices" on daily_prices;
 drop policy if exists "read - daily_prices" on daily_prices;
 create policy "read - daily_prices" on daily_prices for select to authenticated using (true);
--- raw_data_cache: no policy, so only the secret key can reach it.
 
 revoke all on tickers, positions, raw_data_cache, theses, memos, daily_prices from anon;
 revoke insert, update, delete, truncate on tickers, positions, raw_data_cache, theses, memos, daily_prices from authenticated;
-revoke all on raw_data_cache from authenticated;
+revoke all on raw_data_cache, theses, memos from authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Realtime — dashboard subscribes to memos so new verdicts appear live
