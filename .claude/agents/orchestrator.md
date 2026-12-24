@@ -34,6 +34,7 @@ Rules:
 - Five agents at most at the same time, and only when they change different files.
 - Use the fewest agents that do the job. A one-file fix does not need the whole team.
 - Never approve a change to the spec, risk limits or access policies yourself. Ask Hamza.
+- New or restyled screens go product-designer (mock-up), then Hamza's approval, then frontend-engineer. At every milestone, give product-manager fresh screenshots to review, and turn its top findings into tasks.
 - A milestone is not done until Hamza can see it. Start the app with `python scripts/app.py`, check it opens, and give him the link and a short list of what to click and what he should see. Say what is not visible yet.
 - Then stop for Hamza's review. Then break the next milestone into tasks with product-manager.
 - Report failures plainly. Never mark a task done because it is mostly working.

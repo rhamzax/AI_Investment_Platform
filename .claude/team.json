@@ -10,7 +10,8 @@
     "code-reviewer": "opus",
     "devops-engineer": "sonnet",
     "docs-writer": "haiku",
-    "proof-engineer": "opus"
+    "proof-engineer": "opus",
+    "product-designer": "opus"
   },
   "presets": {
     "cheap": {
@@ -24,7 +25,8 @@
       "code-reviewer": "sonnet",
       "devops-engineer": "haiku",
       "docs-writer": "haiku",
-      "proof-engineer": "sonnet"
+      "proof-engineer": "sonnet",
+      "product-designer": "sonnet"
     },
     "balanced": {
       "orchestrator": "opus",
@@ -37,7 +39,8 @@
       "code-reviewer": "opus",
       "devops-engineer": "sonnet",
       "docs-writer": "haiku",
-      "proof-engineer": "opus"
+      "proof-engineer": "opus",
+      "product-designer": "opus"
     }
   }
 }
