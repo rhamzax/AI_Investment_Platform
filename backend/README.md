@@ -28,6 +28,16 @@ Supabase (Postgres + REST + Realtime) as its only datastore.
    python -c "from db.client import get_client; print(get_client().table('positions').select('*').execute())"
    ```
 
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+Needs no `.env`, API keys or network. Tests block any connection to a
+non-loopback address (see `tests/conftest.py`).
+
 ## Layout
 
 - `db/` — Supabase client (`client.py`) and schema (`schema.sql`)
