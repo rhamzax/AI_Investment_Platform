@@ -2,6 +2,7 @@ import { TriangleAlert } from "lucide-react";
 
 import { BacktestChart } from "@/components/BacktestChart";
 import { Rules } from "@/components/Rules";
+import { SpyPair } from "@/components/SpyPair";
 import { TradeList } from "@/components/TradeList";
 import { day, orNone, plainPct, signedPct, signedPoints, tone } from "@/lib/format";
 import type { BacktestRow, PeriodMetrics } from "@/lib/m1Types";
@@ -15,18 +16,7 @@ function Headline({ label, dates, m }: { label: string; dates: string; m: Period
       <p className="text-sm text-ink-secondary">
         {label} · {dates}
       </p>
-      <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone(m.total_return)}`}>
-        {signedPct(m.total_return)}
-      </p>
-      <p className="text-ink-secondary">
-        SPY on the same dates: <span className="font-semibold tabular-nums">{signedPct(m.spy_return)}</span>
-        {m.vs_spy_points !== undefined ? (
-          <>
-            {" "}
-            · <span className="tabular-nums">{signedPoints(m.vs_spy_points)}</span> against SPY
-          </>
-        ) : null}
-      </p>
+      <SpyPair strategy={m.total_return} spy={m.spy_return} points={m.vs_spy_points} />
     </div>
   );
 }

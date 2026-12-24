@@ -68,7 +68,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const name = (r: ResultData) => `${r.strategy.name}, version ${r.version.version}`;
   const rows: [string, (m: PeriodMetrics) => React.ReactNode, "seen" | "held"][] = [
     ["Return, built on", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "seen"],
+    ["SPY, built-on dates", (m) => <span className={`font-semibold ${tone(m.spy_return)}`}>{signedPct(m.spy_return)}</span>, "seen"],
     ["Return, held out",(m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "held"],
+    ["SPY, held-out dates", (m) => <span className={`font-semibold ${tone(m.spy_return)}`}>{signedPct(m.spy_return)}</span>, "held"],
     ["Biggest fall", (m) => signedPct(m.max_drawdown), "seen"],
     ["Trades closed", (m) => String(m.trades), "seen"],
     ["Win rate", (m) => orNone(m.win_rate, plainPct), "seen"],
@@ -164,11 +166,6 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                   ))}
                 </tbody>
               </table>
-              {A.backtest?.in_sample ? (
-                <p className="text-sm text-ink-secondary">
-                  SPY on A&rsquo;s dates: <span className="font-semibold tabular-nums">{signedPct(A.backtest.in_sample.spy_return)}</span>
-                </p>
-              ) : null}
               <p className="text-sm text-ink-secondary">
                 A is {name(A)}. B is {name(B)}.
               </p>

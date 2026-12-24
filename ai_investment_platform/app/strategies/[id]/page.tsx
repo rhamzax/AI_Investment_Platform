@@ -7,8 +7,9 @@ import { RunTestButton } from "@/components/RunTestButton";
 import { BacktestChart } from "@/components/BacktestChart";
 import { Disclaimer } from "@/components/Disclaimer";
 import { NotSetUp } from "@/components/NotSetUp";
+import { SpyPair } from "@/components/SpyPair";
 import { Chip, Return, StatusChip } from "@/components/StrategyBits";
-import { day, signedPct, signedPoints, tone } from "@/lib/format";
+import { day } from "@/lib/format";
 import { fetchStrategyDetail, read } from "@/lib/queries";
 import { changeList, statusOf, STATUS_LABEL } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
@@ -62,22 +63,14 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                 <p className="text-sm text-ink-secondary">
                   {day(done.start_date)} to {day(done.split_date)}, the dates the rules were built on
                 </p>
-                <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone(done.in_sample.total_return)}`}>
-                  {signedPct(done.in_sample.total_return)}
-                </p>
-                <p className="text-ink-secondary">
-                  SPY on the same dates: <span className="font-semibold tabular-nums">{signedPct(done.in_sample.spy_return)}</span>
-                  {done.in_sample.vs_spy_points !== undefined ? (
-                    <>
-                      {" "}
-                      · <span className="tabular-nums">{signedPoints(done.in_sample.vs_spy_points)}</span> against SPY
-                    </>
-                  ) : null}
-                </p>
+                <SpyPair strategy={done.in_sample.total_return} spy={done.in_sample.spy_return} points={done.in_sample.vs_spy_points} />
                 {done.held_out ? (
-                  <p>
-                    Held-out dates: <Return value={done.held_out.total_return} />
-                  </p>
+                  <>
+                    <p className="text-sm text-ink-secondary">
+                      {day(done.split_date)} to {day(done.end_date)}, the held-out dates
+                    </p>
+                    <SpyPair strategy={done.held_out.total_return} spy={done.held_out.spy_return} points={done.held_out.vs_spy_points} />
+                  </>
                 ) : null}
                 {done.curve && done.split_date ? <BacktestChart curve={done.curve} splitDate={done.split_date} /> : null}
                 {done.warnings && done.warnings.length > 0 ? (
@@ -170,8 +163,16 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                     >
                       <span className="font-semibold">Version {version.version}{here ? " · latest" : ""}</span>
                       <span className="text-end">{ok?.in_sample ? <Return value={ok.in_sample.total_return} /> : null}</span>
-                      <span className="text-sm text-ink-secondary">{day(version.created_at)}</span>
-                      <span className="text-end text-sm text-ink-secondary">{STATUS_LABEL[statusOf(backtest)]}</span>
+                      <span className="text-sm text-ink-secondary">
+                        {day(version.created_at)} · {STATUS_LABEL[statusOf(backtest)]}
+                      </span>
+                      <span className="text-end">
+                        {ok?.in_sample ? (
+                          <>
+                            SPY <Return value={ok.in_sample.spy_return} />
+                          </>
+                        ) : null}
+                      </span>
                     </Link>
                   </li>
                 );

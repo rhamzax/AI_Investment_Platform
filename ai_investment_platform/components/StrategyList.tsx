@@ -19,6 +19,9 @@ type SortKey = keyof typeof SORTS;
 
 export const SAVED_LIMIT = 25;
 
+const DASH = <span className="text-ink-secondary">–</span>;
+const spyCell = (v: number | null) => (v !== null ? <Return value={v} /> : DASH);
+
 // Phone: stacked rows. Desktop (900 px and up): a table. Both are in the page; CSS shows one.
 export function StrategyList({ rows }: { rows: ListRow[] }) {
   const [sort, setSort] = useState<SortKey>("changed");
@@ -48,18 +51,26 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
       <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card min-[900px]:hidden">
         {sorted.map((r) => (
           <li key={r.id}>
-            <Link href={`/strategies/${r.id}`} className="flex min-h-16 items-center gap-3 px-5 py-3 hover:bg-card-hover">
-              <span className="grid min-w-0 flex-1 gap-1">
-                <span className="truncate font-semibold">{r.name}</span>
-                <span>
-                  <StatusChip status={r.status} />
+            <Link href={`/strategies/${r.id}`} className="grid min-h-16 gap-2 px-5 py-3 hover:bg-card-hover">
+              <span className="break-words font-semibold">{r.name}</span>
+              <span className="flex items-center justify-between gap-3">
+                <StatusChip status={r.status} />
+                {r.spark ? <Spark data={r.spark} /> : null}
+              </span>
+              {r.ret !== null ? (
+                <span className="grid grid-cols-2 gap-3 text-sm">
+                  <span className="grid gap-0.5">
+                    <span className="text-ink-secondary">Strategy, backtest</span>
+                    <Return value={r.ret} />
+                  </span>
+                  <span className="grid gap-0.5">
+                    <span className="text-ink-secondary">SPY, same dates</span>
+                    {r.spy !== null ? <Return value={r.spy} /> : DASH}
+                  </span>
                 </span>
-              </span>
-              {r.spark ? <Spark data={r.spark} /> : null}
-              <span className="grid shrink-0 justify-items-end gap-0.5">
-                <Return value={r.ret} />
-                {r.ret !== null ? <span className="text-sm text-ink-secondary">Backtest</span> : null}
-              </span>
+              ) : (
+                <Return value={null} />
+              )}
             </Link>
           </li>
         ))}
@@ -73,10 +84,14 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
               <th scope="col" className="py-3 pe-4 text-start font-medium">Strategy</th>
               <th scope="col" className="py-3 pe-4 text-start font-medium">State</th>
               <th scope="col" className="py-3 pe-4 text-start font-medium">Chart</th>
-              <th scope="col" className="py-3 pe-4 text-end font-medium">Backtest return</th>
-              <th scope="col" className="py-3 pe-4 text-end font-medium">Held-out dates</th>
-              <th scope="col" className="py-3 pe-4 text-end font-medium">Against SPY</th>
-              <th scope="col" className="py-3 pe-4 text-end font-medium">Versions</th>
+              <th scope="col" className="py-3 pe-3 text-end font-medium">Backtest return</th>
+              <th scope="col" className="py-3 pe-3 text-end font-medium">SPY</th>
+              <th scope="col" className="py-3 pe-3 text-end font-medium">Held-out dates</th>
+              <th scope="col" className="py-3 pe-3 text-end font-medium">SPY</th>
+              <th scope="col" className="py-3 pe-3 text-end font-medium">
+                Against SPY<span className="block font-normal">backtest dates</span>
+              </th>
+              <th scope="col" className="hidden py-3 pe-4 text-end font-medium min-[1100px]:table-cell">Versions</th>
               <th scope="col" className="py-3 text-end font-medium">Changed</th>
             </tr>
           </thead>
@@ -90,12 +105,14 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
                 </th>
                 <td className="pe-4"><StatusChip status={r.status} /></td>
                 <td className="pe-4">{r.spark ? <Spark data={r.spark} /> : null}</td>
-                <td className="pe-4 text-end"><Return value={r.ret} /></td>
-                <td className="pe-4 text-end">{r.held !== null ? <Return value={r.held} /> : <span className="text-ink-secondary">–</span>}</td>
-                <td className={`pe-4 text-end tabular-nums ${r.vsSpy !== null ? tone(r.vsSpy / 100) : ""}`}>
-                  {r.vsSpy !== null ? signedPoints(r.vsSpy) : <span className="text-ink-secondary">–</span>}
+                <td className="pe-3 text-end"><Return value={r.ret} /></td>
+                <td className="pe-3 text-end">{r.ret !== null ? spyCell(r.spy) : DASH}</td>
+                <td className="pe-3 text-end">{r.held !== null ? <Return value={r.held} /> : DASH}</td>
+                <td className="pe-3 text-end">{r.held !== null ? spyCell(r.heldSpy) : DASH}</td>
+                <td className={`pe-3 text-end tabular-nums ${r.vsSpy !== null ? tone(r.vsSpy / 100) : ""}`}>
+                  {r.vsSpy !== null ? signedPoints(r.vsSpy) : DASH}
                 </td>
-                <td className="pe-4 text-end tabular-nums">{r.versions}</td>
+                <td className="hidden pe-4 text-end tabular-nums min-[1100px]:table-cell">{r.versions}</td>
                 <td className="text-end text-sm text-ink-secondary">{day(r.changed)}</td>
               </tr>
             ))}
