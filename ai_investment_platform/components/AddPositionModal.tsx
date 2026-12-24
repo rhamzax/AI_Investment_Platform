@@ -125,7 +125,7 @@ export function AddPositionModal() {
               <button
                 type="submit"
                 disabled={submitting || !selected}
-                className="w-full rounded-full bg-ink px-3.5 py-2 text-xs font-medium text-page transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-full bg-action px-3.5 py-2 text-xs font-medium text-action-ink transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Adding…" : "Add position"}
               </button>

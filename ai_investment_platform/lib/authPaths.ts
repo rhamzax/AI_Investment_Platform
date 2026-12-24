@@ -1,6 +1,9 @@
-const AUTH_PAGES = ["/login", "/signup", "/reset-password", "/update-password"];
+const AUTH_PAGES = ["/login"];
 
-// Pages a signed-out visitor may open. Also where the Sidebar is hidden.
+// Removed pages. Old links and bookmarks go to /login.
+export const LEGACY_AUTH_PAGES = ["/signup", "/reset-password", "/update-password"];
+
+// Pages a signed-out visitor may open. Also where the navigation is hidden.
 export function isAuthPath(pathname: string): boolean {
   return (
     AUTH_PAGES.includes(pathname) ||
@@ -9,9 +12,16 @@ export function isAuthPath(pathname: string): boolean {
   );
 }
 
-// Only a path on this site. Rejects "//host", backslashes, control characters
-// (browsers strip tabs and newlines, so "/\t/host" would become "//host") and
-// full URLs.
+// Where to go after sign-in: a path on this site that is not a sign-in page.
+// The path is resolved first, then checked, and the checked value is what is
+// returned, so the browser can never read it differently. Plain characters only:
+// any % in the path is refused, which rules out every encoded trick.
 export function safeNext(next: string | null, fallback = "/"): string {
-  return next && /^\/(?![/\\])[^\\\u0000-\u001f\u007f]*$/.test(next) ? next : fallback;
+  const base = "http://site.invalid";
+  if (!next?.startsWith("/") || !URL.canParse(next, base)) return fallback;
+  const url = new URL(next, base);
+  const path = url.pathname.replace(/\/$/, "");
+  if (url.origin !== base || !/^(\/[\w.~-]+)*$/.test(path)) return fallback;
+  if (isAuthPath(path) || LEGACY_AUTH_PAGES.includes(path)) return fallback;
+  return url.pathname + url.search + url.hash;
 }

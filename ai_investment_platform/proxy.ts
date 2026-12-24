@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isAuthPath } from "@/lib/authPaths";
+import { isAuthPath, LEGACY_AUTH_PAGES, safeNext } from "@/lib/authPaths";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -37,14 +37,22 @@ export async function proxy(request: NextRequest) {
     return redirect;
   };
 
-  if (!user && !isAuthPath(pathname)) return redirectTo("/login");
-  if (user && (pathname === "/login" || pathname === "/signup")) return redirectTo("/");
+  if (LEGACY_AUTH_PAGES.includes(pathname)) return redirectTo("/login");
+  if (!user && !isAuthPath(pathname)) {
+    // Sign-in codes and errors never travel inside next.
+    const kept = new URLSearchParams(request.nextUrl.searchParams);
+    ["code", "token_hash", "error", "error_code", "error_description"].forEach((k) => kept.delete(k));
+    const qs = kept.size ? `?${kept}` : "";
+    const next = safeNext(pathname + qs);
+    return redirectTo(next === "/" && !qs ? "/login" : `/login?next=${encodeURIComponent(next)}`);
+  }
+  if (user && pathname === "/login") return redirectTo(safeNext(request.nextUrl.searchParams.get("next")));
   return response;
 }
 
 export const config = {
   // Skip only Next's assets and the exact files in public/ (a path like /ticker/AAPL.png still needs login).
   matcher: [
-    "/((?!_next/static/|_next/image|favicon\\.ico$|(?:file|globe|next|vercel|window)\\.svg$).*)",
+    "/((?!_next/static/|_next/image|favicon\\.ico$|(?:file|globe|next|vercel|window)\\.svg$|assay-(?:tall|wide)(?:-night)?\\.webp$).*)",
   ],
 };

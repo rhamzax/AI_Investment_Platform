@@ -1,20 +1,32 @@
-import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { safeNext } from "@/lib/authPaths";
 import { createClient } from "@/lib/supabase/server";
 
-// The links in the confirm-email and reset-password emails point here.
+// Where Google and Apple send people back to. The email holds only a 6-digit code,
+// never a link: a link signs in whoever opens it, and mail scanners open links first.
+// Text from the URL (error_description) is never shown: only fixed codes go to /login.
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  const tokenHash = params.get("token_hash");
-  const type = params.get("type") as EmailOtpType | null;
-  const next = safeNext(params.get("next"), type === "recovery" ? "/update-password" : "/");
+  const next = safeNext(params.get("next"));
+  const to = (path: string) => NextResponse.redirect(new URL(path, request.url));
+  const supabase = await createClient();
 
-  if (tokenHash && type) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) return NextResponse.redirect(new URL(next, request.url));
+  const code = params.get("code");
+
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) return to(next);
+    // A reload sends the used code again: if the session exists, carry on.
+    const { data } = await supabase.auth.getUser();
+    if (data.user) return to(next);
+    return to("/login?error=signin");
   }
-  return NextResponse.redirect(new URL("/login?error=link", request.url));
+
+  if (params.get("error")) {
+    return to(
+      params.get("error") === "access_denied" ? "/login?error=cancelled" : "/login?error=signin",
+    );
+  }
+  return to("/login?error=link");
 }

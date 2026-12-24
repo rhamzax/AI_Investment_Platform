@@ -161,7 +161,7 @@ export function TickerMemoView({
           <button
             onClick={handleGenerate}
             disabled={generating}
-            className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-medium text-page transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-action px-3.5 py-1.5 text-xs font-medium text-action-ink transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {generating ? "Generating…" : data ? "Regenerate Thesis" : "Generate Thesis"}
           </button>
