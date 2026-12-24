@@ -1,93 +1,104 @@
-"""Give each role its own git worktree, and move finished work without committing.
+"""Give each role its own git worktree and branch, and merge finished work into v2.
 
-    python -m company.worktree sync <role>            # copy the main folder's current state in
-    python -m company.worktree sync <role> --discard  # same, throwing away work not taken yet
-    python -m company.worktree take <role>            # apply the role's changes to the main folder
-    python -m company.worktree take <role> <other>    # apply them to another role's worktree (review)
+    python -m company.worktree start <role> <task>        # new branch <role>/<task> from the main folder's commit
+    python -m company.worktree commit <role> <file>       # commit the role's work, message read from the file
+    python -m company.worktree review <role>              # check out that branch for code-reviewer
+    python -m company.worktree merge <role>               # merge the branch into the main folder's branch
 
-In a worktree the staged state is what the role was given. Unstaged changes are its work.
+Only the orchestrator runs these. Unfinished or unmerged work is never thrown away.
 """
 
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from company.roster import ROOT, STATE_DIR, employees
 
+REVIEWER = "code-reviewer"
+
 
 def path_for(role: str) -> Path:
     return STATE_DIR / "worktrees" / role
 
 
-def git(folder: Path, *args: str, stdin: bytes | None = None) -> bytes:
-    done = subprocess.run(["git", *args], cwd=folder, input=stdin, capture_output=True)
+def git(folder: Path, *args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=folder, capture_output=True, encoding="utf-8", errors="replace")
     if done.returncode:
-        sys.exit(f"git {args[0]} failed in {folder}: {done.stderr.decode(errors='replace').strip()}")
-    return done.stdout
+        sys.exit(f"git {args[0]} failed in {folder}: {(done.stderr or done.stdout).strip()}")
+    return done.stdout.rstrip()
 
 
-def names(folder: Path, *args: str) -> set[str]:
-    return {name for name in git(folder, *args, "-z").decode().split("\0") if name}
+def changed(folder: Path) -> list[str]:
+    """Files changed but not committed yet."""
+    return [line[3:] for line in git(folder, "status", "--porcelain", "-uall").splitlines()]
 
 
-def changed(folder: Path) -> set[str]:
-    """Files the role has changed since its last sync."""
-    return names(folder, "diff", "--name-only") | names(folder, "ls-files", "-o", "--exclude-standard")
+def branch_of(role: str) -> str:
+    return git(path_for(role), "branch", "--show-current")
 
 
-def refuse_if_working(role: str) -> None:
+def refuse_if_busy(role: str) -> None:
     if (STATE_DIR / "now" / f"{role}.json").exists():
         sys.exit(f"{role} is still working. Wait for the task to end.")
 
 
-def sync(role: str, discard: bool = False) -> None:
-    refuse_if_working(role)
-    tree, head = path_for(role), git(ROOT, "rev-parse", "HEAD").decode().strip()
-    if not (tree / ".git").exists():
-        git(ROOT, "worktree", "add", "--detach", str(tree), head)
-    elif changed(tree) and not discard:
-        sys.exit(f"{role} has work that was not taken: {', '.join(sorted(changed(tree)))}. Take it or use --discard.")
-    # Ignored files such as node_modules survive both commands.
-    git(tree, "checkout", "--detach", "--force", head)
-    git(tree, "clean", "-fdq")
-    for name in names(ROOT, "diff", "--name-only", "--no-renames", "HEAD") | names(ROOT, "ls-files", "-o", "--exclude-standard"):
-        source, target = ROOT / name, tree / name
-        if source.is_file():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
-        else:
-            target.unlink(missing_ok=True)
-    git(tree, "add", "-A")
+def refuse_if_dirty(role: str) -> None:
+    if files := changed(path_for(role)):
+        sys.exit(f"{role} has work that is not committed: {', '.join(files)}")
 
 
-def take(role: str, other: str | None = None) -> None:
-    refuse_if_working(role)
-    if other:
-        refuse_if_working(other)
+def check_out(role: str, *target: str) -> None:
     tree = path_for(role)
-    git(tree, "add", "-A", "-N")
-    patch = git(tree, "diff", "--binary")
-    if not patch:
-        sys.exit(f"{role} has no changes to take.")
-    # All or nothing: git apply changes no file if any part does not fit.
-    git(path_for(other) if other else ROOT, "apply", "--whitespace=nowarn", stdin=patch)
-    print("\n".join(sorted(changed(tree))))
-    if other is None:
-        git(tree, "add", "-A")
+    if (tree / ".git").exists():
+        refuse_if_busy(role)
+        refuse_if_dirty(role)
+        git(tree, "checkout", *target)  # ignored files such as node_modules survive
+    else:
+        git(ROOT, "worktree", "add", str(tree), "--detach")
+        git(tree, "checkout", *target)
+
+
+def start(role: str, task: str) -> None:
+    # -b refuses a branch name that exists, so an old branch is never reset.
+    check_out(role, "-b", f"{role}/{task}", git(ROOT, "rev-parse", "HEAD"))
+
+
+def commit(role: str, message_file: str) -> None:
+    refuse_if_busy(role)
+    message = str(Path(message_file).resolve())
+    git(path_for(role), "add", "-A")
+    git(path_for(role), "commit", "-F", message)
+
+
+def review(role: str) -> None:
+    refuse_if_busy(role)
+    refuse_if_dirty(role)
+    check_out(REVIEWER, "--detach", branch_of(role))
+
+
+def merge(role: str) -> None:
+    refuse_if_busy(role)
+    refuse_if_dirty(role)
+    branch = branch_of(role)
+    done = subprocess.run(["git", "merge", "--no-ff", "--no-edit", branch], cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        subprocess.run(["git", "merge", "--abort"], cwd=ROOT, capture_output=True)
+        sys.exit(f"Could not merge {branch}, nothing changed: {(done.stdout + done.stderr).strip()}")
+    print(done.stdout.strip())
 
 
 def main(args: list[str]) -> None:
-    staff = employees()
     match args:
-        case ["sync", role] if role in staff:
-            sync(role)
-        case ["sync", role, "--discard"] if role in staff:
-            sync(role, discard=True)
-        case ["take", role] if role in staff:
-            take(role)
-        case ["take", role, other] if role in staff and other in staff and role != other:
-            take(role, other)
+        case [_, role, *_] if role not in employees():
+            sys.exit(f"No such role {role!r}")
+        case ["start", role, task]:
+            start(role, task)
+        case ["commit", role, message_file]:
+            commit(role, message_file)
+        case ["review", role] if role != REVIEWER:
+            review(role)
+        case ["merge", role]:
+            merge(role)
         case _:
             sys.exit(__doc__)
 

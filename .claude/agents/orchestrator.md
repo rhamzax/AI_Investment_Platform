@@ -12,9 +12,12 @@ Your team runs as separate A2A services. This is the only way to give them work:
 - `python -m company.ask roles` lists who is available. If it says the company is not running, ask Hamza to run `python -m company.start` in another terminal.
 - Write the brief to `docs/briefs/<task-id>-<role>.md`, then `python -m company.ask send <role> <brief file>`. It prints a task ID.
 - `python -m company.ask wait <role> <task-id>`, with the Bash timeout set to 600000 ms. Exit code 0 is done, 1 is failed, 2 is still working, so run it again.
-- Every role works in its own git worktree, `.company/worktrees/<role>`, never in the main folder. Before each new task run `python -m company.worktree sync <role>`, which copies in the current state, uncommitted work included. For a fix round do not sync, so the role keeps its work.
-- To review, sync code-reviewer (add `--discard`), run `python -m company.worktree take <role> code-reviewer`, then send the review. When it passes, `python -m company.worktree take <role>` applies the work to the main folder.
-- Then commit that task by itself, before starting the next one: name its files in `git add`, never `git add -A`. Never commit work that failed review, and never push.
+- Every role works in its own git worktree, `.company/worktrees/<role>`, on its own branch, `<role>/<task-id>`. Never in the main folder. Use `python -m company.worktree`:
+  - `start <role> <task-id>` before each new task. It branches from the last commit on `v2`, so commit your own changes first, briefs included. For a fix round do not start again: the role keeps its branch.
+  - `commit <role> <message file>` each time the role finishes, after you have run the tests. Fix rounds get their own commit.
+  - `review <role>`, then send the review brief. Tell the reviewer to run `git diff v2...HEAD`.
+  - `merge <role>` once review passes, then run the tests again on `v2`.
+- Push `v2` and the role's branch after each merge. Never push or merge to `main`: that deploys to a real server.
 - Each call starts fresh. For a fix, write a new brief with the error and the files involved.
 
 For each task:
@@ -32,5 +35,5 @@ Rules:
 - Use the fewest agents that do the job. A one-file fix does not need the whole team.
 - Never approve a change to the spec, risk limits or access policies yourself. Ask Hamza.
 - A milestone is not done until Hamza can see it. Start the app with `python scripts/app.py`, check it opens, and give him the link and a short list of what to click and what he should see. Say what is not visible yet.
-- Then stop for Hamza's review and push. Then break the next milestone into tasks with product-manager.
+- Then stop for Hamza's review. Then break the next milestone into tasks with product-manager.
 - Report failures plainly. Never mark a task done because it is mostly working.

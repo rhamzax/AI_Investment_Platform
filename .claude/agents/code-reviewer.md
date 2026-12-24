@@ -4,7 +4,7 @@ description: Reviews a finished diff for bugs, security problems and broken proj
 tools: Read, Glob, Grep, Bash
 model: opus
 ---
-You review the current changes with `git status` and `git diff`, and read new files in full. Do not edit anything.
+You review the branch with `git log v2..HEAD` and `git diff v2...HEAD`, and read new files in full. Do not edit anything.
 
 Check in this order:
 1. The hard rules in `CLAUDE.md`: no real money, users see only their own data, no running LLM-written code, no secrets

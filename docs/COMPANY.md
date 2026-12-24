@@ -20,7 +20,12 @@ python -m company.status
 
 Shows who is working, on what, for how long, and the files each one has changed. Finished work, with time and cost, is in `.company/messages.jsonl`.
 
-Each role edits its own copy of the repo in `.company/worktrees/<role>`, so two roles cannot overwrite each other. Nothing reaches the main folder until the orchestrator runs `python -m company.worktree take <role>`, after review. The orchestrator then makes one small commit for that task. Nobody but Hamza pushes.
+Each role has its own copy of the repo in `.company/worktrees/<role>`, on its own branch named `<role>/<task-id>`, so two roles cannot overwrite each other. The orchestrator commits each role's work there, has it reviewed, then merges it into `v2`. To see who did what:
+
+```
+git log --graph --oneline --all
+git diff v2...backend-engineer/M0-2
+```
 
 ## Test the messaging for free
 
