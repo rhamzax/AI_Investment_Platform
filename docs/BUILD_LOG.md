@@ -9,8 +9,11 @@ Get each agent's time and cost from `.company/messages.jsonl`. Costs are Claude 
 | 2026-12-24 | M0-10, M0-13 | devops-engineer, code-reviewer | 1 | 1 blocking (merge order) and 5 minor | Yes, chose to drop EC2 and Kubernetes | see .company/messages.jsonl | unknown |
 | 2026-12-24 | M0-2 | backend-engineer, code-reviewer | 1 | 1 blocking (guard missed async connections on Windows) | No | $0.21 build. First review, shared with M0-8, was $0.63 | unknown |
 | 2026-12-24 | M0-8 | frontend-engineer, code-reviewer | 0 | 0 | No | $0.11 build. Review was shared with M0-2 | unknown |
+| 2026-12-24 | M1-1, M1-2, M1-6, M1-7, M1-11 | quant-engineer, backend-engineer, qa-engineer, code-reviewer | 2 | 1 blocking (position limit) and several minor. A real Gemini run found that specs came back broken | Yes, chose Gemini | see .company/messages.jsonl | unknown |
+| 2026-12-24 | M1-12 (in review: tables not created yet) | backend-engineer, code-reviewer | 1 | 0 blocking, 5 minor, all fixed. The orchestrator found missing numbers saved as 0 | Yes, approved the database change | see .company/messages.jsonl | unknown |
 
 ## Bugs found after a task was marked done
 
 | Date | Bug | Introduced in | Why it was missed |
 |---|---|---|---|
+| 2026-12-24 | The front page did not say what the app does and left most of a wide window empty | M1-9 | Pages were checked for loading and overflow, at 1440 px at most. Nobody looked at them at 2540 px |

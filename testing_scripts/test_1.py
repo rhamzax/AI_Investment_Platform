@@ -20,7 +20,7 @@ COMPANY = "Alphabet Inc."
 SHARES = "10"
 COST_BASIS = "300.00"
 
-OPEN_FORM_BUTTON = (By.XPATH, "//button[normalize-space()='+ Add Position']")
+OPEN_FORM_BUTTON = (By.XPATH, "//button[normalize-space()='Add Position']")
 TICKER_INPUT = (By.CSS_SELECTOR, "input[placeholder='Search company or ticker…']")
 TICKER_OPTION = (By.XPATH, f"//button[.//span[normalize-space()='{TICKER}']]")
 SELECTED_TICKER = (By.XPATH, f"//form//span[normalize-space()='{TICKER}']")

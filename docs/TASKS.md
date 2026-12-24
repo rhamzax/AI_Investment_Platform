@@ -45,19 +45,19 @@ Later milestones are broken into tasks when the one before them is done.
 
 | ID | Task | Owner | Depends on | Status |
 |---|---|---|---|---|
-| M1-1 | StrategySpec schema, indicators and signals, with proof by test that no signal uses future prices | quant-engineer | | review |
-| M1-2 | Backtester: next-day fills, slippage, held-out period, SPY comparison, warnings | quant-engineer | M1-1 | review |
+| M1-1 | StrategySpec schema, indicators and signals, with proof by test that no signal uses future prices | quant-engineer | | done |
+| M1-2 | Backtester: next-day fills, slippage, held-out period, SPY comparison, warnings | quant-engineer | M1-1 | done |
 | M1-3 | PriceProvider: one place all prices come from, with a sample one for tests | backend-engineer | | done |
 | M1-4 | Design: tables, routes, running a test, and the Strategist | system-architect | M0-1 | done |
 | M1-5 | The M1 screens (new idea, strategies, results), built against sample rows that never reach a production build | frontend-engineer | M0-16 | review |
-| M1-6 | The Strategist (idea to checked rules) and plain-English rules written by code. No routes yet | backend-engineer | M1-1 | review |
-| M1-7 | Hand-worked backtest tests, written without seeing the backtester | qa-engineer | M1-1 | review |
+| M1-6 | The Strategist (idea to checked rules) and plain-English rules written by code. No routes yet | backend-engineer | M1-1 | done |
+| M1-7 | Hand-worked backtest tests, written without seeing the backtester | qa-engineer | M1-1 | done |
 | M1-8 | A real sidebar on desktop, icon tabs on phones, and one icon set across the app | frontend-engineer | M1-5 | review |
 | M1-9 | Build the approved pages from `more-pages.html`: Home, strategies, one strategy, Strategist steps, results, compare, account. No artwork inside the app | frontend-engineer | M1-8 | review |
-| M1-10 | The rest of the 11 approved pages (Verified, paper paused, terms, states), honest loading animations, and the Jost font | frontend-engineer | M1-9 | doing |
-| M1-11 | Change the AI model in one setting: Opus while building, a cheaper one at release | backend-engineer | M1-6 | doing |
-| M1-12 | Connect the real idea flow: tables, login check on the new routes, saving ideas and running tests | backend-engineer | M1-2, M1-6 | doing |
-| M1-13 | Remove all sample data. Every page reads real rows and calls the real routes | frontend-engineer | M1-12 | doing |
+| M1-10 | The rest of the 11 approved pages (Verified, paper paused, terms, states), honest loading animations, and the Jost font | frontend-engineer | M1-9 | review |
+| M1-11 | Change the AI model in one setting: Opus while building, a cheaper one at release | backend-engineer | M1-6 | done |
+| M1-12 | Connect the real idea flow: tables, login check on the new routes, saving ideas and running tests | backend-engineer | M1-2, M1-6 | review |
+| M1-13 | Remove all sample data. Every page reads real rows and calls the real routes | frontend-engineer | M1-12 | review |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
