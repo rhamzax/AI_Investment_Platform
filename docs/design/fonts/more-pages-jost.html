@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentum mock-ups: more pages (M0-22)</title>
+<style>
+/* Placeholder neutral greys + one accent. Token names match ai_investment_platform/app/globals.css; real colours are chosen separately. */
+:root {
+  --surface-page: #f6f6f5;
+  --surface-card: #ffffff;
+  --surface-card-hover: #efefee;
+  --text-primary: #111111;
+  --text-secondary: #444444;
+  --text-muted: #6b6b6b;
+  --border: rgba(0, 0, 0, 0.1);
+  --accent: #3355d1;
+  --accent-ink: #ffffff;
+  --good: #1a7f37;
+  --good-surface: #e7f4ea;
+  --critical: #c62828;
+  --critical-surface: #fbeaea;
+  --neutral-surface: #eeeeec;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface-page: #0f0f10; --surface-card: #1a1a1c; --surface-card-hover: #232325;
+    --text-primary: #f2f2f2; --text-secondary: #c4c4c4; --text-muted: #9a9a9a;
+    --border: rgba(255, 255, 255, 0.1); --accent: #8fa4ff; --accent-ink: #0b0b0b;
+    --good: #4cc26a; --good-surface: rgba(76, 194, 106, 0.14);
+    --critical: #f07a7a; --critical-surface: rgba(240, 122, 122, 0.14);
+    --neutral-surface: #26262a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --surface-page: #0f0f10; --surface-card: #1a1a1c; --surface-card-hover: #232325;
+  --text-primary: #f2f2f2; --text-secondary: #c4c4c4; --text-muted: #9a9a9a;
+  --border: rgba(255, 255, 255, 0.1); --accent: #8fa4ff; --accent-ink: #0b0b0b;
+  --good: #4cc26a; --good-surface: rgba(76, 194, 106, 0.14);
+  --critical: #f07a7a; --critical-surface: rgba(240, 122, 122, 0.14);
+  --neutral-surface: #26262a; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-page); color: var(--text-primary);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, h4, p { margin: 0; }
+a { color: var(--accent); }
+
+/* ---------- Document chrome (not part of the app) ---------- */
+.doc-head { position: sticky; top: 0; z-index: 10; background: var(--surface-card);
+  border-bottom: 1px solid var(--border); padding: 12px 16px; }
+.doc-head h1 { font-size: 16px; }
+.doc-head .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.doc-head .tools button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--text-muted);
+  background: none; color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+.doc-head .tools button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-card); }
+.doc-nav { display: flex; gap: 4px; overflow-x: auto; }
+.doc-nav a { flex: 0 0 auto; min-height: 44px; display: flex; align-items: center; padding: 0 12px;
+  border-radius: 999px; background: var(--neutral-surface); color: var(--text-primary); text-decoration: none; font-size: 14px; }
+.sample-note { font-size: 13px; color: var(--text-secondary); }
+.page { padding: 32px 16px; border-bottom: 1px solid var(--border); scroll-margin-top: 150px; }
+.page > h2 { font-size: 22px; }
+.page > .note { max-width: 70ch; color: var(--text-secondary); margin: 6px 0 20px; font-size: 15px; }
+.frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.frame { width: 390px; max-width: 100%; margin: 0; }
+.frame figcaption { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.frame figcaption::after { content: " · sample data"; color: var(--text-muted); }
+body.desktop .frame { width: 1024px; }
+
+/* ---------- App screen ---------- */
+.screen { container-type: inline-size; background: var(--surface-page); border: 1px solid var(--border);
+  border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; min-height: 720px; }
+body.desktop .screen { border-radius: 12px; min-height: 560px; }
+.bar { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 8px; }
+.bar .title { font-weight: 600; font-size: 17px; flex: 1; text-align: center; }
+.bar .spacer { width: 44px; }
+.icon-btn { width: 44px; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--text-primary);
+  font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.content { flex: 1; padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 24px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.h-big { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.big { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.h-sec { font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.sec { color: var(--text-secondary); }
+.muted { color: var(--text-muted); font-size: 14px; }
+.small { font-size: 14px; }
+.up { color: var(--good); font-weight: 600; }
+.down { color: var(--critical); font-weight: 600; }
+.disclaimer { font-size: 13px; color: var(--text-muted); }
+.card { background: var(--surface-card); border-radius: 16px; padding: 16px; }
+.banner { border-radius: 16px; padding: 14px 16px; background: var(--neutral-surface); display: flex; flex-direction: column; gap: 4px; }
+.banner.bad { background: var(--critical-surface); }
+.banner strong { font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 9px;
+  border-radius: 999px; background: var(--neutral-surface); color: var(--text-secondary); white-space: nowrap; }
+.chip.good { background: var(--good-surface); color: var(--good); }
+.chip.bad { background: var(--critical-surface); color: var(--critical); }
+.chip.accent { background: var(--accent); color: var(--accent-ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.btn { min-height: 48px; width: 100%; border: 0; border-radius: 999px; padding: 0 22px; font-family: inherit;
+  font-size: 16px; font-weight: 600; line-height: 1.2; background: var(--accent); color: var(--accent-ink); cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; text-decoration: none; }
+.btn.ghost { background: var(--neutral-surface); color: var(--text-primary); }
+.btn.text { background: none; color: var(--accent); width: auto; padding: 0 8px; min-height: 44px; }
+.btn.danger { background: var(--critical); color: var(--surface-card); }
+.btn.text.danger { background: none; color: var(--critical); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.action { position: sticky; bottom: 0; padding: 12px 16px 16px; background: var(--surface-page);
+  display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.action .muted { text-align: center; }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--border);
+  color: inherit; text-decoration: none; }
+.list li:last-child > .row, .list > .row:last-child { border-bottom: 0; }
+.row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .end { text-align: right; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.kv:last-child { border-bottom: 0; }
+
+.spark { width: 72px; height: 28px; flex: 0 0 auto; }
+.spark .s, .chart .s { fill: none; stroke: var(--text-primary); stroke-width: 1.8; }
+.spark .b, .chart .b { fill: none; stroke: var(--text-muted); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.chart .a2 { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-dasharray: 7 4; }
+.chart { width: 100%; height: 150px; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--text-secondary); }
+.legend svg { width: 22px; height: 8px; vertical-align: middle; margin-right: 4px; }
+
+label.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+input[type=text], input[type=number], textarea, select { font: inherit; color: var(--text-primary); background: var(--surface-card);
+  border: 1px solid var(--text-muted); border-radius: 12px; min-height: 48px; padding: 10px 12px; width: 100%; }
+textarea { min-height: 96px; resize: vertical; }
+textarea:disabled, input:disabled { background: var(--neutral-surface); }
+.inline-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.inline-field input { width: 96px; text-align: right; }
+.option { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-radius: 14px;
+  background: var(--surface-card); cursor: pointer; }
+.option input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.option:has(input:checked) { outline: 2px solid var(--accent); }
+
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.rules .lab { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.rules ul { margin: 2px 0 0; padding-left: 18px; }
+.diff { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.diff li { display: flex; gap: 10px; align-items: baseline; }
+.diff .tag { flex: 0 0 74px; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.steps li { display: flex; gap: 12px; align-items: center; }
+.steps .dot { width: 28px; height: 28px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; background: var(--neutral-surface); color: var(--text-secondary); flex: 0 0 auto; }
+.steps .done .dot { background: var(--text-primary); color: var(--surface-page); }
+.steps .now .dot { border: 2px solid var(--accent); background: none; }
+.steps .now { font-weight: 600; }
+.steps .later { color: var(--text-muted); }
+
+.meter { height: 6px; border-radius: 3px; background: var(--neutral-surface); overflow: hidden; margin-top: 6px; }
+.meter span { display: block; height: 100%; background: var(--text-primary); }
+.metric { display: grid; grid-template-columns: 1fr 88px 88px; gap: 8px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.metric:last-child { border-bottom: 0; }
+.metric > :not(:first-child) { text-align: right; }
+.metric.head { font-size: 13px; color: var(--text-muted); font-weight: 600; padding-top: 0; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pick button { min-height: 56px; border-radius: 14px; border: 0; background: var(--surface-card); color: var(--text-primary);
+  font: inherit; text-align: left; padding: 8px 12px; cursor: pointer; }
+.pick .k { display: block; font-size: 12px; color: var(--text-muted); font-weight: 600; }
+.quote { border-left: 3px solid var(--text-muted); padding-left: 12px; color: var(--text-secondary); }
+mark { background: var(--critical-surface); color: var(--text-primary); text-decoration: underline wavy var(--critical); text-underline-offset: 3px; }
+.sheet { background: var(--surface-card); border-radius: 24px 24px 0 0; padding: 8px 16px 16px; margin-top: auto;
+  display: flex; flex-direction: column; gap: 16px; box-shadow: 0 -8px 24px rgba(0,0,0,.12); }
+.sheet::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: var(--text-muted); align-self: center; opacity: .5; }
+.scrim { flex: 1; display: flex; flex-direction: column; background: rgba(0,0,0,.35); }
+.skel { background: var(--neutral-surface); border-radius: 8px; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+.center { text-align: center; align-items: center; justify-content: center; }
+.ph { height: 10px; border-radius: 5px; background: var(--neutral-surface); margin: 8px 0; }
+details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.toc { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.toc a { display: inline-block; min-height: 32px; padding: 4px 0; }
+
+/* Bottom tab bar on phones; becomes a top bar at desktop width. */
+.tabs { display: flex; background: var(--surface-card); border-top: 1px solid var(--border); }
+.tabs a { flex: 1; min-height: 56px; display: flex; align-items: center; justify-content: center; font-size: 12px;
+  color: var(--text-muted); text-decoration: none; font-weight: 600; }
+.tabs a[aria-current="page"] { color: var(--text-primary); box-shadow: inset 0 3px 0 var(--text-primary); }
+
+@container (min-width: 700px) {
+  .tabs { order: -1; border-top: 0; border-bottom: 1px solid var(--border); padding: 0 24px; }
+  .tabs::before { content: "Agentum"; font-weight: 700; margin-right: auto; align-self: center; }
+  .tabs a { flex: 0 0 auto; padding: 0 16px; font-size: 14px; }
+  .tabs a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--text-primary); }
+  .bar { max-width: 760px; width: 100%; margin: 8px auto 0; }
+  .bar .title { text-align: left; font-size: 20px; }
+  .content { max-width: 760px; width: 100%; margin: 0 auto; padding: 16px 24px 32px; }
+  .action { position: static; max-width: 760px; width: 100%; margin: 0 auto; padding: 0 24px 32px; flex-direction: row-reverse; justify-content: flex-start; gap: 16px; }
+  .action .btn:not(.text) { width: auto; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .with-toc { display: grid; grid-template-columns: 220px 1fr; gap: 32px; align-items: start; }
+  .with-toc .toc-box { position: sticky; top: 16px; }
+  .scrim { align-items: center; justify-content: center; }
+  .sheet { margin: auto; border-radius: 20px; width: 480px; }
+  .sheet::before { display: none; }
+  .metric { grid-template-columns: 1fr 140px 140px; }
+}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap"><style>*{font-family:Jost,sans-serif!important}</style></head>
+<body id="top">
+
+<header class="doc-head">
+  <h1>Agentum mock-ups: more pages (M0-22)</h1>
+  <p class="sample-note">Sample data: every strategy, ticker, name and number here is made up. Colours are neutral placeholders.</p>
+  <div class="tools">
+    <button type="button" data-theme-set="auto" aria-pressed="true">Theme: system</button>
+    <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+    <button type="button" id="width" aria-pressed="false">Show desktop (1024 px)</button>
+  </div>
+  <nav class="doc-nav" aria-label="Mock-up pages">
+    <a href="#p1">1 My strategies</a><a href="#p2">2 One strategy</a><a href="#p3">3 Compare</a>
+    <a href="#p4">4 Strategist</a><a href="#p5">5 Can't build yet</a><a href="#p6">6 Limits</a>
+    <a href="#p7">7 Verified</a><a href="#p8">8 Paper: paused</a><a href="#p9">9 Account</a>
+    <a href="#p10">10 States</a><a href="#p11">11 Terms</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ======================= 1 MY STRATEGIES ======================= -->
+<section class="page" id="p1">
+  <h2>1. My strategies</h2>
+  <p class="note">A plain list. Solid line = strategy, dashed = SPY. The number is the backtest return, or the paper return when it is paper trading, always labelled which. "Tested" is not in the spec's list of states: see PAGES.md, decision 1.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>List</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">My strategies</span>
+          <button class="icon-btn" type="button" aria-label="New strategy">+</button></div>
+        <div class="content">
+          <div class="stack">
+            <p class="muted">5 of 25 saved</p>
+            <label class="field">Sort by
+              <select><option>Recently changed</option><option>Name</option><option>State</option><option>Backtest return</option></select>
+            </label>
+          </div>
+          <ul class="list">
+            <li><a class="row" href="#p2">
+              <span class="grow"><span class="name">Oversold large caps</span><span class="chips"><span class="chip accent">Paper trading</span></span></span>
+              <svg class="spark" viewBox="0 0 80 28" aria-hidden="true"><polyline class="b" points="0,20 10,19 20,19 30,17 40,17 50,15 60,15 70,13 80,12"/><polyline class="s" points="0,22 10,20 20,21 30,16 40,17 50,12 60,13 70,8 80,6"/></svg>
+              <span class="end"><span class="up">▲ +2.1%</span><span class="muted">Paper</span></span></a></li>
+            <li><a class="row" href="#p2">
+              <span class="grow"><span class="name">Golden cross SPY</span><span class="chips"><span class="chip good">✓ Verified</span></span></span>
+              <svg class="spark" viewBox="0 0 80 28" aria-hidden="true"><polyline class="b" points="0,20 10,19 20,19 30,17 40,17 50,15 60,15 70,13 80,12"/><polyline class="s" points="0,24 10,21 20,22 30,18 40,14 50,15 60,10 70,9 80,4"/></svg>
+              <span class="end"><span class="up">▲ +41.2%</span><span class="muted">Backtest</span></span></a></li>
+            <li><a class="row" href="#p8">
+              <span class="grow"><span class="name">52-week high breakout</span><span class="chips"><span class="chip bad">Paused</span></span></span>
+              <svg class="spark" viewBox="0 0 80 28" aria-hidden="true"><polyline class="b" points="0,14 10,14 20,13 30,13 40,12 50,12 60,12 70,11 80,11"/><polyline class="s" points="0,8 10,6 20,9 30,13 40,15 50,14 60,18 70,20 80,22"/></svg>
+              <span class="end"><span class="down">▼ −20.4%</span><span class="muted">Paper</span></span></a></li>
+            <li><a class="row" href="#p2">
+              <span class="grow"><span class="name">Quiet volume dips</span><span class="chips"><span class="chip">Tested</span></span></span>
+              <svg class="spark" viewBox="0 0 80 28" aria-hidden="true"><polyline class="b" points="0,20 10,19 20,19 30,17 40,17 50,15 60,15 70,13 80,12"/><polyline class="s" points="0,15 10,14 20,16 30,15 40,13 50,15 60,14 70,15 80,14"/></svg>
+              <span class="end"><span class="down">▼ −0.8%</span><span class="muted">Backtest</span></span></a></li>
+            <li><a class="row" href="#p2">
+              <span class="grow"><span class="name">Low RSI bounce</span><span class="chips"><span class="chip">Draft</span></span></span>
+              <span class="end"><span class="muted">Not tested yet</span></span></a></li>
+          </ul>
+          <p class="disclaimer">Simulated results, not investment advice. Pretend money only.</p>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1" aria-current="page">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Empty</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">My strategies</span><span class="spacer"></span></div>
+        <div class="content center">
+          <div class="stack center" style="max-width:300px">
+            <h3 class="h-big">No strategies yet</h3>
+            <p class="sec">Describe a trading idea in plain English. We turn it into rules you can test with pretend money.</p>
+          </div>
+          <div class="stack" style="width:100%;max-width:340px">
+            <a class="btn" href="#p4">Describe an idea</a>
+            <p class="muted" style="text-align:center">or try: “Buy SPY when it closes above its 200-day average”</p>
+          </div>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1" aria-current="page">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 2 ONE STRATEGY ======================= -->
+<section class="page" id="p2">
+  <h2>2. One strategy</h2>
+  <p class="note">Rules first, in plain English. One main action at the bottom, in thumb reach. Saved versions never change: editing makes a new version, which needs its own backtest before paper trading (spec 5).</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Latest version, tested and verified</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p1" aria-label="Back to my strategies">‹</a><span class="title">Oversold large caps</span>
+          <button class="icon-btn" type="button" aria-label="More: rename, duplicate, delete">⋯</button></div>
+        <div class="content">
+          <div class="stack">
+            <div class="chips"><span class="chip">Version 3 · latest</span><span class="chip good">✓ Verified</span></div>
+            <p class="muted">Backtest return, 2019 to 2025</p>
+            <p class="big up">▲ +18.4%</p>
+            <p class="sec small">SPY on the same dates: <span class="up">▲ +12.9%</span></p>
+            <p class="disclaimer">Simulated results, not investment advice.</p>
+            <a href="#top" class="small">See full results ›</a>
+          </div>
+
+          <div class="stack">
+            <h3 class="h-sec">Rules</h3>
+            <ol class="rules">
+              <li><div class="lab">Stocks</div>ACME, BOLT, CRUX, DYNA</li>
+              <li><div class="lab">Buy when all are true</div><ul><li>RSI(14) is below 30: it has dropped hard lately</li><li>The price is above its 200-day average: still in an uptrend</li></ul></li>
+              <li><div class="lab">Sell when any is true</div><ul><li>RSI(14) rises above 55</li><li>Held for 20 trading days</li><li>Down 8% from the buy price</li></ul></li>
+              <li><div class="lab">How much</div>5% of the account per stock, at most 20 at once</li>
+            </ol>
+            <button class="btn ghost" type="button">Edit rules</button>
+          </div>
+
+          <div class="stack">
+            <h3 class="h-sec">What changed from version 2</h3>
+            <ul class="diff">
+              <li><span class="tag chip">Changed</span><span>Sell when down 8% from the buy price (was 10%)</span></li>
+              <li><span class="tag chip">Added</span><span>Buy only when the price is above its 200-day average</span></li>
+            </ul>
+          </div>
+
+          <div class="stack">
+            <h3 class="h-sec">Versions</h3>
+            <ul class="list">
+              <li class="row"><span class="grow"><span class="name">Version 3 · viewing</span><span class="muted">Today</span></span><span class="end"><span class="up">▲ +18.4%</span><span class="muted">Verified</span></span></li>
+              <li><a class="row" href="#p2"><span class="grow"><span class="name">Version 2</span><span class="muted">3 Dec</span></span><span class="end"><span class="up">▲ +11.0%</span><span class="muted">Tested</span></span></a></li>
+              <li><a class="row" href="#p2"><span class="grow"><span class="name">Version 1</span><span class="muted">1 Dec</span></span><span class="end"><span class="down">▼ −2.3%</span><span class="muted">Tested</span></span></a></li>
+            </ul>
+            <a class="btn ghost" href="#p3">Compare version 2 and 3</a>
+            <p class="muted">You have tried 3 versions. The more versions you try, the more likely a good result is luck.</p>
+          </div>
+        </div>
+        <div class="action">
+          <button class="btn" type="button">Start paper trading</button>
+          <p class="muted">Uses $100,000 of pretend money · 1 of 3 slots used</p>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1" aria-current="page">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Edit rules (makes version 4)</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="btn text" href="#p2">Cancel</a><span class="title">Edit rules</span><span class="spacer"></span></div>
+        <div class="content">
+          <p class="banner">Saving makes version 4. Version 3 stays as it is. Version 4 needs a new backtest before you can paper trade it.</p>
+          <div class="stack">
+            <h3 class="h-sec">Buy when</h3>
+            <label class="inline-field"><span>RSI(14) is below</span><input type="number" value="30" inputmode="decimal"></label>
+            <p class="small sec">and the price is above its 200-day average</p>
+          </div>
+          <div class="stack">
+            <h3 class="h-sec">Sell when</h3>
+            <label class="inline-field"><span>RSI(14) rises above</span><input type="number" value="55"></label>
+            <label class="inline-field"><span>Held for this many days</span><input type="number" value="20"></label>
+            <label class="inline-field"><span>Down from buy price, %</span><input type="number" value="8"></label>
+          </div>
+          <div class="stack">
+            <h3 class="h-sec">How much</h3>
+            <label class="inline-field"><span>% of account per stock</span><input type="number" value="5"></label>
+            <p class="muted">At most 10% per stock.</p>
+          </div>
+          <label class="field">Or ask for a change in your own words
+            <textarea placeholder="Example: sell faster when the whole market falls" maxlength="1000"></textarea>
+            <span class="muted" style="font-weight:400">0 / 1,000 · uses 1 of your 10 ideas today</span>
+          </label>
+        </div>
+        <div class="action"><button class="btn" type="button">Save as version 4</button></div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>New version, not tested yet</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p1" aria-label="Back to my strategies">‹</a><span class="title">Oversold large caps</span>
+          <button class="icon-btn" type="button" aria-label="More: rename, duplicate, delete">⋯</button></div>
+        <div class="content">
+          <div class="chips"><span class="chip">Version 4 · latest</span><span class="chip">Draft</span></div>
+          <div class="stack">
+            <h3 class="h-sec">What changed from version 3</h3>
+            <ul class="diff"><li><span class="tag chip">Changed</span><span>Buy when RSI(14) is below 25 (was 30)</span></li></ul>
+          </div>
+          <div class="stack"><h3 class="h-sec">Rules</h3><p class="sec small">Same as version 3, apart from the change above.</p></div>
+          <p class="muted">Version 3 is still paper trading. Starting version 4 would be a new paper account.</p>
+        </div>
+        <div class="action">
+          <button class="btn" type="button">Run backtest</button>
+          <p class="muted">You can paper trade it after the backtest · 38 of 50 left today</p>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1" aria-current="page">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 3 COMPARE ======================= -->
+<section class="page" id="p3">
+  <h2>3. Compare two versions or strategies</h2>
+  <p class="note">Two value columns fit at 390 px, so there is no sideways table. Neither side is marked "better" or "winner": the user judges. Only the rules that differ are listed.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Compare</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p2" aria-label="Back">‹</a><span class="title">Compare</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="pick">
+            <button type="button"><span class="k">A · solid line</span>Version 2 ▾</button>
+            <button type="button"><span class="k">B · dashed line</span>Version 3 ▾</button>
+          </div>
+          <div class="stack">
+            <svg class="chart" viewBox="0 0 340 150" preserveAspectRatio="none" role="img" aria-label="Growth of A, B and SPY from 2019 to 2025. Figures in the table below.">
+              <polyline class="b" points="0,120 40,112 80,115 120,100 160,104 200,92 240,90 280,84 340,80"/>
+              <polyline class="s" points="0,120 40,110 80,118 120,96 160,100 200,84 240,88 280,76 340,70"/>
+              <polyline class="a2" points="0,120 40,106 80,110 120,88 160,90 200,72 240,70 280,58 340,48"/>
+            </svg>
+            <div class="legend">
+              <span><svg viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" class="s" style="stroke:var(--text-primary);stroke-width:2"/></svg>A</span>
+              <span><svg viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" style="stroke:var(--accent);stroke-width:2;stroke-dasharray:7 4"/></svg>B</span>
+              <span><svg viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" style="stroke:var(--text-muted);stroke-width:2;stroke-dasharray:3 3"/></svg>SPY</span>
+            </div>
+          </div>
+          <div class="card" role="table" aria-label="Key numbers">
+            <div class="metric head" role="row"><span role="columnheader">2019 to 2025</span><span role="columnheader">A</span><span role="columnheader">B</span></div>
+            <div class="metric" role="row"><span role="rowheader">Return</span><span role="cell" class="up">▲ +11.0%</span><span role="cell" class="up">▲ +18.4%</span></div>
+            <div class="metric" role="row"><span role="rowheader">Held-out period</span><span role="cell" class="up">▲ +3.2%</span><span role="cell" class="up">▲ +4.0%</span></div>
+            <div class="metric" role="row"><span role="rowheader">Biggest drop</span><span role="cell" class="down">▼ −14.1%</span><span role="cell" class="down">▼ −9.8%</span></div>
+            <div class="metric" role="row"><span role="rowheader">Trades</span><span role="cell">41</span><span role="cell">37</span></div>
+            <div class="metric" role="row"><span role="rowheader">Win rate</span><span role="cell">54%</span><span role="cell">58%</span></div>
+            <div class="metric" role="row"><span role="rowheader">Sharpe</span><span role="cell">0.71</span><span role="cell">0.94</span></div>
+            <div class="metric" role="row"><span role="rowheader">Verified</span><span role="cell">No</span><span role="cell">✓ Yes</span></div>
+          </div>
+          <p class="small sec">SPY on the same dates: <span class="up">▲ +12.9%</span></p>
+          <p class="disclaimer">Simulated results, not investment advice.</p>
+
+          <div class="stack">
+            <h3 class="h-sec">Rules that differ</h3>
+            <div class="grid2">
+              <div class="card stack"><span class="chip" style="align-self:flex-start">A</span><p class="small">Sell when down 10% from the buy price</p><p class="small">No trend check</p></div>
+              <div class="card stack"><span class="chip" style="align-self:flex-start">B</span><p class="small">Sell when down 8% from the buy price</p><p class="small">Buy only above the 200-day average</p></div>
+            </div>
+          </div>
+          <p class="muted">You have tried 3 versions of this strategy. Picking the best of many makes a lucky result more likely.</p>
+        </div>
+        <div class="action"><a class="btn ghost" href="#p2">Open version 3</a></div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Choosing what to compare</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">Compare</span><span class="spacer"></span></div>
+        <div class="scrim">
+          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickA">
+            <h3 id="pickA" style="font-size:18px">Choose A</h3>
+            <fieldset class="stack" style="border:0;padding:0;margin:0">
+              <legend class="h-sec" style="margin-bottom:8px">Oversold large caps</legend>
+              <label class="option"><input type="radio" name="a" checked> Version 2 · ▲ +11.0%</label>
+              <label class="option"><input type="radio" name="a"> Version 1 · ▼ −2.3%</label>
+            </fieldset>
+            <fieldset class="stack" style="border:0;padding:0;margin:0">
+              <legend class="h-sec" style="margin-bottom:8px">Other strategies</legend>
+              <label class="option"><input type="radio" name="a"> Golden cross SPY · ▲ +41.2%</label>
+              <label class="option"><input type="radio" name="a"> Quiet volume dips · ▼ −0.8%</label>
+            </fieldset>
+            <p class="muted">Drafts are not listed: they have no results yet.</p>
+            <button class="btn" type="button">Done</button>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 4 STRATEGIST ======================= -->
+<section class="page" id="p4">
+  <h2>4. The Strategist working</h2>
+  <p class="note">A state of New strategy, not its own page. Progress is real steps, announced to screen readers. At most 2 questions, with "You choose" always offered. The result is rules, not numbers: numbers only come from the backtest.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Working</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <p class="quote">Buy big stocks when they drop hard but are still in an uptrend.</p>
+          <ol class="steps" aria-live="polite">
+            <li class="done"><span class="dot" aria-hidden="true">✓</span><span>Read your idea <span class="muted">· done</span></span></li>
+            <li class="now"><span class="dot" aria-hidden="true">●</span><span>Choosing the stocks <span class="muted">· working</span></span></li>
+            <li class="later"><span class="dot" aria-hidden="true">3</span><span>Writing the rules</span></li>
+            <li class="later"><span class="dot" aria-hidden="true">4</span><span>Checking the rules</span></li>
+          </ol>
+          <p class="muted">Usually under a minute. You can leave this page; it keeps going.</p>
+        </div>
+        <div class="action"><button class="btn text" type="button">Cancel</button></div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>A question (at most 2)</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <p class="muted">Question 1 of up to 2</p>
+          <fieldset class="stack" style="border:0;padding:0;margin:0">
+            <legend class="h-big" style="font-size:22px;margin-bottom:12px">How big a drop counts as “hard”?</legend>
+            <label class="option"><input type="radio" name="q1"> Down 10% or more in 5 days</label>
+            <label class="option"><input type="radio" name="q1" checked> RSI(14) below 30, a common “oversold” sign</label>
+            <label class="option"><input type="radio" name="q1"> You choose for me</label>
+          </fieldset>
+        </div>
+        <div class="action">
+          <button class="btn" type="button">Continue</button>
+          <button class="btn text" type="button">Skip questions</button>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Result: rules to check</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <h3 class="h-big">Here are the rules</h3>
+            <p class="sec">Check they match what you meant. You can change any of them.</p>
+          </div>
+          <ol class="rules card">
+            <li><div class="lab">Stocks</div>ACME, BOLT, CRUX, DYNA</li>
+            <li><div class="lab">Buy when all are true</div><ul><li>RSI(14) is below 30</li><li>The price is above its 200-day average</li></ul></li>
+            <li><div class="lab">Sell when any is true</div><ul><li>RSI(14) rises above 55</li><li>Held for 20 trading days</li><li>Down 8% from the buy price</li></ul></li>
+            <li><div class="lab">How much</div>5% of the account per stock</li>
+          </ol>
+          <button class="btn ghost" type="button">Edit rules</button>
+        </div>
+        <div class="action">
+          <button class="btn" type="button">Run backtest</button>
+          <p class="muted">Tests 2019 to 2025 against SPY · 49 of 50 left today</p>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Failed after 3 tries</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <h3 class="h-big">We couldn’t build this one</h3>
+            <p class="sec">We tried 3 times, and each set of rules failed our checks. Nothing was saved, and this didn’t use up one of your ideas for today.</p>
+          </div>
+          <div class="card stack">
+            <h4 class="h-sec">What went wrong</h4>
+            <p class="small">The idea needs more than 6 conditions. Strategies can have at most 6.</p>
+          </div>
+          <div class="stack">
+            <h4 class="h-sec">Try</h4>
+            <ul class="small" style="margin:0;padding-left:18px"><li>Keep the 2 or 3 conditions that matter most</li><li>Or start from an example on Home</li></ul>
+          </div>
+        </div>
+        <div class="action"><button class="btn" type="button">Edit my idea</button></div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 5 NOT SUPPORTED ======================= -->
+<section class="page" id="p5">
+  <h2>5. An idea the app can’t build yet</h2>
+  <p class="note">Spec 3.4. The missing part is marked in the user’s own words (underline and label, not only colour). The closest version is the main action; asking for the feature is second. The request is saved as text for Hamza to read, never sent to the build agents.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Missing part and closest version</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <h3 class="h-big">Part of this we can’t do yet</h3>
+            <p class="quote">Buy ACME <mark>when the news about it turns positive</mark> and sell a week later.</p>
+          </div>
+          <div class="card stack">
+            <h4 class="h-sec">Can’t do yet: news signals</h4>
+            <p class="small">For now, rules can only use daily prices and trading volume.</p>
+          </div>
+          <div class="stack">
+            <h4 class="h-sec">Closest version we can build</h4>
+            <ol class="rules card">
+              <li><div class="lab">Stocks</div>ACME</li>
+              <li><div class="lab">Buy when</div>The price closes higher 3 days in a row</li>
+              <li><div class="lab">Sell when</div>Held for 5 trading days</li>
+            </ol>
+          </div>
+        </div>
+        <div class="action">
+          <button class="btn" type="button">Use the closest version</button>
+          <button class="btn text" type="button">Ask for news signals</button>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Ask for this feature</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="scrim">
+          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="askT">
+            <h3 id="askT" style="font-size:18px">Ask for news signals</h3>
+            <label class="field">What would you use it for? (optional)
+              <textarea maxlength="500" placeholder="Example: buy after good earnings news"></textarea>
+              <span class="muted" style="font-weight:400">0 / 500</span>
+            </label>
+            <p class="muted">We read every request. We can’t promise if or when it gets built.</p>
+            <button class="btn" type="button">Send request</button>
+            <button class="btn text" type="button" style="align-self:center">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Request sent</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <p class="banner" role="status"><strong>✓ Request sent</strong><span class="small">Thanks. News signals is on our list.</span></p>
+          <div class="stack">
+            <h4 class="h-sec">Closest version we can build</h4>
+            <ol class="rules card">
+              <li><div class="lab">Stocks</div>ACME</li>
+              <li><div class="lab">Buy when</div>The price closes higher 3 days in a row</li>
+              <li><div class="lab">Sell when</div>Held for 5 trading days</li>
+            </ol>
+          </div>
+        </div>
+        <div class="action"><button class="btn" type="button">Use the closest version</button>
+          <button class="btn text" type="button">Start over with a new idea</button></div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 6 LIMITS ======================= -->
+<section class="page" id="p6">
+  <h2>6. Limits</h2>
+  <p class="note">Spec 3.5. Usage lives in Account; limits show up where they block something, never as a countdown pushing people to act. The spend pause is not the user's fault, so it says so, and says what still works.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Usage left today (in Account)</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p9" aria-label="Back to account">‹</a><span class="title">Usage</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="card">
+            <h3 class="h-sec" style="margin-bottom:8px">Today</h3>
+            <div class="kv" style="display:block"><div style="display:flex;justify-content:space-between"><span>Ideas</span><span>7 of 10 left</span></div><div class="meter" aria-hidden="true"><span style="width:30%"></span></div></div>
+            <div class="kv" style="display:block"><div style="display:flex;justify-content:space-between"><span>Backtests</span><span>38 of 50 left</span></div><div class="meter" aria-hidden="true"><span style="width:24%"></span></div></div>
+            <p class="muted" style="margin-top:8px">Resets at 7:00 pm your time (midnight UTC).</p>
+          </div>
+          <div class="card">
+            <h3 class="h-sec" style="margin-bottom:8px">Always</h3>
+            <div class="kv"><span>Saved strategies</span><span>5 of 25</span></div>
+            <div class="kv"><span>Paper trading at once</span><span>1 of 3</span></div>
+            <div class="kv"><span>Longest idea</span><span>1,000 characters</span></div>
+          </div>
+          <p class="muted">Backtests run one at a time. A second one waits until the first is done.</p>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1">Strategies</a><a href="#p9" aria-current="page">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Ideas used up for today</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="banner" role="status"><strong>You’ve used today’s 10 ideas</strong>
+            <span class="small">More at 7:00 pm your time. Until then you can still run backtests, edit rules by number, and paper trade.</span></div>
+          <label class="field">Describe a trading idea
+            <textarea disabled placeholder="Back at 7:00 pm"></textarea></label>
+        </div>
+        <div class="action"><a class="btn" href="#p1">Go to my strategies</a></div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Daily spend pause (everyone)</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">New strategy</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="banner" role="status"><strong>New ideas are paused until tomorrow</strong>
+            <span class="small">The app has reached its daily budget for the AI, across all users. Ideas start again at 7:00 pm your time. Backtests, editing and paper trading keep working.</span></div>
+          <label class="field">Describe a trading idea
+            <textarea disabled placeholder="Paused until 7:00 pm"></textarea></label>
+          <p class="muted">This doesn’t use any of your own 10 ideas.</p>
+        </div>
+        <div class="action"><a class="btn" href="#p1">Go to my strategies</a></div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4" aria-current="page">New</a><a href="#p1">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Paper trading slots full (3 of 3)</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">Golden cross SPY</span><span class="spacer"></span></div>
+        <div class="scrim">
+          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fullT">
+            <h3 id="fullT" style="font-size:18px">You’re paper trading 3 strategies</h3>
+            <p class="sec small">That’s the most at once. Pause one to start this one. Its history is kept.</p>
+            <ul class="list">
+              <li class="row"><span class="grow"><span class="name">Oversold large caps</span><span class="muted">Since 2 Dec</span></span><button class="btn ghost" type="button" style="width:auto">Pause</button></li>
+              <li class="row"><span class="grow"><span class="name">Quiet volume dips</span><span class="muted">Since 9 Dec</span></span><button class="btn ghost" type="button" style="width:auto">Pause</button></li>
+              <li class="row"><span class="grow"><span class="name">Low RSI bounce</span><span class="muted">Since 16 Dec</span></span><button class="btn ghost" type="button" style="width:auto">Pause</button></li>
+            </ul>
+            <button class="btn text" type="button" style="align-self:center">Not now</button>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 7 VERIFIED ======================= -->
+<section class="page" id="p7">
+  <h2>7. What “Verified” means, and results that aren’t verified</h2>
+  <p class="note">Spec 6. The badge never appears without the sentence next to it. Two different “no badge” cases: the checker doesn't cover something yet (normal), and the two checks disagreed (our bug).</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>/verified explainer</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p2" aria-label="Back">‹</a><span class="title">What Verified means</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <span class="chip good" style="align-self:flex-start">✓ Verified</span>
+            <p class="h-big" style="font-size:22px">Verified means this test followed the rules and could not see the future. It does not mean the strategy will make money.</p>
+          </div>
+          <div class="stack">
+            <h3 class="h-sec">What we check</h3>
+            <ul class="list">
+              <li class="row"><span class="grow"><span class="name">It can’t see the future</span><span class="small sec">Changing any later price never changes a decision made earlier.</span></span></li>
+              <li class="row"><span class="grow"><span class="name">No hidden borrowing</span><span class="small sec">Pretend cash never goes below zero.</span></span></li>
+              <li class="row"><span class="grow"><span class="name">A second check agrees</span><span class="small sec">We run your strategy through a separate, proven model. Every order matched.</span></span></li>
+            </ul>
+          </div>
+          <div class="stack">
+            <h3 class="h-sec">What it doesn’t check</h3>
+            <ul class="small" style="margin:0;padding-left:18px">
+              <li>Whether the strategy will make money</li>
+              <li>Whether the price data is right</li>
+              <li>Whether the rules match what you meant. That’s why you see them in plain English.</li>
+            </ul>
+          </div>
+          <div class="stack">
+            <h3 class="h-sec">How</h3>
+            <p class="small sec">The proofs are written in Lean, a language where a computer checks every step of a maths proof.</p>
+          </div>
+        </div>
+        <div class="action"><a class="btn ghost" href="#p2">Back to your strategy</a></div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Results header: not checked yet</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p2" aria-label="Back">‹</a><span class="title">Results</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <div class="chips"><span class="chip">Not checked yet</span></div>
+            <p class="muted">Backtest return, 2019 to 2025</p>
+            <p class="big up">▲ +9.6%</p>
+            <p class="sec small">SPY on the same dates: <span class="up">▲ +12.9%</span></p>
+            <p class="disclaimer">Simulated results, not investment advice.</p>
+          </div>
+          <div class="card stack">
+            <p class="small">This strategy uses <strong>EMA</strong>, which our checker doesn’t cover yet, so it can’t get the Verified badge. The numbers come from the same backtester as every other result.</p>
+            <a class="small" href="#p7">What Verified means</a>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Results header: checks disagreed</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p2" aria-label="Back">‹</a><span class="title">Results</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="banner bad" role="status"><strong>Not verified: our two checks disagreed</strong>
+            <span class="small">They disagreed on 2 of 37 orders. That is a bug on our side, not a problem with your idea, and it has been reported. Treat these numbers with care.</span></div>
+          <div class="stack">
+            <p class="muted">Backtest return, 2019 to 2025</p>
+            <p class="big up">▲ +14.2%</p>
+            <p class="sec small">SPY on the same dates: <span class="up">▲ +12.9%</span></p>
+            <p class="disclaimer">Simulated results, not investment advice.</p>
+          </div>
+          <a class="small" href="#p7">What Verified means</a>
+        </div>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 8 PAPER: PAUSED + WAITING ======================= -->
+<section class="page" id="p8">
+  <h2>8. Paper trading: loss stop and a waiting order</h2>
+  <p class="note">Spec 4. These are states of product-designer's Paper trading page, and they must use its layout. Main action after the stop is “Review rules”, not “Resume”, so nothing pushes people back in. What happens to held positions is PAGES.md decision 2.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Paused by the 20% loss stop</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p1" aria-label="Back">‹</a><span class="title">52-week high breakout</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="banner bad" role="status"><strong>Paused: down 20.4% from its high</strong>
+            <span class="small">Any strategy that falls 20% from its highest value is paused. No new orders will be placed. The stocks it holds stay as they are.</span></div>
+          <div class="stack">
+            <p class="muted">Pretend money</p>
+            <p class="big">$81,190</p>
+            <p class="small"><span class="down">▼ −$20,810 (−20.4%)</span> <span class="sec">from its high of $102,000</span></p>
+            <p class="small sec">Since 2 Dec. SPY: <span class="up">▲ +3.1%</span></p>
+          </div>
+          <div class="stack">
+            <svg class="chart" viewBox="0 0 340 150" preserveAspectRatio="none" role="img" aria-label="Account value rose to 102,000 then fell to 81,190 when it was paused on 12 December. SPY rose 3.1%.">
+              <polyline class="b" points="0,80 60,78 120,77 180,76 240,75 300,74 340,73"/>
+              <polyline class="s" points="0,80 60,70 100,62 140,78 180,96 220,112 260,124 300,128"/>
+              <line x1="300" y1="10" x2="300" y2="140" stroke="var(--text-muted)" stroke-width="1"/>
+              <circle cx="300" cy="128" r="4" fill="var(--text-primary)"/>
+            </svg>
+            <div class="legend"><span>Solid: this strategy</span><span>Dashed: SPY</span><span>Line: paused 12 Dec</span></div>
+          </div>
+          <div class="stack">
+            <h3 class="h-sec">Holding</h3>
+            <ul class="list">
+              <li class="row"><span class="grow"><span class="name">BOLT</span><span class="muted">60 shares</span></span><span class="end"><span>$6,120</span><span class="down small">▼ −18.0%</span></span></li>
+              <li class="row"><span class="grow"><span class="name">DYNA</span><span class="muted">140 shares</span></span><span class="end"><span>$7,010</span><span class="down small">▼ −9.4%</span></span></li>
+            </ul>
+          </div>
+          <p class="disclaimer">Simulated results, not investment advice. Pretend money only.</p>
+        </div>
+        <div class="action">
+          <a class="btn" href="#p2">Review rules</a>
+          <div style="display:flex;gap:8px"><button class="btn text" type="button">Resume</button><button class="btn text danger" type="button">Stop for good</button></div>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Resume, with a confirm step</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">52-week high breakout</span><span class="spacer"></span></div>
+        <div class="scrim">
+          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="resT">
+            <h3 id="resT" style="font-size:18px">Resume after a 20% drop?</h3>
+            <p class="sec small">The rules haven’t changed, so it will trade the same way. If it falls 20% from today’s value, it pauses again.</p>
+            <button class="btn ghost" type="button">Resume paper trading</button>
+            <button class="btn text" type="button" style="align-self:center">Keep it paused</button>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>An order waiting for a missing price</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p1" aria-label="Back">‹</a><span class="title">Oversold large caps</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <h3 class="h-sec">Orders</h3>
+            <div class="card stack">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="name" style="font-weight:600">Buy 41 CRUX</span><span class="chip">Waiting for price</span></div>
+              <p class="small sec"><strong>Why:</strong> after Thursday 12 Dec’s close, RSI(14) was below 30 and the price was above its 200-day average.</p>
+              <p class="small sec"><strong>Why it’s waiting:</strong> it should fill at Friday’s opening price, which hasn’t reached us yet. We never fill at a guessed price. We’ll try again after the next trading day.</p>
+            </div>
+            <ul class="list">
+              <li class="row"><span class="grow"><span class="name">Sold 30 ACME</span><span class="muted">Fri 13 Dec · held 20 days</span></span><span class="end"><span>$52.18</span><span class="muted">filled</span></span></li>
+              <li class="row"><span class="grow"><span class="name">Bought 18 BOLT</span><span class="muted">Wed 11 Dec · RSI below 30</span></span><span class="end"><span>$110.40</span><span class="muted">filled</span></span></li>
+            </ul>
+          </div>
+          <p class="disclaimer">Simulated results, not investment advice. Pretend money only.</p>
+        </div>
+        <div class="action"><button class="btn ghost" type="button">Pause</button></div>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 9 ACCOUNT ======================= -->
+<section class="page" id="p9">
+  <h2>9. Account</h2>
+  <p class="note">Download leaves out raw prices (spec 7). Sign out needs no confirm. Delete is last and sends you to a separate step, so the browser Back button cancels it; the button only works after you type DELETE.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Account</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">Account</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack"><p class="muted">Signed in as</p><p style="font-weight:600">sam.sample@example.com</p></div>
+          <div class="card">
+            <a class="kv" href="#p6" style="color:inherit;text-decoration:none;min-height:44px"><span>Ideas left today</span><span>7 of 10 ›</span></a>
+            <a class="kv" href="#p6" style="color:inherit;text-decoration:none;min-height:44px"><span>Backtests left today</span><span>38 of 50 ›</span></a>
+          </div>
+          <div class="stack">
+            <h3 class="h-sec">Your data</h3>
+            <p class="small sec">A file with your strategies, versions, backtest results and paper orders. Price data isn’t included.</p>
+            <button class="btn ghost" type="button">Download my data</button>
+          </div>
+          <div class="card">
+            <a class="kv" href="#p11" style="color:inherit;text-decoration:none;min-height:44px"><span>Terms</span><span>›</span></a>
+            <a class="kv" href="#p11" style="color:inherit;text-decoration:none;min-height:44px"><span>Privacy</span><span>›</span></a>
+          </div>
+          <button class="btn ghost" type="button">Sign out</button>
+          <a class="btn text danger" href="#delete" style="align-self:center">Delete my account</a>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1">Strategies</a><a href="#p9" aria-current="page">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Download ready</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">Account</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <h3 class="h-sec">Your data</h3>
+            <p class="banner" role="status"><strong>Your file is ready</strong><span class="small">agentum-data-2026-12-24.json · 84 KB</span></p>
+            <button class="btn" type="button">Save file</button>
+            <p class="muted">While preparing, the button reads “Preparing…” and can’t be pressed twice.</p>
+          </div>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1">Strategies</a><a href="#p9" aria-current="page">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame" id="delete"><figcaption>Delete: confirm step (try typing DELETE)</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p9" aria-label="Back to account">‹</a><span class="title">Delete account</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack">
+            <h3 class="h-big">Delete your account?</h3>
+            <p class="sec">This can’t be undone. It deletes, for good:</p>
+            <ul style="margin:0;padding-left:18px"><li>5 strategies and all their versions</li><li>2 paper trading accounts and their orders</li><li>Your feature requests and usage history</li><li>Your sign-in</li></ul>
+          </div>
+          <a href="#p9" class="small">Download your data first</a>
+          <label class="field">Type DELETE to confirm
+            <input type="text" autocomplete="off" autocapitalize="characters" data-confirm="delBtn"></label>
+        </div>
+        <div class="action">
+          <button class="btn danger" type="button" id="delBtn" disabled>Delete my account</button>
+          <a class="btn text" href="#p9">Cancel</a>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Deleted</figcaption>
+      <div class="screen">
+        <div class="content center">
+          <div class="stack center" style="max-width:300px">
+            <h3 class="h-big">Your account is deleted</h3>
+            <p class="sec">You’ve been signed out. [How long backups keep data: Hamza to confirm.]</p>
+          </div>
+          <a class="btn ghost" href="#top" style="max-width:300px">Go to the start page</a>
+        </div>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 10 STATES ======================= -->
+<section class="page" id="p10">
+  <h2>10. Loading, offline, error, not found</h2>
+  <p class="note">Shared by every page. Loading copies the shape of what’s coming, so nothing jumps. Errors say what failed and what still works. A strategy that isn't yours shows Not found, so nobody learns that it exists.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Loading</figcaption>
+      <div class="screen" aria-busy="true">
+        <div class="bar"><span class="spacer"></span><span class="title">My strategies</span><span class="spacer"></span></div>
+        <div class="content" aria-label="Loading your strategies">
+          <div class="skel" style="height:14px;width:30%"></div>
+          <div class="stack">
+            <div class="row"><span class="grow"><span class="skel" style="height:16px;width:60%"></span><span class="skel" style="height:12px;width:30%"></span></span><span class="skel" style="width:72px;height:28px"></span></div>
+            <div class="row"><span class="grow"><span class="skel" style="height:16px;width:50%"></span><span class="skel" style="height:12px;width:25%"></span></span><span class="skel" style="width:72px;height:28px"></span></div>
+            <div class="row"><span class="grow"><span class="skel" style="height:16px;width:65%"></span><span class="skel" style="height:12px;width:28%"></span></span><span class="skel" style="width:72px;height:28px"></span></div>
+          </div>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1" aria-current="page">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Offline</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">My strategies</span><span class="spacer"></span></div>
+        <div class="content">
+          <p class="banner" role="status"><strong>You’re offline</strong><span class="small">Showing what loaded at 2:04 pm. Changes need a connection.</span></p>
+          <ul class="list">
+            <li class="row"><span class="grow"><span class="name">Oversold large caps</span><span class="chips"><span class="chip accent">Paper trading</span></span></span><span class="end"><span class="up">▲ +2.1%</span><span class="muted">Paper</span></span></li>
+            <li class="row"><span class="grow"><span class="name">Golden cross SPY</span><span class="chips"><span class="chip good">✓ Verified</span></span></span><span class="end"><span class="up">▲ +41.2%</span><span class="muted">Backtest</span></span></li>
+          </ul>
+          <p class="disclaimer">Simulated results, not investment advice.</p>
+        </div>
+        <div class="action"><button class="btn" type="button" disabled>Run backtest</button><p class="muted">Needs a connection</p></div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1" aria-current="page">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Error</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">My strategies</span><span class="spacer"></span></div>
+        <div class="content center">
+          <div class="stack center" style="max-width:300px" role="alert">
+            <h3 class="h-big">We couldn’t load your strategies</h3>
+            <p class="sec">Our server didn’t answer. Your strategies are safe.</p>
+          </div>
+          <button class="btn" type="button" style="max-width:300px">Try again</button>
+        </div>
+        <nav class="tabs" aria-label="Main"><a href="#top">Home</a><a href="#p4">New</a><a href="#p1" aria-current="page">Strategies</a><a href="#p9">Account</a></nav>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Page not found</figcaption>
+      <div class="screen">
+        <div class="bar"><span class="spacer"></span><span class="title">Agentum</span><span class="spacer"></span></div>
+        <div class="content center">
+          <div class="stack center" style="max-width:300px">
+            <h3 class="h-big">Page not found</h3>
+            <p class="sec">The link may be old, or the strategy was deleted. Strategies are private, so links to other people’s don’t open.</p>
+          </div>
+          <a class="btn" href="#top" style="max-width:300px">Go home</a>
+        </div>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ======================= 11 TERMS / PRIVACY ======================= -->
+<section class="page" id="p11">
+  <h2>11. Terms and privacy layout</h2>
+  <p class="note">Headings only. Grey bars stand in for legal text, which is not written here (spec 10.4: get advice first). The contents list is collapsed on a phone and becomes a sticky side list at desktop width.</p>
+  <div class="frames">
+
+    <figure class="frame"><figcaption>Terms</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p9" aria-label="Back">‹</a><span class="title">Terms</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack"><h3 class="h-big">Terms of use</h3><p class="muted">Last updated: [date]</p></div>
+          <div class="with-toc">
+            <div class="toc-box">
+              <details open><summary>On this page</summary>
+                <ol class="toc small"><li><a href="#p11">What Agentum is, and isn’t</a></li><li><a href="#p11">Pretend money, not advice</a></li><li><a href="#p11">Your account</a></li><li><a href="#p11">Fair use and daily limits</a></li><li><a href="#p11">Your strategies</a></li><li><a href="#p11">Feature requests</a></li><li><a href="#p11">Closing your account</a></li><li><a href="#p11">Changes to these terms</a></li><li><a href="#p11">Contact</a></li></ol>
+              </details>
+            </div>
+            <div class="stack">
+              <h4>1. What Agentum is, and isn’t</h4><div aria-hidden="true"><div class="ph"></div><div class="ph"></div><div class="ph" style="width:70%"></div></div>
+              <h4>2. Pretend money, not advice</h4><div aria-hidden="true"><div class="ph"></div><div class="ph" style="width:80%"></div></div>
+              <h4>3. Your account</h4><div aria-hidden="true"><div class="ph"></div><div class="ph" style="width:60%"></div></div>
+              <p class="muted">[Legal text to be written, sections 4 to 9]</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="frame"><figcaption>Privacy</figcaption>
+      <div class="screen">
+        <div class="bar"><a class="icon-btn" href="#p9" aria-label="Back">‹</a><span class="title">Privacy</span><span class="spacer"></span></div>
+        <div class="content">
+          <div class="stack"><h3 class="h-big">Privacy</h3><p class="muted">Last updated: [date]</p></div>
+          <div class="with-toc">
+            <div class="toc-box">
+              <details><summary>On this page</summary>
+                <ol class="toc small"><li><a href="#p11">What we collect</a></li><li><a href="#p11">Why we use it</a></li><li><a href="#p11">AI providers that read your ideas</a></li><li><a href="#p11">How long we keep it</a></li><li><a href="#p11">Download and delete your data</a></li><li><a href="#p11">Cookies</a></li><li><a href="#p11">Contact</a></li></ol>
+              </details>
+            </div>
+            <div class="stack">
+              <h4>1. What we collect</h4><div aria-hidden="true"><div class="ph"></div><div class="ph"></div><div class="ph" style="width:50%"></div></div>
+              <h4>2. Why we use it</h4><div aria-hidden="true"><div class="ph"></div><div class="ph" style="width:75%"></div></div>
+              <h4>3. AI providers that read your ideas</h4><div aria-hidden="true"><div class="ph"></div><div class="ph" style="width:65%"></div></div>
+              <p class="muted">[Legal text to be written, sections 4 to 7]</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+  </div>
+</section>
+
+</main>
+
+<script>
+// Theme switch: "system" removes the override so prefers-color-scheme applies.
+document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var v = b.dataset.themeSet;
+    if (v === 'auto') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = v;
+    document.querySelectorAll('[data-theme-set]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+  });
+});
+// Width switch: frames become 1024 px; container queries reflow each screen.
+var w = document.getElementById('width');
+w.addEventListener('click', function () {
+  var d = document.body.classList.toggle('desktop');
+  w.setAttribute('aria-pressed', String(d));
+  w.textContent = d ? 'Show phone (390 px)' : 'Show desktop (1024 px)';
+});
+// Delete confirm: the button works only after typing DELETE.
+document.querySelectorAll('[data-confirm]').forEach(function (i) {
+  i.addEventListener('input', function () {
+    document.getElementById(i.dataset.confirm).disabled = i.value.trim().toUpperCase() !== 'DELETE';
+  });
+});
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@ Change only `ai_investment_platform/`.
 6. **Section 3, Compare. Section 9, Account** (leave out what has no backend). **Section 10,** loading, offline, error, not found.
 7. **Desktop:** the mock-ups are phone width. At 900 and 1440 px use the room: list and detail side by side where it helps, tables instead of stacked rows. Do not just stretch or centre a phone column.
 8. **Menu:** Home, New test, Strategies, Account, then Holdings and Explore under "Research". Phone tabs as in the mock-ups: Home, New, Strategies, Account. Holdings and Explore are reached from Account.
-9. **Font:** Hamza says Schibsted Grotesk "looks AI". Use Libre Franklin through `next/font/google` for everything, set in one place, so it can be changed in one line.
+9. **Font:** Hamza says Schibsted Grotesk "looks AI". Use Jost through `next/font/google` for everything (the closest free font to the one Wealthsimple uses, which he asked for), set in one place, so it can be changed in one line.
 
 Rules:
 - Sample rows as in M1-5: development only, always labelled, never in a production build. In production `/` keeps showing Holdings until the backend is ready.
