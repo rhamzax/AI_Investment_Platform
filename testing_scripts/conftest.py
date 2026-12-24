@@ -215,11 +215,11 @@ def sign_in(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -
     faster next time" step with "Not now" (M0-16). Ends away from /login.
     """
     enter_code(driver, wait, base_url, db, user, next_path)
-    wait.until(lambda d: path_of(d) != "/login" or d.find_elements(*NOT_NOW_BUTTON))
-    if path_of(driver) == "/login":
+    wait.until(lambda d: not signing_in(d) or d.find_elements(*NOT_NOW_BUTTON))
+    if signing_in(driver):
         wait.until(lambda d: any(e.is_displayed() for e in d.find_elements(*NOT_NOW_BUTTON)))
         driver.find_element(*NOT_NOW_BUTTON).click()
-    wait.until(lambda d: path_of(d) != "/login")
+    wait.until(lambda d: not signing_in(d))
 
 
 def enter_code(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -> None:
@@ -239,7 +239,7 @@ def enter_code(driver, wait, base_url: str, db, user: dict, next_path: str = "/"
     assert driver.execute_script("return (window.__otpCalls || []).length") >= 1, "the code request was not stubbed"
     driver.find_element(*CODE_INPUT).send_keys(code)
     def moved_on(d) -> bool:
-        return path_of(d) != "/login" or any(e.is_displayed() for e in d.find_elements(*NOT_NOW_BUTTON))
+        return not signing_in(d) or any(e.is_displayed() for e in d.find_elements(*NOT_NOW_BUTTON))
 
     try:
         WebDriverWait(driver, 4).until(moved_on)
@@ -299,6 +299,11 @@ SIGN_OUT_BUTTON = (
 
 def path_of(driver) -> str:
     return urlparse(driver.current_url).path.rstrip("/") or "/"
+
+
+def signing_in(driver) -> bool:
+    """On the sign-in page or its save-a-passkey step (/login/passkey)."""
+    return path_of(driver) in ("/login", "/login/passkey")
 
 
 @pytest.fixture

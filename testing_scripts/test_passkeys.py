@@ -31,6 +31,7 @@ from conftest import (
     enter_code,
     install_otp_stub,
     path_of,
+    signing_in,
 )
 from selenium.webdriver.common.virtual_authenticator import (
     Protocol,
@@ -66,14 +67,14 @@ def authenticator(driver):
 
 def at_save_step(driver, wait, base_url, db, user, next_path="/") -> None:
     enter_code(driver, wait, base_url, db, user, next_path)
-    wait.until(lambda d: shown(d, NOT_NOW_BUTTON) or path_of(d) != "/login")
+    wait.until(lambda d: shown(d, NOT_NOW_BUTTON) or not signing_in(d))
     assert shown(driver, SAVE_PASSKEY_BUTTON), "no save-a-passkey step after a correct code (or passkeys hidden)"
 
 
 def save_passkey_or_skip(driver, wait) -> None:
     driver.find_element(*SAVE_PASSKEY_BUTTON).click()
-    wait.until(lambda d: path_of(d) != "/login" or shown_alert_text(d))
-    if path_of(driver) == "/login":
+    wait.until(lambda d: not signing_in(d) or shown_alert_text(d))
+    if signing_in(driver):
         if not driver.get_credentials():
             pytest.skip(f"saving a passkey failed ({shown_alert_text(driver)!r}): passkeys may be off in Supabase")
         pytest.fail("a passkey was stored but the page did not carry on")
@@ -103,7 +104,7 @@ def test_save_passkey_then_log_in_with_it_as_same_person(driver, wait, base_url,
     wait.until(lambda d: path_of(d) == "/login")
     assert shown(driver, PASSKEY_LOGIN_BUTTON)
     driver.find_element(*PASSKEY_LOGIN_BUTTON).click()
-    wait.until(lambda d: path_of(d) != "/login")
+    wait.until(lambda d: not signing_in(d))
     assert shown(driver, SIGN_OUT_BUTTON)
     assert session_user_id(driver) == passkey_user["id"], "the passkey signed in a different person"
 
@@ -120,8 +121,8 @@ def test_refresh_on_save_step_keeps_person_signed_in_and_not_stuck(driver, wait,
     at_save_step(driver, wait, base_url, db, passkey_user, "/explore")
     driver.refresh()
     # Either the step is still there (the brief's wish) or the page moved on to next. Never a dead page.
-    wait.until(lambda d: shown(d, NOT_NOW_BUTTON) or path_of(d) != "/login")
-    if path_of(driver) == "/login":
+    wait.until(lambda d: shown(d, NOT_NOW_BUTTON) or not signing_in(d))
+    if signing_in(driver):
         driver.find_element(*NOT_NOW_BUTTON).click()
     wait.until(lambda d: path_of(d) == "/explore")
     assert shown(driver, SIGN_OUT_BUTTON)
