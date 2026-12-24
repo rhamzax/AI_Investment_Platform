@@ -199,7 +199,7 @@ def test_good_token_passes(real_auth):
 
 def test_run_reaches_done_with_saved_strategy(client, db, monkeypatch):
     use_llm(monkeypatch, {"kind": "spec", "spec": SPEC})
-    r = client.post("/strategist/runs", json={"idea": "Buy AAA when oversold"})
+    r = client.post("/strategist/runs", json={"idea": "Buy AAA when oversold, sell when it recovers"})
     assert r.status_code == 202
     run = db.tables["agent_runs"][0]
     assert run["id"] == r.json()["run_id"] and run["status"] == "done" and run["tries"] == 1
@@ -211,7 +211,7 @@ def test_run_reaches_done_with_saved_strategy(client, db, monkeypatch):
 
 def test_questions_then_answers_then_done(client, db, monkeypatch):
     use_llm(monkeypatch, {"kind": "questions", "questions": ["Which stock?"]}, {"kind": "spec", "spec": SPEC})
-    run_id = client.post("/strategist/runs", json={"idea": "Buy the dip"}).json()["run_id"]
+    run_id = client.post("/strategist/runs", json={"idea": "Buy the dip, sell when it recovers"}).json()["run_id"]
     assert db.tables["agent_runs"][0]["status"] == "needs_answer"
     assert db.tables["agent_runs"][0]["questions"] == ["Which stock?"]
     assert client.post(f"/strategist/runs/{run_id}/answers", json={"answers": ["a", "b"]}).status_code == 422
@@ -407,7 +407,7 @@ def test_startup_sweep_fails_running_jobs(db):
 
 def test_every_user_table_query_filters_by_user(client, db, sample_prices, monkeypatch):
     use_llm(monkeypatch, {"kind": "spec", "spec": SPEC})
-    client.post("/strategist/runs", json={"idea": "Buy AAA"})
+    client.post("/strategist/runs", json={"idea": "Buy AAA, sell when it recovers"})
     v = db.tables["strategy_versions"][0]
     client.post("/backtests", json={"strategy_version_id": v["id"]})
     client.post(f"/strategies/{v['strategy_id']}/versions", json={"base_version": 1, "path": "/sizing/value", "value": 50})

@@ -56,7 +56,7 @@ def test_bad_key_or_request_is_not_busy(e):
 
 def test_a_busy_model_hands_the_rest_of_the_run_to_the_fallback():
     main, other = FakeLLM(Busy(503)), FakeLLM(GOOD)
-    res = run_strategist(main, "Buy SPY when it is oversold", fallback_llm=other)
+    res = run_strategist(main, "Buy SPY when it is oversold, sell when it recovers", fallback_llm=other)
     assert isinstance(res.outcome, Built) and len(main.calls) == len(other.calls) == 1
     assert [u.fallback for u in res.usage] == [False, True] and res.tries == 2
 
@@ -64,13 +64,13 @@ def test_a_busy_model_hands_the_rest_of_the_run_to_the_fallback():
 def test_the_fallback_keeps_the_run_after_a_bad_reply():
     bad = {"kind": "spec", "spec": {**SPEC, "extra": 1}}
     main, other = FakeLLM(Busy(429)), FakeLLM(bad, GOOD)
-    res = run_strategist(main, "idea", fallback_llm=other)
+    res = run_strategist(main, "Buy SPY when it is oversold, sell when it recovers", fallback_llm=other)
     assert isinstance(res.outcome, Built) and len(main.calls) == 1 and len(other.calls) == 2 and res.tries == 3
 
 
 def test_three_tries_still_the_most_calls():
     main, other = FakeLLM(Busy(503)), FakeLLM(Busy(503), Busy(503))
-    res = run_strategist(main, "idea", fallback_llm=other)
+    res = run_strategist(main, "Buy SPY when it is oversold, sell when it recovers", fallback_llm=other)
     assert res.outcome == Failed("model_error", BUSY_MESSAGE) and len(res.usage) == 2  # the fallback failing ends the run
 
 
@@ -78,24 +78,24 @@ def test_a_busy_third_try_has_no_one_left_to_hand_to():
     bad = {"kind": "spec", "spec": {**SPEC, "extra": 1}}
     main = FakeLLM(bad, bad, Busy(503))
     other = FakeLLM()
-    res = run_strategist(main, "idea", fallback_llm=other)
+    res = run_strategist(main, "Buy SPY when it is oversold, sell when it recovers", fallback_llm=other)
     assert res.outcome == Failed("model_error", BUSY_MESSAGE) and not other.calls and len(res.usage) == 3
 
 
 def test_no_fallback_still_says_busy():
-    res = run_strategist(FakeLLM(Busy(503)), "idea")
+    res = run_strategist(FakeLLM(Busy(503)), "Buy SPY when it is oversold, sell when it recovers")
     assert res.outcome == Failed("model_error", BUSY_MESSAGE)
 
 
 def test_a_bad_key_does_not_fall_back():
     main, other = FakeLLM(Busy(401)), FakeLLM(GOOD)
-    res = run_strategist(main, "idea", fallback_llm=other)
+    res = run_strategist(main, "Buy SPY when it is oversold, sell when it recovers", fallback_llm=other)
     assert res.outcome == Failed("model_error", agent.MODEL_ERROR_MESSAGE) and not other.calls
 
 
 def test_before_call_runs_for_the_fallback_call_too():
     seen = []
-    run_strategist(FakeLLM(Busy(503)), "idea", fallback_llm=FakeLLM(GOOD), before_call=lambda: seen.append(1))
+    run_strategist(FakeLLM(Busy(503)), "Buy SPY when it is oversold, sell when it recovers", fallback_llm=FakeLLM(GOOD), before_call=lambda: seen.append(1))
     assert len(seen) == 2
 
 
@@ -147,7 +147,7 @@ def test_route_busy_everywhere_says_so_and_gives_the_idea_back(client, db, monke
     use_llm(monkeypatch)
     monkeypatch.setattr(strategist, "get_strategist_llm", lambda: FakeLLM(Busy(503)))
     monkeypatch.setattr(strategist, "get_strategist_fallback_llm", lambda: FakeLLM(Busy(503)))
-    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold"})
+    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold, sell when it recovers"})
     run = db.tables["agent_runs"][0]
     assert run["status"] == "failed" and run["error"] == BUSY_MESSAGE and run["tries"] == 2
     assert ("refund_quota", {"p_user": ME, "p_kind": "strategist"}) in [(n, {k: p[k] for k in ("p_user", "p_kind")})
@@ -158,7 +158,7 @@ def test_route_busy_everywhere_says_so_and_gives_the_idea_back(client, db, monke
 def test_route_uses_the_fallback_and_saves(client, db, monkeypatch):
     monkeypatch.setattr(strategist, "get_strategist_llm", lambda: FakeLLM(Busy(503)))
     monkeypatch.setattr(strategist, "get_strategist_fallback_llm", lambda: FakeLLM(GOOD))
-    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold"})
+    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold, sell when it recovers"})
     run = db.tables["agent_runs"][0]
     assert run["status"] == "done" and run["error"] is None
     assert D(str(run["cost_cents"])) > 0

@@ -43,7 +43,7 @@ class FakeLLM:
                 "parsed": r, "parsing_error": None}
 
 
-def run(llm, request="Buy SPY when it is oversold", **kw):
+def run(llm, request="Buy SPY when it is oversold, sell when it recovers", **kw):
     return run_strategist(llm, request, **kw)
 
 
