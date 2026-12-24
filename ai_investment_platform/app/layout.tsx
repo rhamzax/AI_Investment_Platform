@@ -29,7 +29,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex bg-page text-ink">
+      <body className="min-h-full flex flex-col md:flex-row bg-page text-ink">
         <Sidebar />
         <main className="min-w-0 flex-1">{children}</main>
       </body>

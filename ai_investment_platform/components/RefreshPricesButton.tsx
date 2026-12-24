@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { apiFetch, errorMessage } from "@/lib/api";
+
 export function RefreshPricesButton({ lastSynced }: { lastSynced: string | null }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -12,13 +14,11 @@ export function RefreshPricesButton({ lastSynced }: { lastSynced: string | null 
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_TRIGGER_API_URL}/prices/sync`, {
-        method: "POST",
-      });
+      const res = await apiFetch("/prices/sync", { method: "POST" });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       router.refresh();
-    } catch {
-      setError("Couldn't reach the trigger endpoint.");
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't reach the trigger endpoint."));
     } finally {
       setLoading(false);
     }
@@ -34,7 +34,9 @@ export function RefreshPricesButton({ lastSynced }: { lastSynced: string | null 
         {loading ? "Syncing…" : "Refresh Prices"}
       </button>
       {error ? (
-        <p className="text-xs text-critical">{error}</p>
+        <p role="alert" className="text-xs text-critical">
+          {error}
+        </p>
       ) : lastSynced ? (
         <p className="text-xs text-ink-muted">
           {/* lastSynced is a bare YYYY-MM-DD; parse it as local midnight, not

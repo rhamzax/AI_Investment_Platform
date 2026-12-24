@@ -2,13 +2,15 @@ import Link from "next/link";
 
 import { TickerMemoView } from "@/components/TickerMemoView";
 import { fetchCompanyNames, fetchMemoWithTheses } from "@/lib/queries";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function TickerPage(props: PageProps<"/ticker/[ticker]">) {
   const { ticker: rawTicker } = await props.params;
   const ticker = rawTicker.toUpperCase();
+  const supabase = await createClient();
   const [initial, companyNames] = await Promise.all([
-    fetchMemoWithTheses(ticker),
-    fetchCompanyNames([ticker]),
+    fetchMemoWithTheses(supabase, ticker),
+    fetchCompanyNames(supabase, [ticker]),
   ]);
 
   return (

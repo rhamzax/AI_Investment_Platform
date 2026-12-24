@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { fetchTopMemosByConfidence } from "@/lib/queries";
+import { createClient } from "@/lib/supabase/server";
 import type { Verdict } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ const VERDICT_STYLES: Record<Verdict, string> = {
 };
 
 export default async function ExplorePage() {
-  const rankings = await fetchTopMemosByConfidence(20);
+  const rankings = await fetchTopMemosByConfidence(await createClient(), 20);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-12">

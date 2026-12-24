@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { apiFetch, errorMessage } from "@/lib/api";
 import {
   fetchLatestMemoSince,
   fetchMemoWithTheses,
   type MemoWithTheses,
 } from "@/lib/queries";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
 import type { Thesis, Verdict } from "@/lib/types";
 
 const POLL_INTERVAL_MS = 3000;
@@ -77,13 +78,14 @@ export function TickerMemoView({
   ticker: string;
   initial: MemoWithTheses | null;
 }) {
+  const supabase = createClient();
   const [data, setData] = useState(initial);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function refresh() {
-    const fresh = await fetchMemoWithTheses(ticker);
+    const fresh = await fetchMemoWithTheses(supabase, ticker);
     setData(fresh);
     setGenerating(false);
     if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -110,7 +112,7 @@ export function TickerMemoView({
   // Supabase directly until the new memo shows up, then stops.
   function pollForMemo(sinceISO: string, deadline: number) {
     pollTimer.current = setTimeout(async () => {
-      const memo = await fetchLatestMemoSince(ticker, sinceISO);
+      const memo = await fetchLatestMemoSince(supabase, ticker, sinceISO);
       if (memo) {
         await refresh();
         return;
@@ -129,15 +131,12 @@ export function TickerMemoView({
     setGenerating(true);
     const sinceISO = new Date().toISOString();
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_TRIGGER_API_URL}/generate/${ticker}`,
-        { method: "POST" },
-      );
+      const res = await apiFetch(`/generate/${ticker}`, { method: "POST" });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       pollForMemo(sinceISO, Date.now() + POLL_TIMEOUT_MS);
-    } catch {
+    } catch (err) {
       setGenerating(false);
-      setError("Couldn't reach the trigger endpoint. Is it running?");
+      setError(errorMessage(err, "Couldn't reach the trigger endpoint. Is it running?"));
     }
   }
 
@@ -167,7 +166,11 @@ export function TickerMemoView({
             {generating ? "Generating…" : data ? "Regenerate Thesis" : "Generate Thesis"}
           </button>
         </div>
-        {error ? <p className="mt-2 text-xs text-critical">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="mt-2 text-xs text-critical">
+            {error}
+          </p>
+        ) : null}
         {data ? (
           <p className="mt-4 text-sm leading-6 text-ink-secondary">{data.memo.summary}</p>
         ) : null}

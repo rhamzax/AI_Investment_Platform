@@ -1,4 +1,5 @@
-import { supabase } from "@/lib/supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import type { DailyPrice, Memo, Position, Thesis } from "@/lib/types";
 
 export type MemoWithTheses = {
@@ -8,6 +9,7 @@ export type MemoWithTheses = {
 };
 
 export async function fetchMemoWithTheses(
+  supabase: SupabaseClient,
   ticker: string,
 ): Promise<MemoWithTheses | null> {
   const { data: memo } = await supabase
@@ -31,7 +33,10 @@ export async function fetchMemoWithTheses(
   };
 }
 
-export async function fetchDailyPrices(tickers: string[]): Promise<DailyPrice[]> {
+export async function fetchDailyPrices(
+  supabase: SupabaseClient,
+  tickers: string[],
+): Promise<DailyPrice[]> {
   if (tickers.length === 0) return [];
   const { data, error } = await supabase
     .from("daily_prices")
@@ -52,6 +57,7 @@ export function latestPriceByTicker(prices: DailyPrice[]): Record<string, DailyP
 }
 
 export async function fetchCompanyNames(
+  supabase: SupabaseClient,
   tickers: string[],
 ): Promise<Record<string, string>> {
   if (tickers.length === 0) return {};
@@ -70,7 +76,10 @@ export type RankedMemo = Memo & { company_name: string };
 
 // Latest memo per ticker, across every ticker ever researched (not just
 // current positions), ranked by confidence — this is what /explore shows.
-export async function fetchTopMemosByConfidence(limit = 20): Promise<RankedMemo[]> {
+export async function fetchTopMemosByConfidence(
+  supabase: SupabaseClient,
+  limit = 20,
+): Promise<RankedMemo[]> {
   const { data, error } = await supabase
     .from("memos")
     .select("*")
@@ -87,7 +96,7 @@ export async function fetchTopMemosByConfidence(limit = 20): Promise<RankedMemo[
     .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0))
     .slice(0, limit);
 
-  const names = await fetchCompanyNames(ranked.map((m) => m.ticker));
+  const names = await fetchCompanyNames(supabase, ranked.map((m) => m.ticker));
   return ranked.map((memo) => ({ ...memo, company_name: names[memo.ticker] ?? memo.ticker }));
 }
 
@@ -95,6 +104,7 @@ export async function fetchTopMemosByConfidence(limit = 20): Promise<RankedMemo[
 // `sinceISO` has landed for `ticker` yet. Used to poll after triggering
 // "Generate Thesis" so the UI updates even if the websocket event is missed.
 export async function fetchLatestMemoSince(
+  supabase: SupabaseClient,
   ticker: string,
   sinceISO: string,
 ): Promise<Memo | null> {
