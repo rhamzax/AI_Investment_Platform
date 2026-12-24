@@ -19,7 +19,7 @@ export default async function StrategiesPage({
   const rows = sample === "empty" ? [] : (await fetchStrategies(await createClient())).map(toListRow);
 
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-6 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-[2200px] gap-6 px-5 py-6 min-[900px]:px-10">
       <div className="grid justify-items-start gap-3">
         <SampleLabel />
         <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">My strategies</h1>

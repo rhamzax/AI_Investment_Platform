@@ -30,7 +30,7 @@ export default async function ResultPage({
   const { strategy, version: v, backtest: test } = data;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-[2200px] gap-8 px-5 py-6 min-[900px]:px-10">
       <div className="grid justify-items-start gap-3">
         <Link href={`/strategies/${strategy.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
           Back to {strategy.name}

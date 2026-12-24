@@ -13,22 +13,20 @@ import type {
 const USER = "sample-user";
 const AT = "2026-12-01T12:00:00Z";
 
-// Fixed wobble so the sample chart looks the same on every load.
+// Made-up weekly chart, the same on every load. It passes through the returns in SEEN and HELD exactly at the split
+// (week 353) and at the end (week 518), so the picture agrees with the numbers beside it.
 function curve(): CurvePoint[] {
-  const out: CurvePoint[] = [];
-  let s = 100000;
-  let b = 100000;
   const start = Date.UTC(2016, 11, 26);
-  for (let i = 0; i < 520; i++) {
-    s *= 1 + 0.0016 + 0.012 * Math.sin(i * 0.37) * Math.cos(i * 0.11);
-    b *= 1 + 0.0021 + 0.009 * Math.sin(i * 0.23 + 1);
-    out.push({
-      date: new Date(start + i * 7 * 86400000).toISOString().slice(0, 10),
-      strategy: Math.round(s),
-      spy: Math.round(b),
-    });
-  }
-  return out;
+  const at = (i: number, seen: number, held: number, wave: number) => {
+    const f = i <= 353 ? i / 353 : (i - 353) / 165;
+    const trend = i <= 353 ? (1 + seen) ** f : (1 + seen) * (1 + held) ** f;
+    return Math.round(100000 * trend * (1 + Math.sin(Math.PI * f) * wave));
+  };
+  return Array.from({ length: 519 }, (_, i) => ({
+    date: new Date(start + i * 7 * 86400000).toISOString().slice(0, 10),
+    strategy: at(i, 0.184, 0.021, 0.035 * Math.sin(i * 0.071) + 0.018 * Math.sin(i * 0.23) + 0.008 * Math.sin(i * 0.9)),
+    spy: at(i, 0.129, 0.043, 0.04 * Math.sin(i * 0.052 + 2) + 0.015 * Math.sin(i * 0.19) + 0.007 * Math.sin(i * 0.8)),
+  }));
 }
 
 const SEEN: PeriodMetrics = { total_return: 0.184, spy_return: 0.129, vs_spy_points: 5.5, max_drawdown: -0.123, trades: 142, win_rate: 0.58, sharpe: 1.12 };
@@ -51,7 +49,7 @@ function test(over: Partial<BacktestRow> & { id: string; strategy_version_id: st
   return {
     user_id: USER, status: "done", error: null,
     start_date: "2016-12-26", split_date: "2023-10-02", end_date: "2026-11-30",
-    in_sample: SEEN, held_out: HELD, spy: { total_return: 1.12 }, curve: curve(), trades: TRADES, warnings: WARNINGS,
+    in_sample: SEEN, held_out: HELD, spy: { total_return: 0.178 }, curve: curve(), trades: TRADES, warnings: WARNINGS,
     created_at: AT, finished_at: AT, ...over,
   };
 }

@@ -95,7 +95,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const diffB = A && B ? lineDiff(B.version.rules_text, A.version.rules_text) : null;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-[2200px] gap-8 px-5 py-6 min-[900px]:px-10">
       <div className="grid justify-items-start gap-3">
         <SampleLabel />
         <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Compare</h1>
