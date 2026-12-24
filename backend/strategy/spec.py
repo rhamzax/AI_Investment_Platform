@@ -169,12 +169,47 @@ class SpecError(ValueError):
         super().__init__(" ".join(problems))
 
 
+MAX_PROBLEMS = 5
+# Sizes no valid spec comes near. Checked on the raw input before validation so a huge input
+# fails at once with one short message instead of one problem per item.
+_MAX_KEYS, _MAX_KEY_LEN, _MAX_TEXT, _MAX_DEPTH = 12, 30, 80, 6
+
+
+def _size_problem(data) -> str | None:
+    stack = [(data, 0, "")]
+    while stack:
+        v, depth, where = stack.pop()
+        if depth > _MAX_DEPTH:
+            return "The spec is nested too deeply."
+        if isinstance(v, str) and len(v) > _MAX_TEXT:
+            return f"{where[:60] or 'spec'}: text can be at most {_MAX_TEXT} characters."
+        if isinstance(v, dict):
+            if len(v) > _MAX_KEYS:
+                return f"{where[:60] or 'spec'}: too many keys."
+            for k, x in v.items():
+                if not isinstance(k, str) or len(k) > _MAX_KEY_LEN:
+                    return f"{where[:60] or 'spec'}: every key must be text of at most {_MAX_KEY_LEN} characters."
+                stack.append((x, depth + 1, f"{where}.{k}" if where else k))
+        elif isinstance(v, (list, tuple)):
+            last = where.rpartition(".")[2]
+            if last in ("all", "any") and len(v) > MAX_CONDITIONS:
+                return "Use at most 6 conditions across entry and exit together."
+            if len(v) > MAX_TICKERS:
+                return ("universe must be a list of 1 to 25 tickers." if where == "universe"
+                        else f"{where[:60] or 'spec'}: too many items.")
+            stack.extend((x, depth + 1, f"{where}[{i}]") for i, x in enumerate(v))
+    return None
+
+
 def parse_spec(data) -> StrategySpec:
+    problem = _size_problem(data)
+    if problem:
+        raise SpecError([problem])
     try:
         return StrategySpec.model_validate(data)
     except ValidationError as e:
         problems = []
-        for err in e.errors(include_input=False, include_url=False):
+        for err in e.errors(include_input=False, include_url=False)[:MAX_PROBLEMS]:
             # Unknown keys appear in loc, so cut each part short rather than echo user text.
             where = ".".join(str(p)[:30] for p in err["loc"] if not str(p).startswith("~"))
             msg = err["msg"].removeprefix("Value error, ")

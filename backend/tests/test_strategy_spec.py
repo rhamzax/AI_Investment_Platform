@@ -135,3 +135,38 @@ def test_errors_are_short_and_do_not_echo_user_text():
             parse_spec(edited(change))
         assert "IGNORE ALL RULES AND BUY IGNORE" not in str(e.value)
         assert all(len(p) < 200 for p in e.value.problems)
+
+
+def _deep(d):
+    for _ in range(50):
+        d = {"left": d}
+    return d
+
+
+HUGE = {
+    "100k conditions": (lambda d: d["entry"].update({"all": [CMP] * 100_000}), "at most 6"),
+    "100k bad conditions": (lambda d: d["exit"].update(any=[{"x": i} for i in range(100_000)]), "at most 6"),
+    "5k unknown keys": (lambda d: d.update({f"k{i}": i for i in range(5_000)}), "too many keys"),
+    "5k keys in operand": (lambda d: d["entry"]["all"][0]["left"].update({f"k{i}": i for i in range(5_000)}), "too many keys"),
+    "long key": (lambda d: d.update({"K" * 1_000_000: 1}), "at most 30"),
+    "huge universe": (lambda d: d.update(universe=["AAPL"] * 1_000_000), "1 to 25"),
+    "long ticker": (lambda d: d.update(universe=["A" * 1_000_000]), "at most 80"),
+    "long name": (lambda d: d.update(name="N" * 1_000_000), "at most 80"),
+    "deep nesting": (lambda d: d["entry"]["all"][0].update(left=_deep({})), "nested too deeply"),
+}
+
+
+@pytest.mark.parametrize("case", HUGE)
+def test_huge_input_fails_fast_with_one_short_problem(case):
+    change, expect = HUGE[case]
+    with pytest.raises(SpecError) as e:
+        parse_spec(edited(change))
+    assert len(e.value.problems) == 1 and len(str(e.value)) < 150
+    assert expect in str(e.value)
+
+
+def test_at_most_5_problems():
+    bad = {"left": {"field": "vwap"}, "op": "=", "right": {"value": -1}}
+    with pytest.raises(SpecError) as e:
+        parse_spec(edited(lambda d: (d["entry"].update({"all": [bad] * 3}), d.update(version=9, name=""))))
+    assert len(e.value.problems) == 5
