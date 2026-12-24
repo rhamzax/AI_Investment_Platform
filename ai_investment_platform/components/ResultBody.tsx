@@ -39,7 +39,7 @@ function Numbers({ seen, held }: { seen: PeriodMetrics | null; held: PeriodMetri
     ["SPY, same dates", (m) => signedPct(m.spy_return)],
     ["Against SPY", (m) => (m.vs_spy_points !== undefined ? signedPoints(m.vs_spy_points) : NA)],
     ["Biggest fall", (m) => signedPct(m.max_drawdown)],
-    ["Trades", (m) => String(m.trades)],
+    ["Trades closed", (m) => String(m.trades)],
     ["Win rate", (m) => orNone(m.win_rate, plainPct)],
     ["Sharpe ratio", (m) => orNone(m.sharpe, (n) => n.toFixed(2))],
   ];
@@ -130,7 +130,7 @@ export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRo
         <h2 id="trades" className={H2}>
           Trades
         </h2>
-        <TradeList trades={test.trades ?? []} />
+        <TradeList trades={test.trades ?? []} warnings={test.warnings} />
       </section>
 
       <section aria-labelledby="rules" className="grid gap-4">
