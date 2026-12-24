@@ -167,8 +167,13 @@ def test_login_controls_at_phone_width(driver, base_url):
 
 
 def test_email_field_and_code_field_are_labelled(driver, wait, base_url):
-    open_code_form(driver, wait, base_url)
+    # The page shows one field at a time, so check each on its own step.
     for locator in (EMAIL_INPUT, CODE_INPUT):
+        if locator == EMAIL_INPUT:
+            driver.get(f"{base_url}/login")
+            wait.until(EC.element_to_be_clickable(EMAIL_INPUT))
+        else:
+            open_code_form(driver, wait, base_url)
         field = driver.find_element(*locator)
         labelled = driver.execute_script(
             "return arguments[0].labels.length > 0 || !!arguments[0].getAttribute('aria-label')"

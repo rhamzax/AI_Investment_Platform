@@ -80,10 +80,10 @@ def test_light_switch_works_and_survives_reload(driver, wait, base_url, signed_i
 
 def test_signed_out_visitor_can_load_the_sign_in_artwork(driver, wait, base_url):
     driver.get(base_url + "/login")
-    wait.until(lambda d: d.execute_script(
-        "return [...document.images].some(i => i.complete && i.naturalWidth > 0)"
-    ))
-    sources = driver.execute_script("return [...document.images].map(i => i.currentSrc || i.src)")
+    # The artwork is a CSS background, so look at what the browser downloaded.
+    loaded = "return performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('assay-'))"
+    wait.until(lambda d: d.execute_script(loaded))
+    sources = driver.execute_script(loaded)
     art = [s for s in sources if "assay" in unquote(s)]
     assert art, f"no assay-* artwork on /login: {sources}"
     assert len({unquote(s).split("assay-")[1].split(".")[0].split("&")[0] for s in art}) == 1, "more than one artwork served"
