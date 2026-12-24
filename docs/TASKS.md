@@ -53,8 +53,8 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-6 | The Strategist (idea to checked rules) and plain-English rules written by code. No routes yet | backend-engineer | M1-1 | review |
 | M1-7 | Hand-worked backtest tests, written without seeing the backtester | qa-engineer | M1-1 | review |
 | M1-8 | A real sidebar on desktop, icon tabs on phones, and one icon set across the app | frontend-engineer | M1-5 | review |
-| M1-9 | Build the approved pages from `more-pages.html`: Home, strategies, one strategy, Strategist steps, results, compare, account. No artwork inside the app | frontend-engineer | M1-8 | doing |
-| M1-10 | The rest of the 11 approved pages (Verified, paper paused, terms, states), honest loading animations, and the Jost font | frontend-engineer | M1-9 | todo |
+| M1-9 | Build the approved pages from `more-pages.html`: Home, strategies, one strategy, Strategist steps, results, compare, account. No artwork inside the app | frontend-engineer | M1-8 | review |
+| M1-10 | The rest of the 11 approved pages (Verified, paper paused, terms, states), honest loading animations, and the Jost font | frontend-engineer | M1-9 | doing |
 | M1-11 | Change the AI model in one setting: Opus while building, a cheaper one at release | backend-engineer | M1-6 | doing |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
