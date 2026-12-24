@@ -211,7 +211,7 @@ def test_stop_loss():
     money(g(t, "buy_price"), "102.0510")
     money(g(t, "sell_price"), "94.9525")
     money(g(t, "profit"), "-6949.43")
-    assert "stop_loss" in str(g(t, "reason"))
+    assert "stop_loss" in str(g(t, "condition"))
     money(g(g(r, "curve")[-1], 1), "93050.57")
 
 
@@ -236,7 +236,7 @@ def test_max_holding_days():
     assert (g(t, "buy_date"), g(t, "shares"), g(t, "sell_date")) == (ds[2], 979, ds[6])
     money(g(t, "sell_price"), "105.9470")
     money(g(t, "profit"), "3814.18")
-    assert "max_holding" in str(g(t, "reason"))
+    assert "max_holding_days 3" == str(g(t, "condition"))
 
 
 # =====================================================================================================
@@ -340,12 +340,19 @@ def test_missing_bar_waits_and_holding_keeps_last_close():
 #   day d0 d1 d2 ; close 99 99 101 ; no fill, no trade, no open position, account stays 100,000.00
 # =====================================================================================================
 def test_signal_on_last_day_is_not_filled():
-    ds = days(3)
+    ds = days(4)  # shortest accepted period; signal on d3 (last), closes 99 99 99 101
     sp = spec(["AAA"], [cmp(F("close"), ">", V(100))], [{"rule": "max_holding_days", "value": 250}], 100, 1)
-    r = run(sp, {"AAA": bars(ds, [99, 99, 100], [99, 99, 101])}, flat_spy(ds), ds)
+    r = run(sp, {"AAA": bars(ds, [99, 99, 99, 100], [99, 99, 99, 101])}, flat_spy(ds), ds)
     assert list(g(r, "trades")) == []
     assert not has_warning(r, "open_positions")
     money(g(g(r, "curve")[-1], 1), "100000.00")
+
+
+def test_period_shorter_than_four_days_is_refused():
+    ds = days(3)
+    sp = spec(["AAA"], [cmp(F("close"), ">", V(100))], [{"rule": "max_holding_days", "value": 250}], 100, 1)
+    with pytest.raises(ValueError):
+        run(sp, {"AAA": bars(ds, [99, 99, 100], [99, 99, 101])}, flat_spy(ds), ds)
 
 
 # =====================================================================================================
