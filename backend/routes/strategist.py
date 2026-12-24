@@ -17,7 +17,7 @@ from postgrest.exceptions import APIError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from agents.llm import _setting, fallback_model, price_for  # _setting: the same model name get_strategist_llm uses
-from agents.strategist import (WORST_CALL_SECONDS, Answer, Built, Failed, Questions, Unsupported,
+from agents.strategist import (MODEL_ERROR_MESSAGE, WORST_CALL_SECONDS, Answer, Built, Failed, Questions, Unsupported,
                                get_strategist_fallback_llm, get_strategist_llm, run_strategist)
 from auth import CurrentUser, get_current_user
 from db.client import get_client
@@ -60,8 +60,7 @@ class _Full(Exception):
 
 def reserve_cents() -> Decimal:
     """Worst case for one model call, held before the call and partly given back after it.
-    The setting is for the main model. With a dearer fallback on, it is scaled by the price ratio, so a call
-    on either model fits in the reservation."""
+    Output is capped (MAX_OUTPUT_TOKENS), so a call on any model in PRICES fits in the default 5 cents."""
     value = Decimal(5)
     try:
         v = Decimal(os.environ.get("STRATEGIST_MAX_CALL_CENTS", "5"))
@@ -69,9 +68,6 @@ def reserve_cents() -> Decimal:
             value = v
     except ArithmeticError:
         pass
-    if (name := fallback_model()):
-        main, other = price_for(_setting("strategist")[1]), price_for(name)
-        value *= max(Decimal(1), other.input_per_mtok / main.input_per_mtok, other.output_per_mtok / main.output_per_mtok)
     return value
 
 
@@ -276,7 +272,8 @@ def _run(run_id: str, user_id: str) -> None:
     elif isinstance(outcome, Unsupported):
         fields |= {"status": "failed", "error": f"We can't test that yet: {outcome.missing}"}
     else:
-        quota.refund(user_id, "strategist")  # the run failed, so it does not count toward the day's ideas
+        if outcome.message != MODEL_ERROR_MESSAGE:  # that one means a call may have been billed, so the idea counts
+            quota.refund(user_id, "strategist")  # the run failed, so it does not count toward the day's ideas
         fields |= {"status": "failed", "error": outcome.message}
     _update(run_id, user_id, fields)
 

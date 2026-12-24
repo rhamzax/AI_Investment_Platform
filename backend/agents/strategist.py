@@ -33,9 +33,13 @@ BUSY_MESSAGE = "The AI service is busy right now. Your idea was not used up, try
 _BUSY_WORDS = re.compile(r"RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|overloaded", re.I)
 
 
+MAX_OUTPUT_TOKENS = 5000  # a call at the dearest price then costs under 5 cents (see reserve_cents); a cut-off reply is an invalid try
+
+
 def get_strategist_llm():
     # Model name and timeout are settings, not code. Nothing is bound to the model, so it has no tools.
-    return get_configured_llm("strategist", timeout=CALL_TIMEOUT, max_retries=CALL_ATTEMPTS - 1)  # Gemini is often briefly overloaded (503)
+    return get_configured_llm("strategist", timeout=CALL_TIMEOUT, max_retries=CALL_ATTEMPTS - 1,  # Gemini is often briefly overloaded (503)
+                              max_tokens=MAX_OUTPUT_TOKENS)
 
 
 def get_strategist_fallback_llm():
@@ -44,7 +48,8 @@ def get_strategist_fallback_llm():
     if not name:
         return None
     try:
-        return get_configured_llm("strategist", model=name, timeout=CALL_TIMEOUT, max_retries=CALL_ATTEMPTS - 1)
+        return get_configured_llm("strategist", model=name, timeout=CALL_TIMEOUT, max_retries=CALL_ATTEMPTS - 1,
+                                  max_tokens=MAX_OUTPUT_TOKENS)
     except LLMConfigError as e:
         log.warning("No Strategist fallback model: %s", e)
         return None
@@ -293,7 +298,7 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
             {"role": "user", "content": _user_message(inp)}]
     structured = llm.with_structured_output(StrategistReply, include_raw=True)
     messages, usage = base, []
-    on_fallback = busy = False
+    on_fallback = busy = unrefused = False  # unrefused: a failed call that was not a 429/5xx, so it may have been billed
     for n in range(1, MAX_TRIES + 1):
         if before_call:
             try:
@@ -308,12 +313,14 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
             # The call was made, so its tokens are unknown, not zero, unless the provider refused it with 429 or 5xx.
             usage.append(Usage(None, None, on_fallback, _refused(e)))
             busy = busy or _is_busy(e)
+            unrefused = unrefused or not _refused(e)
             if busy and fallback_llm is not None and not on_fallback and n < MAX_TRIES:
                 structured = fallback_llm.with_structured_output(StrategistReply, include_raw=True)
                 on_fallback = True
                 continue
             # A bad key or bad request is not "busy". After a busy first call, the fallback failing is still busy.
-            failed = Failed("model_error", BUSY_MESSAGE) if busy else Failed("model_error", MODEL_ERROR_MESSAGE)
+            # BUSY_MESSAGE promises the idea was kept, so it needs every failed call refused. A timeout may have been billed.
+            failed = Failed("model_error", BUSY_MESSAGE) if busy and not unrefused else Failed("model_error", MODEL_ERROR_MESSAGE)
             return StrategistResult(failed, tuple(usage), n)
         if not isinstance(out, dict):
             out = {"parsed": out}

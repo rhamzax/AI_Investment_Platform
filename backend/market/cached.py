@@ -81,6 +81,9 @@ class CachedProvider:
             return None
         if bars[0].date > start + timedelta(days=EDGE_DAYS):
             return None
+        # A hole in the middle (two downloads of different ranges on one day) is downloaded again.
+        if any((b.date - a.date).days > EDGE_DAYS for a, b in zip(bars, bars[1:])):
+            return None
         # A weekday after the last stored bar may be a missing bar. Download once per ticker, end and day:
         # after that the gap is a holiday, so what came back is used.
         late = any((bars[-1].date + timedelta(days=i)).weekday() < 5 for i in range(1, (end - bars[-1].date).days + 1))

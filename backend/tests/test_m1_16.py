@@ -122,11 +122,11 @@ def test_a_fallback_that_cannot_be_built_means_no_fallback(monkeypatch):
 
 def test_reservation_covers_the_dearer_model(monkeypatch):
     base = D(5)
-    assert strategist.reserve_cents() == base * D(5)                 # 7.50 / 2.50 = 3, 1.50 / 0.30 = 5
+    assert strategist.reserve_cents() == base                        # output is capped at MAX_OUTPUT_TOKENS, so no scaling (M1-18 fix 1)
     monkeypatch.setenv("STRATEGIST_FALLBACK_MODEL", "")
     assert strategist.reserve_cents() == base                        # fallback off: as before
     monkeypatch.setenv("STRATEGIST_FALLBACK_MODEL", "google_genai:unknown")
-    assert strategist.reserve_cents() >= base * 5                    # an unknown model is priced as the dearest
+    assert strategist.reserve_cents() == base                        # an unknown model is priced as the dearest, and still fits
 
 
 def test_settle_prices_each_call_as_the_model_that_answered(db):
