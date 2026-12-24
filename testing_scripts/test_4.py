@@ -9,7 +9,6 @@ initial one, so this test doesn't depend on test_3 having run first.
 
 import re
 
-from conftest import clear_theses
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -39,12 +38,13 @@ def read_thesis(wait) -> dict[str, str]:
     }
 
 
-def test_regenerate_thesis(driver, wait, base_url, db, hold_position, seed_thesis):
+def test_regenerate_thesis(driver, wait, base_url, db, hold_position, claim_research, seed_thesis, signed_in):
 
-    # Setup: the ticker is held and its only thesis is the seeded placeholder
-    # (test_3's fresh thesis would otherwise be shown as the initial one).
+    # Setup: the ticker is held and its only thesis is the seeded placeholder.
+    # Skips (and deletes nothing) if shared research already exists; both the
+    # placeholder and the regenerated rows are deleted afterwards.
+    claim_research(TICKER)
     hold_position(TICKER)
-    clear_theses(db, TICKER)
     seed_thesis(TICKER)
 
     # Click on the name of the ticker in the holdings table.
