@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 import yfinance as yf
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -10,10 +11,25 @@ from db.client import get_client
 from ingestion.base import ensure_ticker
 from ingestion.daily_price import sync_daily_prices
 from ingestion.validate import resolve_ticker
+from limits.quota import sweep_running
+from routes import backtests, strategies, strategist
 
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="Agentum")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        sweep_running()  # nothing can still be running after a restart
+    except Exception:
+        logging.exception("Startup sweep failed")
+    yield
+
+
+app = FastAPI(title="Agentum", lifespan=lifespan)
+app.include_router(backtests.router)
+app.include_router(strategies.router)
+app.include_router(strategist.router)
 
 # Single-user demo — tighten this before onboarding real users.
 app.add_middleware(
