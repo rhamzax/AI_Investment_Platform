@@ -19,6 +19,9 @@ export type Part = string | Input;
 export type Row = Part[];
 export type Card = { id: string; title: string; joiner?: string; rows: Row[] };
 
+// The backtester names indicators "rsi(14)"; the page says "RSI(14)".
+export const indicatorName = (s: string) => s.replace(/\b(rsi|sma|ema|atr)\(/gi, (m) => m.toUpperCase());
+
 export const isInput = (p: Part): p is Input => typeof p !== "string";
 export const inputKey = (i: Input) => i.path.join("/");
 export const unitOf = (i: Input, n: number) => (Array.isArray(i.unit) ? (n === 1 ? i.unit[0] : i.unit[1]) : (i.unit ?? ""));

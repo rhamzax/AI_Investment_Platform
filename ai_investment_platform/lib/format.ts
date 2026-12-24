@@ -57,6 +57,19 @@ export const plainNumber = (v: string | number | null | undefined) => {
   return n == null ? NONE : n.toLocaleString("en-US", { maximumFractionDigits: 4 });
 };
 
+// An indicator value to `max` decimals (two by default), trailing zeros dropped.
+export const decimals = (v: string | number | null | undefined, max = 2) => {
+  const n = num(v);
+  return n == null ? NONE : n.toLocaleString("en-US", { maximumFractionDigits: max });
+};
+
+// Two values side by side at the fewest decimals (two or more) that keep unequal values looking unequal.
+export function pairText(a: number | null | undefined, b: number | null | undefined): [string, string] {
+  let d = 2;
+  while (a != null && b != null && a !== b && d < 6 && decimals(a, d) === decimals(b, d)) d++;
+  return [decimals(a, d), decimals(b, d)];
+}
+
 // "▲ +$12.40" or "▼ −$3.00". The arrow and sign carry the meaning, not colour.
 export function signedUsd(v: string | number | null | undefined): string {
   const n = num(v);

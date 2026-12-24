@@ -86,7 +86,8 @@ export function BacktestChart({
   }, []);
 
   const W = width || 360;
-  const H = W < 640 ? 300 : 420;
+  // The svg's CSS height is set from H below, so the drawing always fills its box (no empty bands).
+  const H = W < 640 ? 300 : Math.min(560, Math.max(420, Math.round(W * 0.5)));
   // Right gutter: line names start 8 px after the line and the $ labels sit at the far edge. It must hold both.
   const R = W < 640 ? 120 : 136;
   const T = 24;
@@ -162,6 +163,8 @@ export function BacktestChart({
     .map((key) => `${nameOf(key)} ${val(p, key) == null ? "not saved" : usd(val(p, key) as number)}`)
     .join(". ")}.`;
 
+  const scrub = scrubProps("Backtest chart. Use the arrow keys to pick a date.", valueText);
+
   const summary =
     `From ${day(first.date)} to ${day(last.date)}, ${holdName ? "the strategy" : "$100,000 in the strategy"} ended at ${usd(last.strategy)}, ` +
     `${holdName ? "" : "in "}SPY at ${usd(last.spy)}${keys.includes("qqq") && last.qqq != null ? ` and in QQQ at ${usd(last.qqq)}` : ""}` +
@@ -193,8 +196,9 @@ export function BacktestChart({
         viewBox={`0 0 ${W} ${H}`}
         width={W}
         height={H}
-        {...scrubProps("Backtest chart. Use the arrow keys to pick a date.", valueText)}
-        className="block h-[300px] w-full rounded-2xl bg-card min-[640px]:h-[420px]"
+        {...scrub}
+        className="block w-full rounded-2xl bg-card"
+        style={{ ...scrub.style, height: H }}
       >
         {ticks(min, min + span).map((v) => (
           <g key={v}>

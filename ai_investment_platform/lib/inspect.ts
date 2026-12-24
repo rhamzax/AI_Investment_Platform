@@ -30,6 +30,7 @@ export type Details = {
   dates: string[];
   strategy: number[];
   spy: number[];
+  qqq?: (number | null)[]; // sent from M2-5 on; older responses have none
   tickers: string[];
   split_date: string;
   max_positions?: number;
