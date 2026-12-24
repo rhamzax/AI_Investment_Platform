@@ -2,14 +2,15 @@
 Test case 1: Adding a new position to the watchlist and confirming its price
 is fetched immediately and it's ready to have a thesis generated.
 
-Precondition: TICKER is not already on the holdings page. The test setup
-removes any existing TICKER position first, and the test removes the one it
-adds afterwards, so it can be re-run.
+Precondition: TICKER is not already on the holdings page. If it is, the test
+is skipped (it never deletes existing holdings). The test removes the one it
+adds afterwards, by id, so it can be re-run.
 """
 
 import re
 
-from conftest import remove_positions
+import pytest
+from conftest import delete_positions, held_tickers, position_ids
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
@@ -41,10 +42,14 @@ def remove_position(driver, wait):
     wait.until(EC.invisibility_of_element_located(TICKER_LINK))
 
 
-def test_add_position(driver, wait, base_url, db):
+def test_add_position(driver, wait, base_url, db, signed_in):
 
-    # Setup: the ticker isn't already held.
-    remove_positions(db, TICKER)
+    # Setup: never delete a holding that isn't ours. If the ticker is already
+    # held, skip instead of clearing it.
+    user_id = signed_in["id"]
+    if TICKER in held_tickers(db, user_id):
+        pytest.skip(f"{TICKER} is already held; the test won't delete an existing holding")
+    before = position_ids(db, TICKER, user_id)
 
     # Precondition check: the ticker isn't already held.
     driver.get(base_url)
@@ -56,8 +61,9 @@ def test_add_position(driver, wait, base_url, db):
         remove_position(driver, wait)
     finally:
         # Backstop: if the test failed before the row showed up, the UI
-        # cleanup can't click its remove button, so delete it directly.
-        remove_positions(db, TICKER)
+        # cleanup can't click its remove button, so delete the rows this test
+        # created, by id.
+        delete_positions(db, position_ids(db, TICKER, user_id) - before)
 
 
 def add_position(driver, wait):

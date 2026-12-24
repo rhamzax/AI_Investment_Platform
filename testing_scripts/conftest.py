@@ -14,14 +14,19 @@ That needs SUPABASE_URL and SUPABASE_SECRET_KEY, read from the environment
 
 import json
 import os
+import secrets
 import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 from dotenv import load_dotenv
+from postgrest.exceptions import APIError
 from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 from supabase import Client, create_client
 
@@ -44,39 +49,164 @@ def base_url() -> str:
 def db() -> Client:
     # Doesn't override variables that are already set (Jenkins credentials).
     load_dotenv(REPO_ROOT / "backend" / ".env")
+    load_dotenv(REPO_ROOT / "ai_investment_platform" / ".env.local")
     return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
 
 
-def held_tickers(db: Client) -> set[str]:
-    return {row["ticker"] for row in db.table("positions").select("ticker").execute().data}
+def _positions(db: Client, columns: str, ticker: str | None, user_id: str | None) -> list[dict]:
+    def run(by_user: bool) -> list[dict]:
+        query = db.table("positions").select(columns)
+        if ticker:
+            query = query.eq("ticker", ticker)
+        if by_user:
+            query = query.eq("user_id", user_id)
+        return query.execute().data
+
+    if not user_id:
+        return run(False)
+    try:
+        return run(True)
+    except APIError as error:
+        # Before migration 001 there is no user_id column and the table is
+        # shared, so look at every row: that only makes the tests more careful.
+        if "user_id" not in str(error):
+            raise
+        return run(False)
 
 
-def remove_positions(db: Client, ticker: str) -> None:
-    db.table("positions").delete().eq("ticker", ticker).execute()
+def held_tickers(db: Client, user_id: str | None = None) -> set[str]:
+    return {row["ticker"] for row in _positions(db, "ticker", None, user_id)}
 
 
-def clear_theses(db: Client, ticker: str) -> None:
-    # Memos reference theses, so they go first.
-    db.table("memos").delete().eq("ticker", ticker).execute()
-    db.table("theses").delete().eq("ticker", ticker).execute()
+def position_ids(db: Client, ticker: str, user_id: str | None = None) -> set[str]:
+    return {row["id"] for row in _positions(db, "id", ticker, user_id)}
+
+
+def delete_positions(db: Client, ids) -> None:
+    # Only ever by id, and only ids a test created itself.
+    for position_id in ids:
+        db.table("positions").delete().eq("id", position_id).execute()
 
 
 @pytest.fixture
-def hold_position(db):
+def claim_research(db):
     """
-    hold_position(ticker) makes sure the ticker is on the holdings page.
-    Adds it through the backend (which also fetches its prices) if needed,
-    and removes it again after the test if it was added here.
+    claim_research(ticker) skips the test if the ticker already has any thesis
+    or memo, because those tables are shared and have no user_id, so the test
+    could not tell its own rows from real ones. After the test it deletes the
+    rows that now exist for the ticker: all were created during the test.
+    """
+    claimed: list[str] = []
+
+    def _claim(ticker: str) -> None:
+        for table in ("memos", "theses"):
+            if db.table(table).select("id").eq("ticker", ticker).limit(1).execute().data:
+                pytest.skip(f"{ticker} already has research in {table}; not deleting shared rows")
+        claimed.append(ticker)
+
+    yield _claim
+    for ticker in claimed:
+        # Memos reference theses, so they go first.
+        for table in ("memos", "theses"):
+            for row in db.table(table).select("id").eq("ticker", ticker).execute().data:
+                db.table(table).delete().eq("id", row["id"]).execute()
+
+
+# --------------------------------------------------------------------------
+# The test account. Created once per session through the admin API (secret
+# key) and deleted at the end, even if tests fail. The shared `db` client must
+# never sign in: that would replace its secret key with the user's token.
+# --------------------------------------------------------------------------
+
+TEST_EMAIL = "selenium-owner@agentum.test"
+
+
+@pytest.fixture(scope="session")
+def test_user(db):
+    password = secrets.token_urlsafe(24)
+    attributes = {"password": password, "email_confirm": True, "app_metadata": {"is_owner": True}}
+
+    existing, page = None, 1
+    while existing is None:
+        users = db.auth.admin.list_users(page=page, per_page=200)
+        existing = next((u for u in users if (u.email or "").lower() == TEST_EMAIL), None)
+        if len(users) < 200:
+            break
+        page += 1
+
+    if existing:
+        user = db.auth.admin.update_user_by_id(existing.id, attributes).user
+    else:
+        user = db.auth.admin.create_user({"email": TEST_EMAIL, **attributes}).user
+    try:
+        yield {"id": user.id, "email": TEST_EMAIL, "password": password}
+    finally:
+        db.auth.admin.delete_user(user.id)
+
+
+def access_token(user: dict) -> str:
+    """Signs in on a separate client, never on `db`."""
+    key = os.environ.get("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+    if not key:
+        raise RuntimeError("Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY or SUPABASE_PUBLISHABLE_KEY")
+    client = create_client(os.environ["SUPABASE_URL"], key)
+    return client.auth.sign_in_with_password(
+        {"email": user["email"], "password": user["password"]}
+    ).session.access_token
+
+
+# Login form fields: found by type and autocomplete, not by wording.
+EMAIL_INPUT = (By.CSS_SELECTOR, "input[type='email']")
+PASSWORD_INPUT = (By.CSS_SELECTOR, "input[autocomplete='current-password']")
+SUBMIT_BUTTON = (By.CSS_SELECTOR, "form button[type='submit']")
+# Matches "Sign out", "sign-out", "SIGNOUT" ... in the text or the aria-label.
+SIGN_OUT_BUTTON = (
+    By.XPATH,
+    "//button[contains(translate(concat(normalize-space(.), ' ', @aria-label),"
+    " 'ABCDEFGHIJKLMNOPQRSTUVWXYZ -', 'abcdefghijklmnopqrstuvwxyz'), 'signout')]",
+)
+
+
+def path_of(driver) -> str:
+    return urlparse(driver.current_url).path.rstrip("/") or "/"
+
+
+def log_in(driver, wait, base_url: str, email: str, password: str) -> None:
+    """Fills in /login and clicks submit. Doesn't wait for the result."""
+    driver.get(f"{base_url}/login")
+    wait.until(EC.element_to_be_clickable(EMAIL_INPUT)).send_keys(email)
+    driver.find_element(*PASSWORD_INPUT).send_keys(password)
+    driver.find_element(*SUBMIT_BUTTON).click()
+
+
+@pytest.fixture
+def signed_in(driver, wait, base_url, test_user) -> dict:
+    """Signs the driver in as the test account through /login."""
+    log_in(driver, wait, base_url, test_user["email"], test_user["password"])
+    wait.until(lambda d: path_of(d) != "/login")
+    return test_user
+
+
+@pytest.fixture
+def hold_position(db, test_user):
+    """
+    hold_position(ticker) makes sure the ticker is on the test account's
+    holdings page. Adds it through the backend (which also fetches its
+    prices) if needed, and removes it again after the test by id if it was
+    added here.
     """
     added: list[str] = []
 
     def _hold(ticker: str) -> None:
-        if ticker in held_tickers(db):
+        if ticker in held_tickers(db, test_user["id"]):
             return
         request = urllib.request.Request(
             f"{BACKEND_URL}/positions",
             data=json.dumps({"ticker": ticker, "shares": 1, "cost_basis": 100}).encode(),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {access_token(test_user)}",
+            },
             method="POST",
         )
         with urllib.request.urlopen(request, timeout=60) as response:

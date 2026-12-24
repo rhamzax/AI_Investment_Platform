@@ -40,7 +40,7 @@ def latest_trading_day(tickers) -> str:
     return max(dates)
 
 
-def test_refresh_prices(driver, wait, base_url, db, hold_position):
+def test_refresh_prices(driver, wait, base_url, db, hold_position, signed_in):
 
     # Setup: at least one position is held.
     hold_position(TICKER)
@@ -55,7 +55,7 @@ def test_refresh_prices(driver, wait, base_url, db, hold_position):
     WebDriverWait(driver, SYNC_TIMEOUT_S).until(EC.element_to_be_clickable(REFRESH_BUTTON))
 
     # The most recent trading day, formatted the same way the UI formats it.
-    latest = latest_trading_day(held_tickers(db))
+    latest = latest_trading_day(held_tickers(db, signed_in["id"]))
     latest_subtitle = driver.execute_script(
         "return new Date(arguments[0] + 'T00:00:00').toLocaleDateString('en-US')", latest
     )
