@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Schibsted_Grotesk } from "next/font/google";
+import { Jost } from "next/font/google";
 import "./globals.css";
 
-import { BottomTabs, TopBar } from "@/components/AppNav";
+import { BottomTabs, Sidebar, TopBar } from "@/components/AppNav";
+import { OfflineBanner } from "@/components/OfflineBanner";
 
-const schibsted = Schibsted_Grotesk({
-  variable: "--font-schibsted",
+// The one place the app font is chosen. Change this line (and nothing else) to change it.
+const appFont = Jost({
+  variable: "--font-app",
   subsets: ["latin"],
 });
 
@@ -14,8 +16,8 @@ export const metadata: Metadata = {
   description: "Test a trading idea before you trust it.",
 };
 
-// Runs before first paint so the page never flashes the wrong theme. Dark unless saved as light.
-const THEME_SCRIPT = `try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="light"?"light":"dark"}catch(e){document.documentElement.dataset.theme="dark"}`;
+// Runs before first paint so the page never flashes the wrong theme or sidebar width. Dark and expanded unless saved otherwise.
+const THEME_SCRIPT = `var d=document.documentElement;d.dataset.theme="dark";d.dataset.sidebar="expanded";try{if(localStorage.getItem("theme")==="light")d.dataset.theme="light";if(localStorage.getItem("sidebar")==="collapsed")d.dataset.sidebar="collapsed"}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -26,7 +28,8 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="dark"
-      className={`${schibsted.variable} h-full antialiased`}
+      data-sidebar="expanded"
+      className={`${appFont.variable} h-full antialiased`}
       // The theme script and browser extensions change attributes on this tag before React loads.
       suppressHydrationWarning
     >
@@ -40,10 +43,14 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <TopBar />
-        <main id="content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
-          {children}
-        </main>
+        <div className="flex min-h-screen flex-1 flex-col min-[900px]:flex-row">
+          <TopBar />
+          <Sidebar />
+          <main id="content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+            <OfflineBanner />
+            {children}
+          </main>
+        </div>
         <BottomTabs />
       </body>
     </html>

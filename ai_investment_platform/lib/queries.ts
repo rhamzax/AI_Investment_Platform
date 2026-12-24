@@ -1,6 +1,86 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type {
+  AgentRunRow,
+  BacktestRow,
+  ResultData,
+  StrategyDetail,
+  StrategySummary,
+  StrategyVersionRow,
+} from "@/lib/m1Types";
 import type { DailyPrice, Memo, Position, Thesis } from "@/lib/types";
+
+// ---- M1 reads. The tables and routes do not exist yet, so these return SAMPLE rows in development
+// and nothing in production (the pages then show Not found). To make them real, replace the body of
+// each function below with a Supabase read, then delete `samples` and SAMPLES_ON. Nothing else changes.
+export const SAMPLES_ON = process.env.NODE_ENV !== "production";
+
+async function samples(db: SupabaseClient) {
+  void db; // the real reads use it
+  // The literal check lets the build drop the dynamic import, so sample rows never ship to production.
+  if (process.env.NODE_ENV === "production") return null;
+  return import("@/lib/sampleRows");
+}
+
+const newest = (rows: BacktestRow[]) =>
+  [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+
+export async function fetchAgentRun(db: SupabaseClient, id: string): Promise<AgentRunRow | null> {
+  const s = await samples(db);
+  return s?.sampleRuns().find((r) => r.id === id) ?? null;
+}
+
+export async function fetchVersionById(db: SupabaseClient, id: string): Promise<StrategyVersionRow | null> {
+  const s = await samples(db);
+  return s?.SAMPLE_VERSIONS.find((v) => v.id === id) ?? null;
+}
+
+export async function fetchStrategies(db: SupabaseClient): Promise<StrategySummary[]> {
+  const s = await samples(db);
+  if (!s) return [];
+  const tests = s.sampleBacktests();
+  return s.SAMPLE_STRATEGIES.map((strategy) => {
+    const versions = s.SAMPLE_VERSIONS.filter((v) => v.strategy_id === strategy.id);
+    const last = versions[versions.length - 1];
+    return {
+      strategy,
+      versions: versions.length,
+      changed: last.created_at,
+      latest: { version: last.version, backtest: newest(tests.filter((t) => t.strategy_version_id === last.id)) },
+    };
+  });
+}
+
+export async function fetchStrategyDetail(db: SupabaseClient, id: string): Promise<StrategyDetail | null> {
+  const s = await samples(db);
+  const strategy = s?.SAMPLE_STRATEGIES.find((x) => x.id === id);
+  if (!s || !strategy) return null;
+  const tests = s.sampleBacktests();
+  const versions = s.SAMPLE_VERSIONS.filter((v) => v.strategy_id === id)
+    .sort((a, b) => b.version - a.version)
+    .map((version) => ({ version, backtest: newest(tests.filter((t) => t.strategy_version_id === version.id)) }));
+  return { strategy, versions };
+}
+
+// `testId` is the ?test= address part: when it is given, that test is the one shown.
+export async function fetchResult(
+  db: SupabaseClient,
+  id: string,
+  n: number,
+  testId?: string,
+): Promise<ResultData | null> {
+  const detail = await fetchStrategyDetail(db, id);
+  const found = detail?.versions.find((v) => v.version.version === n);
+  if (!detail || !found) return null;
+  const s = await samples(db);
+  const byId = testId ? s?.sampleBacktests().find((t) => t.id === testId && t.strategy_version_id === found.version.id) : null;
+  return {
+    strategy: detail.strategy,
+    version: found.version,
+    versionCount: detail.versions.length,
+    backtest: byId ?? found.backtest,
+  };
+}
 
 export type MemoWithTheses = {
   memo: Memo;

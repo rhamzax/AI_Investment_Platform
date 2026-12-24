@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -58,9 +59,10 @@ export function AddPositionModal() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="rounded-full border border-line px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-card-hover"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-3.5 text-xs font-medium transition-colors hover:bg-card-hover"
       >
-        + Add Position
+        <Plus size={14} strokeWidth={2} aria-hidden="true" />
+        Add Position
       </button>
 
       {open ? (

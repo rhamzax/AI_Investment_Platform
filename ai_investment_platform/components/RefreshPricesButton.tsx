@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -29,8 +30,9 @@ export function RefreshPricesButton({ lastSynced }: { lastSynced: string | null 
       <button
         onClick={handleClick}
         disabled={loading}
-        className="rounded-full border border-line px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-card-hover disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-3.5 text-xs font-medium transition-colors hover:bg-card-hover disabled:cursor-not-allowed disabled:opacity-50"
       >
+        <RefreshCw size={14} strokeWidth={2} aria-hidden="true" className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
         {loading ? "Syncing…" : "Refresh Prices"}
       </button>
       {error ? (

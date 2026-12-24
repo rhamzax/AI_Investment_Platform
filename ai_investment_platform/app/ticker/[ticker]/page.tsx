@@ -15,7 +15,7 @@ export default async function TickerPage(props: PageProps<"/ticker/[ticker]">) {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-6 py-12">
-      <Link href="/" className="text-xs text-ink-muted hover:underline">
+      <Link href="/holdings" className="text-xs text-ink-muted hover:underline">
         ← Holdings
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">
