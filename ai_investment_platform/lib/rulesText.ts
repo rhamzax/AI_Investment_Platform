@@ -16,7 +16,7 @@ export function sellReason(stored: string): string {
     const c = COMPARE.exec(t);
     if (c) return `${side(c[1])} ${OPS[c[2]]} ${side(c[3])}`;
     const e = /^(stop_loss_pct|max_holding_days) (\d+(?:\.\d+)?)$/.exec(t);
-    if (e) return e[1] === "stop_loss_pct" ? `stop loss hit at ${e[2]}%` : `held for the maximum of ${e[2]} days`;
+    if (e) return e[1] === "stop_loss_pct" ? `stop loss hit at ${e[2]}%` : `held for the maximum of ${e[2]} day${e[2] === "1" ? "" : "s"}`;
     return null;
   });
   return parts.includes(null) ? stored : upFirst(parts.join(" and "));
