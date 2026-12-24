@@ -38,6 +38,7 @@ export function TickerSearchInput({
     cancelSearch();
     if (value.trim().length < 1) {
       setResults([]);
+      setSearchError("");
       setLoading(false);
       return;
     }
