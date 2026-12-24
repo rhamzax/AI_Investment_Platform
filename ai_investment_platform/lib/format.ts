@@ -51,7 +51,7 @@ export const usd2 = (v: string | number | null | undefined) => {
   const n = num(v);
   return n == null ? NONE : USD.format(n);
 };
-export const compact = (v: number | null | undefined, prefix = "") => (v == null ? NONE : `${prefix}${COMPACT.format(v)}`);
+export const compact = (v: string | number | null | undefined, prefix = "") => (v == null ? NONE : `${prefix}${COMPACT.format(Number(v))}`);
 export const plainNumber = (v: string | number | null | undefined) => {
   const n = num(v);
   return n == null ? NONE : n.toLocaleString("en-US", { maximumFractionDigits: 4 });

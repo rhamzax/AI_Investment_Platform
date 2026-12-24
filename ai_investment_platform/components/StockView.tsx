@@ -107,8 +107,8 @@ function KeyNumbers({ s }: { s: StockDetail }) {
     ["52-week high", usd2(s.high_52w)],
     ["52-week low", usd2(s.low_52w)],
     ["Market cap", compact(s.market_cap, "$")],
-    ["P/E ratio", s.pe_ratio == null ? NONE : s.pe_ratio.toFixed(2)],
-    ["Dividend yield", s.dividend_yield == null ? NONE : `${s.dividend_yield.toFixed(2)}%`],
+    ["P/E ratio", s.pe_ratio == null ? NONE : Number(s.pe_ratio).toFixed(2)],
+    ["Dividend yield", s.dividend_yield == null ? NONE : `${Number(s.dividend_yield).toFixed(2)}%`],
   ];
   return (
     <section aria-labelledby="keys">

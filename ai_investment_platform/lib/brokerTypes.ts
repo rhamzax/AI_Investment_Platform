@@ -66,9 +66,9 @@ export type StockDetail = {
   volume: number | null;
   high_52w: Money | null;
   low_52w: Money | null;
-  market_cap: number | null;
-  pe_ratio: number | null;
-  dividend_yield: number | null;
+  market_cap: string | null;
+  pe_ratio: string | null;
+  dividend_yield: string | null;
   about: string | null;
 };
 

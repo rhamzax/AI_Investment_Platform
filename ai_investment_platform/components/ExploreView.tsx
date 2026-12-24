@@ -162,7 +162,7 @@ export function ExploreView() {
         ) : null}
         {data && !empty ? (
           <>
-            <div className="grid gap-8 min-[900px]:grid-cols-2">
+            <div className="grid items-start gap-8 min-[900px]:grid-cols-2">
               <StockList id="up" title="Biggest gains today" stocks={data.movers_up} />
               <StockList id="down" title="Biggest drops today" stocks={data.movers_down} />
             </div>
