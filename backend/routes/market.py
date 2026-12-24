@@ -103,8 +103,8 @@ def explore(user: User):
 
 
 @router.get("/tickers/search")
-def search_tickers(q: str, user: User):
-    q = q.strip()[:60]
+def search_tickers(q: Annotated[str, Query(max_length=50)], user: User):
+    q = q.strip()
     if not q:
         return {"results": []}
     return {"results": [{"ticker": h.ticker, "company_name": h.company_name, "exchange": h.exchange, "kind": h.kind}
