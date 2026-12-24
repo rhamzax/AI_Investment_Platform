@@ -7,7 +7,7 @@ const CAN: [string, [string, string][]][] = [
     ["Uptrend", "price is above its 200-day average"],
     ["Moving average", "the average close over the last N days"],
     ["EMA", "an average that counts recent days more"],
-    ["Momentum", "rising and above its average"],
+    ["Momentum", "RSI above 60"],
   ]],
   ["Levels", [
     ["Support", "a price the stock tends to stop falling at"],
