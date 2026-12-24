@@ -323,11 +323,11 @@ def test_dollar_buy_never_overspends_after_open_gap(env):
     assert rules.fill_shares(shares_order, D("250"), ledger)[1] == "Not enough cash when it filled."
 
 
-# ---- cash, shares, 10% ----
+# ---- cash and shares ----
 
 def test_cash_limit_counts_waiting_orders(env):
     env.prov.until = date(2026, 3, 3)
-    # A waiting buy of $48,800 (planted: the 10% rule would stop a real one) leaves $1,200 of the $50,000 free.
+    # A waiting buy of $48,800 leaves $1,200 of the $50,000 free.
     env.db.tables["paper_orders"].append({
         "id": str(uuid.uuid4()), "user_id": ME, "ticker": "BBB", "side": "buy", "type": "limit", "shares": None,
         "dollars": "48800", "limit_price": "1.0000", "status": "waiting", "reason": None, "client_id": str(uuid.uuid4()),
@@ -354,17 +354,7 @@ def test_cannot_sell_what_you_do_not_own(env):
     assert r.status_code == 422 and "no shares of AAA" in r.json()["detail"]
 
 
-def test_ten_percent_rule(env):
-    env.prov.until = date(2026, 3, 3)  # last close 101, nothing fills yet
-    place(env, shares="40")  # 4,040 of 50,000: fine
-    r = env.http.post("/paper/orders", json={"client_id": str(uuid.uuid4()), "ticker": "AAA", "side": "buy",
-                                              "type": "market", "shares": "20"})  # another 2,020: over 5,000
-    assert r.status_code == 422 and "at most 10%" in r.json()["detail"] and "$960.00" in r.json()["detail"]
-    place(env, shares="9")  # 909 fits exactly under the 960 left: waiting buys count towards the same stock
-
-
-def test_ten_percent_constant_is_one_value():
-    assert rules.MAX_POSITION_PCT == D("0.10")
+def test_slippage_is_the_backtesters():
     assert rules.BUY_SLIP == D("1.0005") and rules.SELL_SLIP == D("0.9995")  # the backtester's slippage
 
 

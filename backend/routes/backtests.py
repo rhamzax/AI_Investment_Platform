@@ -15,7 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from auth import CurrentUser, get_current_user, require_owner
+from auth import CurrentUser, get_current_user
 from backtest import BacktestResult, ComparisonRow, PeriodResult, explain, run_backtest
 from db.client import get_client
 from limits import quota
@@ -85,7 +85,7 @@ def create_backtest(body: BacktestIn, tasks: BackgroundTasks,
     return JSONResponse({"backtest_id": backtest_id}, status_code=202)
 
 
-# ---- Day by day (owner only, docs/design/M1-23.md) ----
+# ---- Day by day (every signed-in user, their own tests only, docs/design/M1-23.md and M2-5) ----
 
 def _record(backtest_id: UUID, user: CurrentUser):
     """(record, spec) for this user's finished test. Someone else's test, a missing one and a running one all give 404."""
@@ -115,12 +115,12 @@ def _cut(backtest_id: UUID, user: CurrentUser, cut, *args):
 
 
 @router.get("/backtests/{backtest_id}/details")
-def get_details(backtest_id: UUID, user: Annotated[CurrentUser, Depends(require_owner)]):
+def get_details(backtest_id: UUID, user: Annotated[CurrentUser, Depends(get_current_user)]):
     return _cut(backtest_id, user, explain.details)
 
 
 @router.get("/backtests/{backtest_id}/days/{day}")
-def get_day(backtest_id: UUID, day: date, user: Annotated[CurrentUser, Depends(require_owner)]):
+def get_day(backtest_id: UUID, day: date, user: Annotated[CurrentUser, Depends(get_current_user)]):
     out = _cut(backtest_id, user, explain.day, day.isoformat())
     if out is None:
         raise HTTPException(404, "Not a trading day in this test")
@@ -128,7 +128,7 @@ def get_day(backtest_id: UUID, day: date, user: Annotated[CurrentUser, Depends(r
 
 
 @router.get("/backtests/{backtest_id}/tickers/{ticker}")
-def get_ticker(backtest_id: UUID, ticker: str, user: Annotated[CurrentUser, Depends(require_owner)]):
+def get_ticker(backtest_id: UUID, ticker: str, user: Annotated[CurrentUser, Depends(get_current_user)]):
     out = _cut(backtest_id, user, explain.ticker, ticker)
     if out is None:
         raise HTTPException(404, "Not in this test")

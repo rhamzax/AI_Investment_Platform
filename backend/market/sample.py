@@ -3,7 +3,7 @@ import zlib
 from datetime import date, timedelta
 from decimal import Decimal
 
-from market.base import Bar, Details, SearchHit, check_range, check_ticker, normalize
+from market.base import Bar, Details, NoDataError, SearchHit, check_range, check_ticker, normalize
 
 
 class SampleProvider:
@@ -40,3 +40,8 @@ class SampleProvider:
 
     def search(self, query: str) -> tuple[SearchHit, ...]:
         return ()
+
+    def get_quote(self, ticker: str):
+        raise NoDataError(f"No latest price for {ticker}: made-up prices have no live quotes.")  # never invent a live price
+
+    get_intraday = get_quote
