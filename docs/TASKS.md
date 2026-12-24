@@ -77,6 +77,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-29 | Paper part A: MACD, Bollinger, ATR and the other named indicators, its five comparison strategies, and Sharpe with a risk-free rate (`docs/design/M1-27.md` A1 to A5) | quant-engineer, backend-engineer, frontend-engineer | M1-27 | doing |
 | M1-30 | Paper part B: the team of agents reviews a strategy (`docs/design/M1-27.md` B1 to B6) | backend-engineer, frontend-engineer, qa-engineer | M1-29 and Hamza's approval | todo |
 | M1-31 | Check every backtest result against a second, separately written backtester, on real and random prices | qa-engineer | M1-26 | doing |
+| M1-32 | Agents that keep improving a strategy by themselves until stopped (`docs/design/M1-28.md`) | quant-engineer, backend-engineer, frontend-engineer, qa-engineer | M1-28, M1-29 | todo |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
@@ -89,6 +90,7 @@ Pretend accounts, order and fill code shared with the backtester, daily schedule
 | M2-2 | Tests that try to break ordering: two users, double taps, overspending | qa-engineer | M2-1 | todo |
 | M2-3 | Strategies place practice orders each day, with pause and stop | quant-engineer, backend-engineer, frontend-engineer | M2-1 | todo |
 | M2-4 | Apply stock splits and dividends to practice holdings | quant-engineer | M2-1 | todo |
+| M2-5 | Fill orders at the latest price while the market is open, no size limit on your own orders, day-by-day view for every signed-in user | backend-engineer, frontend-engineer | M2-1 | todo |
 
 ## M3: Verified (outline)
 Add `ema`, `rsi`, slippage, limits and several stocks to `verify/`. Lean executable that reads a StrategySpec. Random matching tests against Python. Verified badge and its wording.
