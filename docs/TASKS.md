@@ -8,7 +8,7 @@ Later milestones are broken into tasks when the one before them is done.
 | ID | Task | Owner | Depends on | Status |
 |---|---|---|---|---|
 | M0-1 | Design accounts: Supabase Auth sign-up with email confirmation, `user_id` on every user table, the owner role, how FastAPI checks the token, and what happens to existing rows | system-architect | | review |
-| M0-2 | Add `pytest` setup and `backend/tests/`, with a test for `/health` | backend-engineer | | doing |
+| M0-2 | Add `pytest` setup and `backend/tests/`, with a test for `/health` | backend-engineer | | done |
 | M0-3 | Replace the "allow all" table policies so a user can read only their own rows, and only the backend can write | backend-engineer | M0-1 | todo |
 | M0-4 | Require a valid login token on every FastAPI route except `/health`. Filter every query by the signed-in user. Limit CORS to configured origins. Make the bull, bear and judge routes owner only | backend-engineer | M0-1, M0-2 | todo |
 | M0-5 | Sign-up, sign-in and sign-out pages, password reset, and token sent with every backend request | frontend-engineer | M0-1 | doing |
@@ -19,6 +19,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-10 | Own the Jenkins pipeline: explain it, run the backend tests in it, and list what M0 logins will need | devops-engineer | M0-2 | review |
 | M0-11 | Fix the lint error in `TickerSearchInput.tsx` (setState inside an effect), which was there before v2 work began | frontend-engineer | | doing |
 | M0-12 | Selenium tests for sign-up, sign-in, sign-out and password reset, and a signed-in session for the existing Selenium tests | qa-engineer | M0-1 | doing |
+| M0-13 | Take EC2, the server containers and Kubernetes out of the pipeline. Keep Terraform and propose what it should manage | devops-engineer | M0-10 | doing |
 
 **M0 acceptance checks**
 - With no login, every table read returns nothing and every write fails, using the publishable key

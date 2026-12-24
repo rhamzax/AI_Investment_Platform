@@ -15,3 +15,7 @@ ansible/backend.env
 # Build team (company/)
 .venv/
 .company/
+
+# Keys
+.env*
+!.env.example

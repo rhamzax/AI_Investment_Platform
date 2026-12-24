@@ -65,3 +65,27 @@ def test_nothing_moves_while_the_role_is_working(repo):
     for step in (lambda: worktree.start("qa", "x"), lambda: worktree.commit("qa", "x"), lambda: worktree.merge("qa")):
         with pytest.raises(SystemExit, match="still working"):
             step()
+
+
+def test_never_merges_into_main_or_over_a_merge_in_progress(repo):
+    worktree.start("qa", "M0-6")
+    (worktree.path_for("qa") / "made.txt").write_text("by role\n")
+    worktree.commit("qa", str(repo.parent / "message"))
+    worktree.git(repo, "checkout", "-b", "main")
+    for step in (lambda: worktree.merge("qa"), lambda: worktree.start("qa", "M0-7")):
+        with pytest.raises(SystemExit, match="is on main, not v2"):
+            step()
+    worktree.git(repo, "checkout", "v2")
+    worktree.git(repo, "merge", "--no-ff", "--no-commit", "qa/M0-6")
+    with pytest.raises(SystemExit, match="already in progress"):
+        worktree.merge("qa")
+    assert (repo / ".git" / "MERGE_HEAD").exists()
+
+
+def test_commit_needs_the_roles_own_branch(repo):
+    worktree.start("qa", "M0-6")
+    tree = worktree.path_for("qa")
+    worktree.git(tree, "checkout", "--detach")
+    (tree / "made.txt").write_text("by role\n")
+    with pytest.raises(SystemExit, match="not on its own branch"):
+        worktree.commit("qa", str(repo.parent / "message"))

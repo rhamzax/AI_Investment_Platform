@@ -15,6 +15,7 @@ from pathlib import Path
 from company.roster import ROOT, STATE_DIR, employees
 
 REVIEWER = "code-reviewer"
+TRUNK = "v2"  # never main: a push there deploys
 
 
 def path_for(role: str) -> Path:
@@ -47,6 +48,13 @@ def refuse_if_dirty(role: str) -> None:
         sys.exit(f"{role} has work that is not committed: {', '.join(files)}")
 
 
+def refuse_if_main_folder_not_ready() -> None:
+    if (current := git(ROOT, "branch", "--show-current")) != TRUNK:
+        sys.exit(f"The main folder is on {current or 'no branch'}, not {TRUNK}.")
+    if (ROOT / ".git" / "MERGE_HEAD").exists():
+        sys.exit("A merge is already in progress in the main folder. Finish it first.")
+
+
 def check_out(role: str, *target: str) -> None:
     tree = path_for(role)
     if (tree / ".git").exists():
@@ -59,12 +67,15 @@ def check_out(role: str, *target: str) -> None:
 
 
 def start(role: str, task: str) -> None:
+    refuse_if_main_folder_not_ready()
     # -b refuses a branch name that exists, so an old branch is never reset.
     check_out(role, "-b", f"{role}/{task}", git(ROOT, "rev-parse", "HEAD"))
 
 
 def commit(role: str, message_file: str) -> None:
     refuse_if_busy(role)
+    if not branch_of(role).startswith(f"{role}/"):
+        sys.exit(f"{role} is not on its own branch. Run start first.")
     message = str(Path(message_file).resolve())
     git(path_for(role), "add", "-A")
     git(path_for(role), "commit", "-F", message)
@@ -77,6 +88,7 @@ def review(role: str) -> None:
 
 
 def merge(role: str) -> None:
+    refuse_if_main_folder_not_ready()
     refuse_if_busy(role)
     refuse_if_dirty(role)
     branch = branch_of(role)
