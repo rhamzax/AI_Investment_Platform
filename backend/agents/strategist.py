@@ -7,6 +7,7 @@ accepts are InSample, which refuses any key it does not know.
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 from html import escape
@@ -47,11 +48,12 @@ Number = int | float | Decimal  # the validator below rejects strings and bools
 
 class InSample(_Strict):
     """In-sample results only. Unknown keys (such as held_out) are an error, not ignored."""
-    total_return: Number | None = None
-    max_drawdown: Number | None = None
-    trades: Number | None = None
-    win_rate: Number | None = None
-    sharpe: Number | None = None
+    # Names match the backtester. Win rate and Sharpe can be None (no trades, too little data).
+    return_pct: Number
+    max_drawdown_pct: Number
+    trades: Number
+    win_rate_pct: Number | None
+    sharpe: Number | None
 
     @field_validator("*", mode="before")
     @classmethod
@@ -77,11 +79,23 @@ class _Input(_Strict):
 
 # ---- What the model returns ----
 
+# shortcut: a short word list, not a full filter. Extend it when a real reply slips through.
+_FORBIDDEN = re.compile(r"verif|profit|safe|recommend|guarantee|://|www\.|\]\(|\b\w+\.(?:com|org|net|io|ai)\b", re.I)
+
 class StrategistReply(_Strict):
     kind: Literal["questions", "spec", "unsupported"]
     questions: list[Annotated[str, Field(min_length=1, max_length=200)]] | None = Field(None, max_length=2)
     spec: dict | None = None
     missing: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+
+    @field_validator("questions", "missing")
+    @classmethod
+    def _no_claims_or_links(cls, v):
+        # Hard rule 9: this text is shown to users, so it may not call a strategy verified, profitable, safe or recommended.
+        for text in (v if isinstance(v, list) else [v]) if v is not None else []:
+            if _FORBIDDEN.search(text):
+                raise ValueError("Text must not call a strategy verified, profitable, safe or recommended, or hold a link.")
+        return v
 
     @model_validator(mode="after")
     def _fields_match_kind(self):
@@ -121,14 +135,14 @@ class Failed:
 
 @dataclass(frozen=True)
 class Usage:
-    input_tokens: int
-    output_tokens: int
+    input_tokens: int | None  # None means unknown (the provider sent no usage), never 0
+    output_tokens: int | None
 
 
 @dataclass(frozen=True)
 class StrategistResult:
     outcome: Questions | Built | Unsupported | Failed
-    usage: tuple[Usage, ...]  # one per model call that returned
+    usage: tuple[Usage, ...]  # one per model call made
     tries: int
 
 
@@ -160,7 +174,10 @@ def _short_errors(e: ValidationError) -> list[str]:
 
 def _usage(raw) -> Usage:
     u = getattr(raw, "usage_metadata", None) or {}
-    return Usage(int(u.get("input_tokens", 0) or 0), int(u.get("output_tokens", 0) or 0))
+    def count(k):
+        v = u.get(k)
+        return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+    return Usage(count("input_tokens"), count("output_tokens"))
 
 
 def _previous_output(out) -> str:
@@ -169,7 +186,7 @@ def _previous_output(out) -> str:
         return parsed.model_dump_json(exclude_none=True)[:4000]
     if parsed is not None:
         return json.dumps(parsed, default=str)[:4000]
-    return str(getattr(out.get("raw"), "content", ""))[:2000] or "(no output)"
+    return "The previous reply could not be parsed."
 
 
 def _judge(out, asked: bool) -> Questions | Built | Unsupported | list[str]:
@@ -202,7 +219,8 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
     """`request` is the idea, or the change request when `current_spec` is given.
 
     `answers` means questions were already asked this run, so asking again is refused.
-    `before_call` runs before every model call. If it raises (a quota says no), the error goes to the caller.
+    `before_call` runs before every model call. If it raises (a quota says no), the error goes to the caller
+    with `.usage` set to the tokens already used by earlier tries.
     Raises pydantic.ValidationError for bad input, before any model call.
     """
     inp = _Input(request=request, answers=tuple(answers) if answers is not None else None,
@@ -213,11 +231,16 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
     messages, usage = base, []
     for n in range(1, MAX_TRIES + 1):
         if before_call:
-            before_call()
+            try:
+                before_call()
+            except Exception as e:
+                e.usage = tuple(usage)  # tokens already spent must not be lost when a retry is refused
+                raise
         try:
             out = structured.invoke(messages)
         except Exception:  # timeout, rate limit, provider error: the user gets a fixed message, the log gets the detail
             log.exception("Strategist model call failed")
+            usage.append(Usage(None, None))  # the call was made, so its tokens are unknown, not zero
             return StrategistResult(Failed("model_error", MODEL_ERROR_MESSAGE), tuple(usage), n)
         if not isinstance(out, dict):
             out = {"parsed": out}

@@ -27,11 +27,21 @@ def text(d):
 def test_example_in_plain_english():
     assert text(EXAMPLE) == (
         "Look at AAPL, MSFT, GOOGL, SPY once a day, after the market closes. "
-        "Buy when RSI(14) is below 30 and the closing price is above the 200-day average. "
-        "Sell when RSI(14) is above 55, the position has been held for 20 days, "
+        "Buy when RSI(14) of the closing price is below 30 and the closing price is above the 200-day average "
+        "closing price. "
+        "Sell when RSI(14) of the closing price is above 55, the position has been held for 20 days, "
         "or the position is down 8% from its purchase price. "
         "Put 5% of the account in each position. Hold at most 20 positions at once. "
-        "If more stocks qualify than there is room for, rank them by RSI(14), lowest first.")
+        "If more stocks qualify than there is room for, rank them by RSI(14) of the closing price, lowest first.")
+
+
+def test_indicators_name_the_closing_price_and_window_includes_today():
+    for i in ("sma", "ema", "rsi", "highest", "lowest"):
+        d = copy.deepcopy(EXAMPLE)
+        d["entry"] = {"all": [{"left": {"indicator": i, "period": 20}, "op": ">", "right": {"field": "volume"}}]}
+        t = text(d).split("Buy when ")[1].split(" is above")[0]
+        assert "closing price" in t and "volume" not in t
+        assert ("including today" in t) == (i in ("highest", "lowest"))
 
 
 def test_name_is_not_in_the_text():

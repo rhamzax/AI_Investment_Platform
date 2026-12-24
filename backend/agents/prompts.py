@@ -32,8 +32,12 @@ A StrategySpec has exactly these keys: version (1), name (under 80 characters), 
   exit together.
 - A comparison is {{"left": operand, "op": op, "right": operand}}. Operators: {_words(_OPS)}.
 - An operand is {{"field": f}} with f one of {_words(FIELDS)}, or {{"indicator": i, "period": n}} with i one of
-  {_words(INDICATORS)} and n a whole number from 2 to 250 (indicators use the close), or {{"value": number}}.
+  {_words(INDICATORS)} and n a whole number from 2 to 250, or {{"value": number}}.
   At least one side of a comparison is not a value.
+- Indicators use closing prices only. An idea that needs an average of volume, of the high or of the low (such as
+  "high volume") is unsupported.
+- "highest" and "lowest" include today, so "close above the highest" can never be true. Write a breakout with
+  "high", "low" or "crosses_above" only where that really means the idea. Otherwise answer unsupported.
 - exit may also hold {{"rule": r, "value": n}} with r one of {_words(EXIT_RULES)}. A stop loss is a percent from 0
   to 100. These are not allowed in entry.
 - sizing: {{"type": "percent_of_equity", "value": percent}}. At most 10 percent when the universe has more than one

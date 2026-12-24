@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from agents.prompts import STRATEGIST_SYSTEM_PROMPT
-from agents.strategist import (Answer, Built, Failed, InSample, Questions, Unsupported, run_strategist)
+from agents.strategist import (Answer, Built, Failed, InSample, Questions, Unsupported, Usage, run_strategist)
 from strategy.spec import FIELDS, INDICATORS, EXIT_RULES, parse_spec
 
 SPEC = {
@@ -21,6 +21,7 @@ BAD_SPEC = {**SPEC, "extra": 1}
 GOOD = {"kind": "spec", "spec": SPEC}
 BAD = {"kind": "spec", "spec": BAD_SPEC}
 HELD_OUT = 987654.321
+RESULTS = {"return_pct": 12.5, "max_drawdown_pct": -8, "trades": 41, "win_rate_pct": 55, "sharpe": 0.8}
 
 
 class FakeLLM:
@@ -78,11 +79,68 @@ def test_three_failures():
 
 
 def test_unparsed_output_is_a_failed_try():
-    llm = FakeLLM()
-    llm.invoke = lambda m: {"raw": SimpleNamespace(content="not json", usage_metadata=None), "parsed": None,
-                            "parsing_error": ValueError("x")}
+    llm, seen = FakeLLM(), []
+    llm.invoke = lambda m: seen.append(m) or {"raw": SimpleNamespace(content="not json", usage_metadata=None),
+                                              "parsed": None, "parsing_error": ValueError("x")}
     res = run(llm)
-    assert isinstance(res.outcome, Failed) and res.tries == 3 and res.usage[0].input_tokens == 0
+    assert isinstance(res.outcome, Failed) and res.tries == 3
+    assert res.usage[0] == Usage(None, None)  # missing usage is unknown, not 0
+    assert seen[1][2]["content"] == "The previous reply could not be parsed."
+    assert "not json" not in json.dumps(seen[1])
+
+
+def test_retry_message_is_json_never_a_python_repr():
+    llm = FakeLLM(BAD, GOOD)
+    run(llm)
+    assert json.loads(llm.calls[1][2]["content"])["spec"]["extra"] == 1
+
+
+def test_retry_message_handles_values_json_cannot_hold():
+    from agents.strategist import _previous_output
+    assert json.loads(_previous_output({"parsed": {"b": Decimal("1.5")}})) == {"b": "1.5"}
+
+
+def test_refused_retry_still_reports_tokens_used():
+    llm = FakeLLM(BAD, BAD)
+
+    def second_try_refused():
+        if len(llm.calls) == 1:
+            raise RuntimeError("limit")
+
+    with pytest.raises(RuntimeError) as e:
+        run(llm, before_call=second_try_refused)
+    assert e.value.usage == (Usage(100, 20),)
+
+
+def test_missing_usage_is_unknown_not_zero():
+    llm = FakeLLM(TimeoutError("x"))
+    assert run(llm).usage == (Usage(None, None),)
+    assert _usage_of(None) == Usage(None, None) and _usage_of({"input_tokens": 5}) == Usage(5, None)
+
+
+def _usage_of(meta):
+    from agents.strategist import _usage
+    return _usage(SimpleNamespace(usage_metadata=meta))
+
+
+@pytest.mark.parametrize("text", [
+    "This strategy is verified.", "Is a profitable version OK?", "A safe approach?", "I recommend SPY.",
+    "See https://example.com", "Go to www.example.com", "Visit example.org", "[here](x)", "It is guaranteed.",
+    "VERIFIED"])
+def test_claims_and_links_in_questions_or_missing_are_a_failed_try(text):
+    q = {"kind": "questions", "questions": [text]}
+    u = {"kind": "unsupported", "missing": text}
+    for r in (q, u):
+        llm = FakeLLM(r, GOOD)
+        res = run(llm)
+        assert isinstance(res.outcome, Built) and res.tries == 2
+        assert "verified, profitable, safe or recommended" in llm.calls[1][3]["content"]
+        assert isinstance(run(FakeLLM(r, r, r)).outcome, Failed)
+
+
+def test_plain_questions_and_missing_pass():
+    assert isinstance(run(FakeLLM({"kind": "questions", "questions": ["Which stocks?"]})).outcome, Questions)
+    assert isinstance(run(FakeLLM({"kind": "unsupported", "missing": "Options are not supported."})).outcome, Unsupported)
 
 
 def test_two_questions():
@@ -173,7 +231,7 @@ def test_injection_that_builds_a_valid_spec_gives_a_checked_spec():
 
 def test_held_out_numbers_never_reach_any_prompt():
     spec = parse_spec(SPEC)
-    ins = InSample(total_return=Decimal("12.5"), sharpe=0.8, trades=41)
+    ins = InSample(return_pct=Decimal("12.5"), max_drawdown_pct=-8, trades=41, win_rate_pct=None, sharpe=0.8)
     llm = FakeLLM(BAD, BAD, GOOD)
     run(llm, "make it less risky", current_spec=spec, in_sample=ins)
     text = all_prompt_text(llm)
@@ -183,7 +241,7 @@ def test_held_out_numbers_never_reach_any_prompt():
 
 def test_unknown_results_keys_refused_before_any_call():
     llm = FakeLLM(GOOD)
-    for bad in ({"total_return": 1, "held_out": {"total_return": HELD_OUT}}, {"held_out": HELD_OUT}, {"oos_sharpe": 1}):
+    for bad in ({**RESULTS, "held_out": {"return_pct": HELD_OUT}}, {"held_out": HELD_OUT}, {**RESULTS, "oos_sharpe": 1}):
         with pytest.raises(ValidationError):
             run(llm, "change it", current_spec=parse_spec(SPEC), in_sample=bad)
     assert llm.calls == []
@@ -193,11 +251,12 @@ def test_no_argument_can_carry_held_out_and_results_must_be_plain_numbers():
     params = inspect.signature(run_strategist).parameters
     assert not any(p.kind is p.VAR_KEYWORD for p in params.values()) and not any("held" in p for p in params)
     for bad in ({"sharpe": True}, {"sharpe": float("nan")}, {"sharpe": "1.2"}, {"sharpe": {"a": 1}},
-                {"sharpe": Decimal("Infinity")}):
+                {"sharpe": Decimal("Infinity")}, {"return_pct": None}, {"trades": None}):
         with pytest.raises(ValidationError):
-            InSample(**bad)
+            InSample(**{**RESULTS, **bad})
+    InSample(**{**RESULTS, "win_rate_pct": None, "sharpe": None})  # these two may be None
     with pytest.raises(ValidationError):  # results without a spec to change make no sense
-        run(FakeLLM(GOOD), "x", in_sample={"sharpe": 1})
+        run(FakeLLM(GOOD), "x", in_sample=RESULTS)
 
 
 # ---- model errors, callback, input checks ----
@@ -247,4 +306,5 @@ def test_prompt_lists_what_the_schema_allows_and_makes_no_claims():
         assert w in p
     for w in ("profit", "make money", "good strategy", "will earn", "guarantee"):
         assert w not in p.lower()
+    assert "closing prices only" in p and "include today" in p
     assert len(p) < 3500

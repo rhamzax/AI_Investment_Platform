@@ -21,11 +21,12 @@ def _num(x) -> str:
 
 
 def _indicator(name: str, period: int) -> str:
-    return {"sma": f"the {period}-day average",
-            "ema": f"the {period}-day exponential average",
-            "rsi": f"RSI({period})",
-            "highest": f"the highest close of the last {period} days",
-            "lowest": f"the lowest close of the last {period} days"}[name]
+    # Indicators only ever use the closing price, so every line says so.
+    return {"sma": f"the {period}-day average closing price",
+            "ema": f"the {period}-day exponential average closing price",
+            "rsi": f"RSI({period}) of the closing price",
+            "highest": f"the highest closing price of the last {period} days, including today",
+            "lowest": f"the lowest closing price of the last {period} days, including today"}[name]
 
 
 def _operand(o) -> str:
