@@ -1,3 +1,8 @@
+# !! OLD EC2 SERVER, DESTROY ONLY. Do not add anything here. !!
+# The new hosting (Amplify, Lightsail, CloudFront) lives in terraform/hosting/ and
+# terraform/bootstrap/. They use their own state and never touch this folder, and this
+# folder's state (in Jenkins) never touches them.
+#
 # NOT USED by the pipeline since M0-13: Jenkins no longer runs terraform. Kept ONLY
 # so Hamza can run `terraform destroy` on the existing EC2 server (see docs/DEPLOY.md).
 # Delete this file once the destroy is done and the AWS console shows nothing left.

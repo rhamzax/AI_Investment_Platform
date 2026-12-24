@@ -9,6 +9,9 @@ logs/
 # Deploy stages (terraform/, ansible/)
 terraform/.terraform/
 terraform/*.tfstate*
+terraform/*/.terraform/
+terraform/*/*.tfstate*
+terraform/*/*.tfvars
 ansible/key.pem
 ansible/backend.env
 
