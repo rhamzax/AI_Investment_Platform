@@ -66,7 +66,7 @@ def describe(spec: StrategySpec) -> str:
         f"Buy when {_group(spec.entry)}.",
         f"Sell when {_group(spec.exit)}.",
         f"Put {_num(spec.sizing.value)}% of the account in each position.",
-        f"Hold at most {spec.max_positions} positions at once.",
+        f"Hold at most {spec.max_positions} position{'' if spec.max_positions == 1 else 's'} at once.",
     ]
     r = spec.rank_by
     lines.append(

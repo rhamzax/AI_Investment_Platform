@@ -125,7 +125,9 @@ def results_row(r: BacktestResult) -> dict:
         "spy": {"total_return": _frac(r.spy_return_pct)},
         "curve": [{"date": d.isoformat(), "strategy": float(s), "spy": float(y)} for d, s, y in r.curve],
         "trades": [{"ticker": t.ticker, "entry_date": t.buy_date.isoformat(), "exit_date": t.sell_date.isoformat(),
-                    "return": _frac(t.return_pct), "reason": t.condition} for t in r.trades],
+                    "return": _frac(t.return_pct), "reason": t.condition} for t in r.trades]
+                  + [{"ticker": t.ticker, "entry_date": t.buy_date.isoformat(), "exit_date": None,
+                      "return": _frac(t.return_pct), "reason": ""} for t in r.open_positions],
         "warnings": [WARNING_TEXT.get(w, "Check this result carefully.") for w in r.warnings],
         "finished_at": quota.now_utc().isoformat(),
     }

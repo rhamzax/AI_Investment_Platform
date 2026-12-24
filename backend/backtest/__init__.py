@@ -51,6 +51,17 @@ class Trade:
 
 
 @dataclass(frozen=True)
+class OpenTrade:
+    """A position still held on the last day: valued at the last close, nothing sold, no sell slippage."""
+    ticker: str
+    buy_date: date
+    shares: int
+    buy_price: Decimal
+    last_close: Decimal
+    return_pct: Decimal  # last close over buy price (slippage included), in percent
+
+
+@dataclass(frozen=True)
 class BacktestResult:
     in_sample: PeriodResult
     held_out: PeriodResult
@@ -60,6 +71,7 @@ class BacktestResult:
     warnings: tuple[str, ...]
     vs_spy_points: Decimal  # whole run, start to end
     spy_return_pct: Decimal  # SPY over the whole run, start to end
+    open_positions: tuple[OpenTrade, ...] = ()  # not counted in trades, win rate or any return above
 
 
 def _round(x: Fraction, places: int) -> Decimal:
@@ -174,4 +186,8 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
     warnings = (("too_few_trades",) if len(closed) < MIN_TRADES else ()) + \
                (("open_positions",) if account.positions else ())
     return BacktestResult(in_sample, held_out, split, curve, tuple(map(_trade, closed)), warnings,
-                          _vs_spy(START_CASH, values, START_CASH, spy_values), _return_pct(START_CASH, spy_values))
+                          _vs_spy(START_CASH, values, START_CASH, spy_values), _return_pct(START_CASH, spy_values),
+                          tuple(OpenTrade(t, p.buy_date, p.shares, _round(p.buy_price, 4),
+                                          _round(account.last_close[t], 4),
+                                          _round((account.last_close[t] / p.buy_price - 1) * 100, 2))
+                                for t, p in account.positions.items()))
