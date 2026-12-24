@@ -64,6 +64,8 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-17 | A permanent browser test from idea to result | qa-engineer | M1-13 | done |
 | M1-18 | Final review of M1-14 to M1-16, and its two backend fixes | code-reviewer, backend-engineer | M1-16 | done |
 | M1-19 | SPY stands beside every backtest return, just as prominent | frontend-engineer | M1-14 | done |
+| M1-20 | Overnight and same-day trading, plus breakouts, gaps, volume spikes and take profit | quant-engineer | M1-19 | doing |
+| M1-21 | The Strategist understands common trading words, and says plainly what it can't test | backend-engineer, frontend-engineer | M1-20 | todo |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
