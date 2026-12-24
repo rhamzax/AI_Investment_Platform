@@ -191,7 +191,7 @@ export function BacktestChart({
                 <li key={j}>
                   {/* ticker and reason are text from the backtester: plain text only */}
                   {e.kind === "buy" ? "Bought" : "Sold"} {e.ticker}
-                  {e.reason ? ` · ${sellReason(e.reason)}` : ""}
+                  {e.reason ? sellReason(e.reason).replace(/^Sold /, " ").replace(/^(?! )/, " · ") : ""}
                 </li>
               ))}
             </ul>
