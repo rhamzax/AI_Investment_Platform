@@ -1,25 +1,27 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Log in to Agentum</title><link rel="stylesheet" href="base.css">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Log in to Agentum</title><script>document.documentElement.dataset.theme=localStorage.theme||"dark"</script><link rel="stylesheet" href="base.css">
 <style>
 main{display:grid;min-height:100dvh}
-.art{overflow:hidden;background:#fff}.art img{display:block;width:100%;height:100%;object-fit:cover;object-position:72% 30%}
+.art{overflow:hidden;background:var(--ground)}.art picture{height:100%}.art .night{display:block}.art img{display:block;width:100%;height:100%;object-fit:cover;object-position:72% 30%}
 .panel{padding:18px 24px 28px;display:flex;flex-direction:column;justify-content:center}
 .in{width:100%;max-width:400px;margin:0 auto}
-h1{font-size:38px;margin:8px 0 8px}.in>p{color:var(--soft);margin-bottom:20px}
+h1{font-size:2.375rem;margin:8px 0 8px}.in>p{color:var(--soft);margin-bottom:20px}
 .or{color:var(--soft);text-align:center;padding:10px 0}
 label{font-weight:500;display:block;margin-bottom:8px}
-input{width:100%;height:var(--tap);border:1.5px solid var(--edge);border-radius:14px;padding:0 16px;background:#fff;margin-bottom:12px}
-input:focus{outline:0;border-color:var(--cobalt);box-shadow:0 0 0 3px var(--ice-2)}
+input{width:100%;height:var(--tap);border:1.5px solid var(--edge);border-radius:14px;padding:0 16px;background:var(--field);margin-bottom:12px}
+
 .in>p.new{margin:14px 0 0;color:var(--ink)}.new a{font-weight:600;text-underline-offset:4px;display:inline-flex;min-height:44px;align-items:center}
 @media(max-width:899px){main{grid-template-rows:min(32dvh,300px) 1fr}.panel{justify-content:flex-start}}
-@media(min-width:900px){main{grid-template-columns:1fr 1fr}.art{height:100dvh;position:sticky;top:0}.art img{object-position:60% 100%}h1{font-size:56px;margin:20px 0 12px}}
-</style></head><body><main>
-<div class="art"><picture><source media="(max-width:899px)" srcset="assay-wide.webp"><img src="assay-tall.webp" alt="A 16th-century woodcut of a master testing molten silver at a furnace while an assistant wheels in more ore"></picture></div>
+@media(min-width:900px){main{grid-template-columns:1fr 1fr}.art{height:100dvh;position:sticky;top:0}.art img{object-position:60% 100%}h1{font-size:3.5rem;margin:20px 0 12px}}
+</style></head><body><main id="content" tabindex="-1">
+<div class="art"><picture class="night"><source media="(max-width:899px)" srcset="assay-wide-night.webp"><img src="assay-tall-night.webp" alt="A 16th-century woodcut of a master testing molten silver at a furnace while an assistant wheels in more ore"></picture><picture class="day"><source media="(max-width:899px)" srcset="assay-wide.webp"><img src="assay-tall.webp" alt="A 16th-century woodcut of a master testing molten silver at a furnace while an assistant wheels in more ore"></picture></div>
 <div class="panel"><div class="in rise">
-<a class="mark" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2048ff" d="M12 1.5 22.5 22h-6.2L12 13.2 7.7 22H1.5z"/><circle cx="12" cy="20" r="2.6" fill="#ffcd33"/></svg>Agentum</a>
+<a class="mark" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 22.5 22h-6.2L12 13.2 7.7 22H1.5z"/><circle cx="12" cy="20" r="2.6" class="logo-dot"/></svg>Agentum</a>
 <h1>Test it before you trust it</h1>
 <p>Describe a trading idea. We test it on years of real prices, then tell you what held up and what didn’t.</p>
 <div><a class="btn" href="home.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="m11.6 11.6 8.9 8.9M17 17l2.5-2.5M14 14l2-2"/></svg>Log in with a passkey</a>
 <div class="or">or</div>
-<form action="home.html"><label for="e">Email</label><input id="e" type="email" autocomplete="email" inputmode="email"><button class="btn quiet">Email me a code</button></form></div>
+<form action="home.html" novalidate><label for="e">Email</label><input id="e" name="email" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" aria-describedby="ee"><p class="err" id="ee"></p><button class="btn quiet">Email me a code</button></form></div>
 <p class="new">New here? <a href="index.html">Create an account</a></p>
-</div></div></main></body></html>
+</div></div></main><script>
+document.querySelector("form").onsubmit=v=>{const ok=e.value&&e.validity.valid;e.setAttribute("aria-invalid",!ok);ee.textContent=ok?"":"Enter an email address, like name@example.com";if(!ok){v.preventDefault();e.focus()}};
+</script></body></html>
