@@ -2,24 +2,22 @@ import Link from "next/link";
 
 import { BacktestChart } from "@/components/BacktestChart";
 import { IdeaForm } from "@/components/IdeaForm";
-import { SampleLabel } from "@/components/SampleLabel";
+import { NextSteps } from "@/components/NextSteps";
+import { NotSetUp } from "@/components/NotSetUp";
 import { StrategiesSection } from "@/components/StrategiesSection";
 import { Return } from "@/components/StrategyBits";
 import { signedPoints, tone } from "@/lib/format";
-import { fetchStrategies, SAMPLES_ON } from "@/lib/queries";
+import { fetchStrategies, read } from "@/lib/queries";
 import { toListRow } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
 
-import HoldingsPage from "./holdings/page";
-
 export const dynamic = "force-dynamic";
 
-// Home: what the app does and the idea box, the newest result beside it, then the strategies list.
+// Home: what the app does and the idea box. With no strategies, three steps sit beside the box.
+// Otherwise the newest result sits beside it, then the strategies list.
 export default async function HomePage() {
-  // Production keeps showing Holdings until the strategy backend is ready.
-  if (!SAMPLES_ON) return HoldingsPage();
-
-  const strategies = await fetchStrategies(await createClient());
+  const loaded = await read(async () => fetchStrategies(await createClient()));
+  const strategies = loaded.ready ? loaded.data : [];
   const rows = strategies.map(toListRow);
   const newest = strategies
     .filter((s) => s.latest.backtest?.status === "done" && s.latest.backtest.curve)
@@ -32,7 +30,6 @@ export default async function HomePage() {
       <div className="grid gap-10 min-[1200px]:grid-cols-2 min-[1200px]:gap-16">
         <div className="grid content-start gap-6">
           <div className="grid justify-items-start gap-3">
-            <SampleLabel />
             <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">
               Test a trading idea on past prices
             </h1>
@@ -41,10 +38,12 @@ export default async function HomePage() {
               did against SPY, a fund that tracks the S&amp;P 500.
             </p>
           </div>
-          <IdeaForm blocked={null} sample />
+          <IdeaForm />
         </div>
 
-        {newest && test?.curve && row ? (
+        {!loaded.ready ? (
+          <NotSetUp />
+        ) : newest && test?.curve && row ? (
           <section aria-labelledby="newest" className="grid content-start gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6">
               <h2 id="newest" className="text-2xl font-semibold tracking-tight">
@@ -75,11 +74,13 @@ export default async function HomePage() {
                 </div>
               ) : null}
             </dl>
-            <BacktestChart curve={test.curve} splitDate={test.split_date} />
+            {test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} /> : null}
           </section>
+        ) : rows.length === 0 ? (
+          <NextSteps />
         ) : null}
       </div>
-      <StrategiesSection rows={rows} headingId="home-list" />
+      {loaded.ready ? <StrategiesSection rows={rows} headingId="home-list" /> : null}
     </div>
   );
 }

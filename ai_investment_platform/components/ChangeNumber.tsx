@@ -47,18 +47,15 @@ export function ChangeNumber({
   strategyId,
   baseVersion,
   spec,
-  sample,
 }: {
   strategyId: string;
   baseVersion: number;
   spec: Record<string, unknown>;
-  sample: boolean;
 }) {
   const router = useRouter();
   const options = leaves(spec);
   const [text, setText] = useState(() => options.map((o) => String(o.value)));
   const [error, setError] = useState("");
-  const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
 
   if (options.length === 0) return <p className="text-ink-secondary">These rules have no numbers to change.</p>;
@@ -68,15 +65,10 @@ export function ChangeNumber({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (sending) return;
-    setNote("");
     const values = text.map((t) => (t.trim() === "" ? NaN : Number(t)));
     if (values.some((v) => !Number.isFinite(v))) return setError("Every box needs a number.");
     const changed = options.map((o, i) => ({ o, v: values[i] })).filter(({ o, v }) => v !== o.value);
     if (changed.length === 0) return setError("Change at least one number first.");
-    if (sample) {
-      setError("");
-      return setNote("Sample data: nothing was saved.");
-    }
     if (changed.length > 1) return setError("For now, save one changed number at a time. Change one, save, then change the next.");
     setError("");
     setSending(true);
@@ -124,9 +116,6 @@ export function ChangeNumber({
       ))}
       <p id="edit-msg" role="alert" className="font-semibold text-critical empty:hidden">
         {error}
-      </p>
-      <p role="status" className="text-ink-secondary empty:hidden">
-        {note}
       </p>
       <button type="submit" disabled={sending} className={`${PRIMARY_BTN} sm:max-w-xs`}>
         {sending ? "Saving…" : `Save as version ${baseVersion + 1}`}

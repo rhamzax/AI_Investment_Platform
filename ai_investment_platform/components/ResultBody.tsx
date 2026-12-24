@@ -3,7 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { BacktestChart } from "@/components/BacktestChart";
 import { Rules } from "@/components/Rules";
 import { TradeList } from "@/components/TradeList";
-import { day, plainPct, signedPct, signedPoints, tone } from "@/lib/format";
+import { day, orNone, plainPct, signedPct, signedPoints, tone } from "@/lib/format";
 import type { BacktestRow, PeriodMetrics } from "@/lib/m1Types";
 
 const H2 = "text-2xl font-semibold tracking-tight";
@@ -40,8 +40,8 @@ function Numbers({ seen, held }: { seen: PeriodMetrics | null; held: PeriodMetri
     ["Against SPY", (m) => (m.vs_spy_points !== undefined ? signedPoints(m.vs_spy_points) : NA)],
     ["Biggest fall", (m) => signedPct(m.max_drawdown)],
     ["Trades", (m) => String(m.trades)],
-    ["Win rate", (m) => plainPct(m.win_rate)],
-    ["Sharpe ratio", (m) => m.sharpe.toFixed(2)],
+    ["Win rate", (m) => orNone(m.win_rate, plainPct)],
+    ["Sharpe ratio", (m) => orNone(m.sharpe, (n) => n.toFixed(2))],
   ];
   return (
     <table className="w-full border-collapse text-start">
@@ -82,7 +82,7 @@ export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRo
           ) : (
             <p className="text-ink-secondary">No numbers were saved for these dates.</p>
           )}
-          {test.curve ? <BacktestChart curve={test.curve} splitDate={test.split_date} /> : null}
+          {test.curve && test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} /> : null}
         </div>
         <section aria-labelledby="numbers" className="grid gap-3">
           <h2 id="numbers" className={H2}>

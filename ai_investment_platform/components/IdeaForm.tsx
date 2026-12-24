@@ -13,7 +13,7 @@ export const FIELD =
 
 const EXAMPLES = [
   "Buy when the price crosses its 200-day average",
-  "Hold the five strongest stocks each month",
+  "Buy SPY when RSI drops below 30, sell when it rises above 55",
 ];
 
 export type Blocked = "limit" | "paused" | null;
@@ -43,13 +43,13 @@ export function BlockedBanner({ blocked }: { blocked: Blocked }) {
   );
 }
 
-export function IdeaForm({ blocked: initialBlocked, sample }: { blocked: Blocked; sample: boolean }) {
+export function IdeaForm() {
   const router = useRouter();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [idea, setIdea] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const [blocked, setBlocked] = useState<Blocked>(initialBlocked);
+  const [blocked, setBlocked] = useState<Blocked>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -61,10 +61,6 @@ export function IdeaForm({ blocked: initialBlocked, sample }: { blocked: Blocked
     }
     setError("");
     setSending(true);
-    if (sample) {
-      router.push("/new?run=sample-working");
-      return;
-    }
     try {
       const { status, data } = await postJson("/strategist/runs", { idea: text });
       if (status === 202 || (status === 409 && typeof data.run_id === "string")) {

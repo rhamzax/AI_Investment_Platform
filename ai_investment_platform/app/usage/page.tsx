@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
-import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
-import { fetchUsage } from "@/lib/queries";
+import { Disclaimer } from "@/components/Disclaimer";
+import { NotSetUp } from "@/components/NotSetUp";
+import { fetchUsage, read } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +28,8 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
 }
 
 export default async function UsagePage() {
-  const usage = await fetchUsage(await createClient());
-  if (!usage) notFound(); // until the backend is ready
+  const loaded = await read(async () => fetchUsage(await createClient()));
+  const usage = loaded.ready ? loaded.data : null;
 
   return (
     <div className="mx-auto grid w-full max-w-[1160px] gap-6 px-5 py-6 min-[900px]:px-10">
@@ -37,10 +37,10 @@ export default async function UsagePage() {
         <Link href="/account" className="inline-flex min-h-11 items-center underline underline-offset-4">
           Back to account
         </Link>
-        <SampleLabel />
         <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Usage</h1>
       </div>
       <div className="grid max-w-xl gap-6">
+        {!usage ? <NotSetUp /> : <>
         <section aria-labelledby="today" className="rounded-2xl bg-card p-5">
           <h2 id="today" className={H2}>
             Today
@@ -61,16 +61,13 @@ export default async function UsagePage() {
               <span className="tabular-nums">{usage.saved.used} of {usage.saved.limit}</span>
             </li>
             <li className={ROW}>
-              <span>Paper trading at once</span>
-              <span className="tabular-nums">{usage.paper.used} of {usage.paper.limit}</span>
-            </li>
-            <li className={ROW}>
               <span>Longest idea</span>
               <span className="tabular-nums">{usage.idea_chars.toLocaleString("en-US")} characters</span>
             </li>
           </ul>
         </section>
-        <p className="text-ink-secondary">Backtests run one at a time. A second one waits until the first is done.</p>
+        <p className="text-ink-secondary">Backtests run one at a time. Start a second and you are taken to the one already running.</p>
+        </>}
         <Disclaimer />
       </div>
     </div>

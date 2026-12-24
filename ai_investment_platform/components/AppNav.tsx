@@ -24,16 +24,10 @@ import { createClient } from "@/lib/supabase/client";
 // `tab` is the label on the phone tab bar; links without one are not tabs (Account leads to them).
 type NavLink = { href: string; label: string; icon: LucideIcon; tab?: string; also?: string };
 
-// The strategy screens read sample rows, so they exist in development only. In production Home shows Holdings.
-const DEV = process.env.NODE_ENV !== "production";
 const MAIN: NavLink[] = [
   { href: "/", label: "Home", icon: House, tab: "Home" },
-  ...(DEV
-    ? [
-        { href: "/new", label: "New test", icon: FlaskConical, tab: "New" },
-        { href: "/strategies", label: "Strategies", icon: ListChecks, tab: "Strategies", also: "/compare" },
-      ]
-    : []),
+  { href: "/new", label: "New test", icon: FlaskConical, tab: "New" },
+  { href: "/strategies", label: "Strategies", icon: ListChecks, tab: "Strategies", also: "/compare" },
   { href: "/account", label: "Account", icon: User, tab: "Account" },
 ];
 const RESEARCH: NavLink[] = [

@@ -17,12 +17,10 @@ export function AnswersForm({
   runId,
   questions,
   options,
-  sample,
 }: {
   runId: string;
   questions: string[];
   options: string[][];
-  sample: boolean;
 }) {
   const router = useRouter();
   const [index, setIndex] = useState(0);
@@ -36,10 +34,6 @@ export function AnswersForm({
   async function send(final: string[]) {
     setError("");
     setSending(true);
-    if (sample) {
-      router.push("/new?run=sample-rules");
-      return;
-    }
     try {
       const { status, data } = await postJson(`/strategist/runs/${encodeURIComponent(runId)}/answers`, { answers: final });
       if (status === 202) {

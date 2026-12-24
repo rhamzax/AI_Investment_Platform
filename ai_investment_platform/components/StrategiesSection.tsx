@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { PRIMARY_BTN } from "@/components/AuthCard";
-import { Disclaimer } from "@/components/SampleLabel";
+import { Disclaimer } from "@/components/Disclaimer";
 import { StrategyList } from "@/components/StrategyList";
 import type { ListRow } from "@/lib/strategyRows";
 

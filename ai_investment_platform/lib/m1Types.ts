@@ -29,8 +29,8 @@ export type PeriodMetrics = {
   vs_spy_points?: number;
   max_drawdown: number; // zero or negative
   trades: number;
-  win_rate: number; // 0 to 1
-  sharpe: number;
+  win_rate: number | null; // 0 to 1. Null when there were no trades. Shown as "–", never 0.
+  sharpe: number | null; // Null when it can't be worked out. Shown as "–", never 0.
 };
 
 export type CurvePoint = { date: string; strategy: number; spy: number }; // both normalised to 100,000
@@ -49,9 +49,10 @@ export type BacktestRow = {
   strategy_version_id: string;
   status: "running" | "done" | "failed";
   error: string | null;
-  start_date: string;
-  split_date: string;
-  end_date: string;
+  // Null while the test is running or after it failed.
+  start_date: string | null;
+  split_date: string | null;
+  end_date: string | null;
   in_sample: PeriodMetrics | null;
   held_out: PeriodMetrics | null;
   spy: { total_return: number } | null;
@@ -73,7 +74,8 @@ export type AgentRunRow = {
   error: string | null;
   strategy_version_id: string | null;
   tries: number;
-  step?: 1 | 2 | 3 | 4; // NOT in M1-4: which working step the Strategist is on. Assumed; without it no steps are shown.
+  // Which working step the Strategist is on. Null until it says. Without it no step is shown as done.
+  step?: "reading" | "stocks" | "rules" | "checking" | null;
   cost_cents: number;
   created_at: string;
   // NOT in M1-4: how an "idea not supported" outcome is stored is undecided. Assumed here.
@@ -83,28 +85,13 @@ export type AgentRunRow = {
   options?: string[][] | null;
 }
 
-// Sample-only shapes for the pages whose tables do not exist yet. Every number is stored, never worked out here.
+// Counts from the `usage` and `strategies` tables, with the limits from M1-4.
 export type UsageRow = {
   ideas: { used: number; limit: number };
   backtests: { used: number; limit: number };
   saved: { used: number; limit: number };
-  paper: { used: number; limit: number };
   idea_chars: number;
 };
-
-export type PaperRow = {
-  id: string;
-  strategy_id: string;
-  name: string;
-  state: "paused_loss" | "waiting_price";
-  value: string; // already formatted, e.g. "$81,190"
-  high: string;
-  loss: string; // "−$20,810 (−20.4%)"
-  paused_on: string;
-  spy_since: string;
-  positions: { ticker: string; shares: number; value: string; change: string }[];
-  orders: { title: string; detail: string; price: string; status: "waiting" | "filled"; why?: string; why_waiting?: string }[];
-};;
 
 // What the pages need, joined from the rows above.
 export type StrategySummary = {

@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { PRIMARY_BTN, SECONDARY_BTN } from "@/components/AuthCard";
 import { Rules } from "@/components/Rules";
 import { RunTestButton } from "@/components/RunTestButton";
-import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
+import { BacktestChart } from "@/components/BacktestChart";
+import { Disclaimer } from "@/components/Disclaimer";
+import { NotSetUp } from "@/components/NotSetUp";
 import { Chip, Return, StatusChip } from "@/components/StrategyBits";
 import { day, signedPct, signedPoints, tone } from "@/lib/format";
-import { fetchStrategyDetail, SAMPLES_ON } from "@/lib/queries";
+import { fetchStrategyDetail, read } from "@/lib/queries";
 import { changeList, statusOf, STATUS_LABEL } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,9 +18,16 @@ export const dynamic = "force-dynamic";
 const H2 = "text-2xl font-semibold tracking-tight";
 
 export default async function StrategyPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!SAMPLES_ON) notFound(); // until the backend is ready
   const { id } = await params;
-  const detail = await fetchStrategyDetail(await createClient(), id);
+  const loaded = await read(async () => fetchStrategyDetail(await createClient(), id));
+  if (!loaded.ready) {
+    return (
+      <div className="mx-auto grid w-full max-w-[1800px] gap-6 px-5 py-6 min-[900px]:px-10">
+        <NotSetUp />
+      </div>
+    );
+  }
+  const detail = loaded.data;
   if (!detail) notFound();
   const { strategy, versions } = detail;
   const latest = versions[0];
@@ -29,12 +38,11 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   const next = latest.version.version + 1;
 
   return (
-    <div className="mx-auto grid w-full max-w-[2200px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-[1800px] gap-8 px-5 py-6 min-[900px]:px-10">
       <div className="grid justify-items-start gap-3">
         <Link href="/strategies" className="inline-flex min-h-11 items-center underline underline-offset-4">
           Back to my strategies
         </Link>
-        <SampleLabel />
         <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">{strategy.name}</h1>
         <p className="flex flex-wrap items-center gap-2">
           <Chip>Version {latest.version.version} · latest</Chip>
@@ -42,7 +50,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
         </p>
       </div>
 
-      <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] min-[900px]:gap-12">
+      <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[900px]:gap-12 min-[1500px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         {/* Phone order: result, rules, edit, what changed, versions. Desktop: rules on the left, result and versions on the right. */}
         <div className="grid gap-8 min-[900px]:contents">
           <section aria-labelledby="result" className="grid gap-3 min-[900px]:col-start-2 min-[900px]:row-start-1">
@@ -71,6 +79,14 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                     Held-out dates: <Return value={done.held_out.total_return} />
                   </p>
                 ) : null}
+                {done.curve && done.split_date ? <BacktestChart curve={done.curve} splitDate={done.split_date} /> : null}
+                {done.warnings && done.warnings.length > 0 ? (
+                  <ul className="grid list-disc gap-1 rounded-2xl bg-warning p-4 ps-9 text-warning-ink">
+                    {done.warnings.map((w, i) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                ) : null}
                 <Disclaimer />
                 <Link
                   href={`/strategies/${strategy.id}/v/${latest.version.version}`}
@@ -97,7 +113,6 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                     versionId={latest.version.id}
                     strategyId={strategy.id}
                     version={latest.version.version}
-                    sample={SAMPLES_ON}
                     label={test ? "Run backtest again" : "Run backtest"}
                   />
                 )}
@@ -109,7 +124,9 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
             <h2 id="rules" className={H2}>
               Rules
             </h2>
-            <Rules text={latest.version.rules_text} />
+            <div className="rounded-2xl bg-card p-5 min-[900px]:p-8">
+              <Rules text={latest.version.rules_text} wide />
+            </div>
           </section>
 
           <section aria-label="Edit rules" className="grid max-w-xl content-start gap-3 min-[900px]:col-start-1 min-[900px]:row-start-3">

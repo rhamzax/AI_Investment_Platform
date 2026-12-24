@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { SECONDARY_BTN } from "@/components/AuthCard";
 import { CompareChart } from "@/components/CompareChart";
-import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
+import { Disclaimer } from "@/components/Disclaimer";
+import { NotSetUp } from "@/components/NotSetUp";
 import { VersionPicker, type PickOption } from "@/components/VersionPicker";
-import { day, plainPct, signedPct, tone } from "@/lib/format";
+import { day, orNone, plainPct, signedPct, tone } from "@/lib/format";
 import type { PeriodMetrics, ResultData } from "@/lib/m1Types";
-import { fetchResult, fetchStrategies, fetchStrategyDetail, SAMPLES_ON } from "@/lib/queries";
+import { fetchResult, fetchStrategies, fetchStrategyDetail, read } from "@/lib/queries";
 import { lineDiff } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,25 +28,35 @@ async function load(db: Awaited<ReturnType<typeof createClient>>, ref: string | 
 const NA = <span className="text-ink-secondary">–</span>;
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<Params> }) {
-  if (!SAMPLES_ON) notFound(); // until the backend is ready
   const { a: aRef, b: bRef } = await searchParams;
   const db = await createClient();
 
   // Drafts and unfinished tests are not listed: they have no results yet.
-  const options: Option[] = [];
-  for (const { strategy } of await fetchStrategies(db)) {
-    const detail = await fetchStrategyDetail(db, strategy.id);
-    for (const { version, backtest } of detail?.versions ?? []) {
-      if (backtest?.status !== "done") continue;
-      options.push({
-        value: `${strategy.id}:${version.version}`,
-        label: `Version ${version.version}${backtest.in_sample ? ` · ${signedPct(backtest.in_sample.total_return)}` : ""}`,
-        group: strategy.name,
-      });
+  const loaded = await read(async () => {
+    const options: Option[] = [];
+    for (const { strategy } of await fetchStrategies(db)) {
+      const detail = await fetchStrategyDetail(db, strategy.id);
+      for (const { version, backtest } of detail?.versions ?? []) {
+        if (backtest?.status !== "done") continue;
+        options.push({
+          value: `${strategy.id}:${version.version}`,
+          label: `Version ${version.version}${backtest.in_sample ? ` · ${signedPct(backtest.in_sample.total_return)}` : ""}`,
+          group: strategy.name,
+        });
+      }
     }
+    const [a, b] = await Promise.all([load(db, aRef), load(db, bRef)]);
+    return { options, a, b };
+  });
+  if (!loaded.ready) {
+    return (
+      <div className="mx-auto grid w-full max-w-[2200px] gap-6 px-5 py-6 min-[900px]:px-10">
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Compare</h1>
+        <NotSetUp />
+      </div>
+    );
   }
-
-  const [a, b] = await Promise.all([load(db, aRef), load(db, bRef)]);
+  const { options, a, b } = loaded.data;
   const ready = (r: ResultData | null) => (r?.backtest?.status === "done" ? r : null);
   const A = ready(a);
   const B = ready(b);
@@ -61,8 +71,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     ["Held-out period", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "held"],
     ["Biggest fall", (m) => signedPct(m.max_drawdown), "seen"],
     ["Trades", (m) => String(m.trades), "seen"],
-    ["Win rate", (m) => plainPct(m.win_rate), "seen"],
-    ["Sharpe ratio", (m) => m.sharpe.toFixed(2), "seen"],
+    ["Win rate", (m) => orNone(m.win_rate, plainPct), "seen"],
+    ["Sharpe ratio", (m) => orNone(m.sharpe, (n) => n.toFixed(2)), "seen"],
   ];
   const cell = (r: ResultData, which: "seen" | "held", f: (m: PeriodMetrics) => React.ReactNode) => {
     const m = which === "seen" ? r.backtest?.in_sample : r.backtest?.held_out;
@@ -78,7 +88,6 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto grid w-full max-w-[2200px] gap-8 px-5 py-6 min-[900px]:px-10">
       <div className="grid justify-items-start gap-3">
-        <SampleLabel />
         <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Compare</h1>
         <Disclaimer />
       </div>

@@ -1,9 +1,7 @@
-"use client";
+import type { AgentRunRow } from "@/lib/m1Types";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-
-import { Rules } from "@/components/Rules";
+// The row's own words for the step, as a number from 1 to 4. Anything else gives 0: no step is shown.
+export const stepNumber = (step: AgentRunRow["step"]) => (step ? ["reading", "stocks", "rules", "checking"].indexOf(step) + 1 : 0);
 
 const STEPS = [
   { name: "Read your idea", doing: "Finding what you want to buy and when you want to sell." },
@@ -76,28 +74,5 @@ export function WorkingOnIt({ children }: { children: React.ReactNode }) {
       <Ring />
       <p role="status">{children}</p>
     </div>
-  );
-}
-
-// Development only: plays the four steps on a timer so the animation can be watched. Not a real run.
-export function SampleBuild({ rulesText }: { rulesText: string }) {
-  const [step, setStep] = useState(1);
-  useEffect(() => {
-    if (step > 4) return;
-    const id = setTimeout(() => setStep((s) => s + 1), 3000);
-    return () => clearTimeout(id);
-  }, [step]);
-
-  if (step <= 4) return <StepList step={step} />;
-  return (
-    <section className="grid gap-5">
-      <StepList step={5} />
-      <div className="rounded-2xl bg-card p-5">
-        <Rules text={rulesText} reveal />
-      </div>
-      <Link href="/new?run=sample-working" className="min-h-11 py-2 underline underline-offset-4">
-        Play it again
-      </Link>
-    </section>
   );
 }
