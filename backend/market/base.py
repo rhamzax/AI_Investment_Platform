@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol, Sequence
 
@@ -73,6 +73,15 @@ class PriceProvider(Protocol):
 
     def search(self, query: str) -> tuple[SearchHit, ...]:
         """Stocks and ETFs matching the text, at most 8. An outage gives an empty tuple."""
+        ...
+
+    def get_quote(self, ticker: str) -> tuple[Decimal, datetime]:
+        """(latest price, its time with a time zone). May be delayed, so callers check the time.
+        Raises a MarketDataError subclass when there is none."""
+        ...
+
+    def get_intraday(self, ticker: str) -> tuple[tuple[datetime, Decimal], ...]:
+        """(time, price) once a minute for the latest session, oldest first. Raises a MarketDataError subclass when there is none."""
         ...
 
 

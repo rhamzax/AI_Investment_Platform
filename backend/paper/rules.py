@@ -7,12 +7,12 @@ from zoneinfo import ZoneInfo
 
 from backtest.engine import BUY_SLIPPAGE, SELL_SLIPPAGE
 from market.base import Bar
+from market.hours import is_open
 
 NEW_YORK = ZoneInfo("America/New_York")
 MARKET_OPEN = time(9, 30)
 STARTING_CASH = Decimal("50000")
-# One place for the 10% rule (SPEC section 4). Open question for Hamza: should it apply to orders people place themselves?
-MAX_POSITION_PCT = Decimal("0.10")
+QUOTE_MAX_AGE = timedelta(minutes=20)  # an older latest price never fills an order
 BUY_SLIP = Decimal(BUY_SLIPPAGE.numerator) / Decimal(BUY_SLIPPAGE.denominator)  # 1.0005, the backtester's value
 SELL_SLIP = Decimal(SELL_SLIPPAGE.numerator) / Decimal(SELL_SLIPPAGE.denominator)
 SHARE_STEP, CENT, PRICE_STEP = Decimal("0.0001"), Decimal("0.01"), Decimal("0.0001")
@@ -57,6 +57,34 @@ def decide_fill(order: dict, bars: Sequence[Bar]) -> tuple[date, Decimal] | None
         if not buy and bar.high >= limit:
             return bar.date, max(bar.open, limit)
     return None
+
+
+def usable_quote(quote: tuple[Decimal, datetime] | None, now: datetime) -> tuple[Decimal, datetime] | None:
+    """The quote only if it may fill an order now: the market is open, the price is a real number, it was made
+    during today's session, is not from the future and is at most 20 minutes old. Anything else: None, the order waits."""
+    try:
+        price, at = quote
+        if not (isinstance(price, Decimal) and price.is_finite() and price > 0 and at.tzinfo is not None):
+            return None
+    except (TypeError, ValueError, AttributeError):  # a missing or malformed quote
+        return None
+    if not is_open(now) or not is_open(at) or at.astimezone(NEW_YORK).date() != now.astimezone(NEW_YORK).date():
+        return None
+    return quote if timedelta(0) <= now - at <= QUOTE_MAX_AGE else None
+
+
+def decide_quote_fill(order: dict, quote: tuple[Decimal, datetime] | None, now: datetime) -> Decimal | None:
+    """Price a waiting order fills at from the latest price, or None. A market order pays 0.05% slippage;
+    a limit order fills at the latest price once it is at or better than the limit, with no slippage."""
+    usable = usable_quote(quote, now)
+    if usable is None:
+        return None
+    price, buy = usable[0], order["side"] == "buy"
+    if order["type"] == "market":
+        price *= BUY_SLIP if buy else SELL_SLIP
+    elif (price > order["limit_price"]) if buy else (price < order["limit_price"]):
+        return None
+    return price.quantize(PRICE_STEP, rounding=ROUND_HALF_UP)
 
 
 def reserve(order: dict, price: Decimal | None) -> Decimal:
@@ -104,9 +132,9 @@ def build_ledger(starting_cash: Decimal, orders: Sequence[dict]) -> Ledger:
 
 
 def check_new_order(order: dict, price: Decimal, ledger: Ledger, waiting: Sequence[dict],
-                    prices: dict[str, Decimal], total_value: Decimal) -> str | None:
-    """A plain sentence when the order can't be placed, else None. `price` is the ticker's last close,
-    `waiting` the user's waiting orders, `prices` last closes by ticker, `total_value` the account value."""
+                    prices: dict[str, Decimal]) -> str | None:
+    """A plain sentence when the order can't be placed, else None. `price` is the ticker's latest known price,
+    `waiting` the user's waiting orders, `prices` the latest known prices by ticker."""
     ticker = order["ticker"]
     mine = [w for w in waiting if w["ticker"] == ticker]
     if order["side"] == "sell":
@@ -125,14 +153,7 @@ def check_new_order(order: dict, price: Decimal, ledger: Ledger, waiting: Sequen
         return f"You have {usd(max(available, Decimal(0)))} available."
     if order["dollars"] is not None and order_shares(order, price) <= 0:
         return "That amount is too small to buy any shares."
-    # Waiting buys of the same stock count too, so two orders can't pass the limit together.
-    exposed = (ledger.shares.get(ticker, Decimal(0)) + sum(
-        (order_shares(w, price) for w in mine if w["side"] == "buy"), Decimal(0))) * price
-    room = total_value * MAX_POSITION_PCT - exposed
-    if need > room:
-        return (f"One stock can be at most {MAX_POSITION_PCT:.0%} of your account. "
-                f"You can add up to {usd(max(room, Decimal(0)))} of {ticker}.")
-    return None
+    return None  # cash is the only limit on size for orders people place themselves (SPEC section 4)
 
 
 def fill_shares(order: dict, price: Decimal, ledger: Ledger) -> tuple[Decimal, str | None]:

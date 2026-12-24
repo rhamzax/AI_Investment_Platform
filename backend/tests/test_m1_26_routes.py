@@ -120,15 +120,15 @@ def test_job_stores_the_record_and_owner_reads_all_three_routes(client, db, samp
 
 
 @pytest.mark.parametrize("route", ROUTES)
-def test_non_owner_gets_403(client, db, sample_prices, route):
-    bid = run(client, db)  # the fixture user is not the owner
-    assert client.get(url(bid, route)).status_code == 403
+def test_non_owner_reads_their_own_test(client, db, sample_prices, route):
+    bid = run(client, db)  # the fixture user is not the owner: M2-5 opened these routes to every signed-in user
+    assert client.get(url(bid, route)).status_code == 200
 
 
 @pytest.mark.parametrize("route", ROUTES)
 def test_another_users_test_is_404_like_a_missing_one(client, db, sample_prices, route):
     bid = run(client, db)
-    act_as(OTHER, True)
+    act_as(OTHER, False)  # a non-owner, like every user now
     mine = client.get(url(bid, route))
     missing = client.get(url("00000000-0000-4000-8000-000000000000", route))
     assert mine.status_code == missing.status_code == 404

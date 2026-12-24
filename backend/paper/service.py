@@ -5,7 +5,7 @@ cash and shares, inside a row lock (paper_place_order, paper_fill_order in db/sc
 """
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Sequence
 
@@ -13,6 +13,7 @@ from postgrest.exceptions import APIError
 
 from db.client import get_client
 from market import Bar, MarketDataError
+from market.hours import is_open
 from market.shared import provider
 from paper import rules
 from paper.models import OrderIn
@@ -86,6 +87,20 @@ def load_bars(tickers: Sequence[str], start: date, end: date) -> dict[str, tuple
         return {t: b for t, b in pool.map(one, sorted(set(tickers))) if b}
 
 
+def load_quotes(tickers: Sequence[str]) -> dict[str, tuple[Decimal, datetime]]:
+    """Latest price and its time for each ticker, a few at a time. A ticker that fails is left out: it has no quote."""
+    def one(t: str):
+        try:
+            return t, provider.get_quote(t)
+        except MarketDataError:
+            log.warning("No latest price for %s", t, exc_info=True)
+        except Exception:
+            log.exception("Latest price failed for %s", t)
+        return t, None
+    with ThreadPoolExecutor(PARALLEL) as pool:
+        return {t: q for t, q in pool.map(one, sorted(set(tickers))) if q}
+
+
 def _window(orders: Sequence[dict]) -> tuple[date, date]:
     end = last_close_day()
     starts = [rules.first_day(o["placed_at"]) for o in orders if o["status"] == "waiting"]
@@ -115,8 +130,10 @@ def _names(tickers: Sequence[str]) -> dict[str, str]:
 
 # ---- settling ----
 
-def settle(user_id: str) -> tuple[dict, list[dict], dict[str, tuple[Bar, ...]]]:
-    """Fill what can be filled, for this user only. Returns (account, orders as they are now, bars loaded)."""
+def settle(user_id: str, quote_times: dict[str, datetime] | None = None) -> tuple[dict, list[dict], dict[str, tuple[Bar, ...]]]:
+    """Fill what can be filled, for this user only. Returns (account, orders as they are now, bars loaded).
+    An order the closed days can't fill fills from the latest price while the market is open (SPEC section 4);
+    `quote_times`, when given, gets order id -> time of the price each such order filled at."""
     acct = ensure_account(user_id)
     orders = fetch_orders(user_id)
     ledger = rules.build_ledger(acct["starting_cash"], orders)
@@ -130,6 +147,14 @@ def settle(user_id: str) -> tuple[dict, list[dict], dict[str, tuple[Bar, ...]]]:
         hit = rules.decide_fill(o, bars.get(o["ticker"], ()))  # no price: it waits
         if hit:
             hits.append((hit[0], o["placed_at"], o, hit[1]))
+    now, left = utc_now(), [o for o in waiting if all(h[2] is not o for h in hits)]
+    quotes = load_quotes([o["ticker"] for o in left]) if left and is_open(now) else {}
+    quote_ids = set()
+    for o in left:
+        price = rules.decide_quote_fill(o, quotes.get(o["ticker"]), now)
+        if price:
+            quote_ids.add(o["id"])
+            hits.append((now.astimezone(rules.NEW_YORK).date(), o["placed_at"], o, price))
     if not hits:
         return acct, orders, bars
     db = get_client()
@@ -143,6 +168,8 @@ def settle(user_id: str) -> tuple[dict, list[dict], dict[str, tuple[Bar, ...]]]:
                                              "p_price": str(price), "p_day": day.isoformat()}).execute().data
         if result == "filled":
             ledger.apply(o["side"], o["ticker"], shares, price)
+            if quote_times is not None and o["id"] in quote_ids:
+                quote_times[str(o["id"])] = quotes[o["ticker"]][1]
     return acct, fetch_orders(user_id), bars
 
 
@@ -152,8 +179,9 @@ def _q4(x: Decimal) -> str:
     return f"{x.quantize(rules.SHARE_STEP):f}"
 
 
-def order_out(o: dict, name: str, price: Decimal | None) -> dict:
-    """The Order the frontend reads: the row without user_id, plus company_name and estimated_value."""
+def order_out(o: dict, name: str, price: Decimal | None, price_time: datetime | None = None) -> dict:
+    """The Order the frontend reads: the row without user_id, plus company_name, estimated_value and price_time
+    (UTC time of the latest price a just-filled order used; null otherwise, and always null in lists)."""
     if o["status"] == "filled":
         est = rules.cents(o["fill_shares"] * o["fill_price"])
     else:
@@ -165,7 +193,8 @@ def order_out(o: dict, name: str, price: Decimal | None) -> dict:
             "client_id": str(o["client_id"]), "placed_at": o["placed_at"].isoformat(),
             "filled_on": None if o["filled_on"] is None else o["filled_on"].isoformat(),
             "fill_shares": s(o["fill_shares"], _q4), "fill_price": s(o["fill_price"], _q4),
-            "company_name": name, "estimated_value": s(est, money)}
+            "company_name": name, "estimated_value": s(est, money),
+            "price_time": None if price_time is None else price_time.astimezone(timezone.utc).isoformat()}
 
 
 def _outs(orders: Sequence[dict], bars: dict[str, tuple[Bar, ...]]) -> list[dict]:
@@ -184,12 +213,14 @@ def place_order(user_id: str, body: OrderIn) -> dict:
     if ticker not in bars:
         raise PaperError(422, f"We couldn't get a price for {ticker}, so we can't place this order.")
     prices = {t: b[-1].close for t, b in bars.items()}
+    live = is_open(utc_now()) and rules.usable_quote(load_quotes([ticker]).get(ticker), utc_now())
+    if live:  # while the market is open the order is checked at the latest price, as it will fill
+        prices[ticker] = live[0]
     ledger = rules.build_ledger(acct["starting_cash"], orders)
-    total = ledger.cash + sum((n * prices.get(t, ledger.average_cost[t]) for t, n in ledger.shares.items()), ZERO)
     new = {"ticker": ticker, "side": body.side, "type": body.type, "shares": body.shares,
            "dollars": body.dollars, "limit_price": body.limit_price}
     waiting = [o for o in orders if o["status"] == "waiting"]
-    problem = rules.check_new_order(new, prices[ticker], ledger, waiting, prices, total)
+    problem = rules.check_new_order(new, prices[ticker], ledger, waiting, prices)
     if problem:
         raise PaperError(422, problem)
     sell = body.side == "sell"
@@ -208,7 +239,10 @@ def place_order(user_id: str, body: OrderIn) -> dict:
         if str(e.message).startswith("paper:"):  # the database's last word on cash or shares
             raise PaperError(422, str(e.message)[6:].strip()) from None
         raise
-    return order_out(_order(row), company_name(ticker), prices[ticker])
+    times: dict[str, datetime] = {}  # fills at once when the market is open and the latest price is good
+    _, after, _ = settle(user_id, times)
+    mine = next((o for o in after if str(o["id"]) == str(row["id"])), _order(row))
+    return order_out(mine, company_name(ticker), prices[ticker], times.get(str(mine["id"])))
 
 
 def cancel_order(user_id: str, order_id: str) -> dict:

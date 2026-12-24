@@ -125,6 +125,28 @@ class YFinanceProvider:
                                       _text(q.get("exchDisp")), "etf" if q["quoteType"] == "ETF" else "stock"))
         return tuple(hits)
 
+    def get_intraday(self, ticker: str) -> tuple[tuple[datetime, Decimal], ...]:
+        check_ticker(ticker)
+        try:
+            frame = yf.Ticker(ticker).history(period="1d", interval="1m", prepost=False, auto_adjust=False,
+                                              timeout=TIMEOUT_SECONDS, raise_errors=True)
+        except (YFPricesMissingError, YFTickerMissingError):
+            raise NoDataError(f"No latest price for {ticker}.") from None
+        except Exception:
+            raise ProviderUnavailableError(f"Could not get the latest price for {ticker}. Try again later.") from None
+        points = []
+        for stamp, row in frame.iterrows():
+            price = _number(row.get("Close"))
+            if price is not None and stamp.tzinfo is not None:  # a bad or naive row is skipped, never guessed
+                points.append((stamp.astimezone(timezone.utc), price))
+        if not points:
+            raise NoDataError(f"No latest price for {ticker}.")
+        return tuple(sorted(points))
+
+    def get_quote(self, ticker: str) -> tuple[Decimal, datetime]:
+        time_, price = self.get_intraday(ticker)[-1]
+        return price, time_
+
     @staticmethod
     def _bar(ticker: str, day: date, values: list, volume) -> Bar:
         try:

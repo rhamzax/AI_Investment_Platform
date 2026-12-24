@@ -3,6 +3,7 @@ from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from threading import Lock
+from time import monotonic
 from typing import Callable
 
 from market.base import Bar, Details, PriceProvider, SearchHit, check_range, check_ticker, normalize
@@ -10,7 +11,8 @@ from market.base import Bar, Details, PriceProvider, SearchHit, check_range, che
 log = logging.getLogger(__name__)
 
 PAGE = 1000  # Supabase returns at most 1,000 rows per request
-EDGE_DAYS = 7  # a stored history may start or end this far inside the request (weekends, holidays, young tickers)
+QUOTE_SECONDS = 5  # how long a latest price or a day's minute chart is reused
+EDGE_DAYS = 7 # a stored history may start or end this far inside the request (weekends, holidays, young tickers)
 
 
 class CachedProvider:
@@ -24,8 +26,11 @@ class CachedProvider:
     shortcut: the in-memory part is per process and not shared between workers; the table is shared.
     """
 
-    def __init__(self, inner: PriceProvider, max_entries: int = 256, table: Callable[[], object] | None = None):
+    def __init__(self, inner: PriceProvider, max_entries: int = 256, table: Callable[[], object] | None = None,
+                 clock: Callable[[], float] = monotonic):
         self._inner = inner
+        self._clock = clock
+        self._live_cache: dict[tuple[str, str], tuple[float, object]] = {}
         self._max = max_entries
         self._table = table
         self._source = type(inner).__name__.removesuffix("Provider").lower() or "unknown"
@@ -76,6 +81,27 @@ class CachedProvider:
 
     def search(self, query: str) -> tuple[SearchHit, ...]:
         return self._inner.search(query)
+
+    def get_quote(self, ticker: str):
+        return self._live("quote", ticker, self._inner.get_quote)
+
+    def get_intraday(self, ticker: str):
+        return self._live("intraday", ticker, self._inner.get_intraday)
+
+    def _live(self, kind: str, ticker: str, fetch: Callable):
+        """Kept QUOTE_SECONDS. A failure is not kept, and a slow download does not hold the lock."""
+        check_ticker(ticker)
+        now = self._clock()
+        with self._lock:
+            hit = self._live_cache.get((kind, ticker))
+            if hit and 0 <= now - hit[0] < QUOTE_SECONDS:
+                return hit[1]
+        value = fetch(ticker)
+        with self._lock:
+            if len(self._live_cache) >= self._max:
+                self._live_cache.clear()  # shortcut: forgets everything at once, costing one download each
+            self._live_cache[(kind, ticker)] = (now, value)
+        return value
 
     def _read(self, ticker: str, start: date, end: date, today: date) -> tuple[Bar, ...] | None:
         """The stored bars, or None for "download again": nothing stored, any row not from today, or a gap at an end."""
