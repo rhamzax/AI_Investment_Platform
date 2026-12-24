@@ -5,14 +5,15 @@ from fractions import Fraction
 
 import pytest
 
-from strategy.signals import Bar, BarError, entry_signals, exit_signals, rank_tickers, rank_values
+from market import Bar
+from strategy.signals import BarError, entry_signals, exit_signals, rank_tickers, rank_values
 from strategy.spec import parse_spec
 
 D0 = datetime.date(2024, 1, 1)
 
 
 def bars_from(closes, start=D0):
-    return [Bar(start + datetime.timedelta(days=i), c, c, c, c, 1000) for i, c in enumerate(closes)]
+    return [Bar(start + datetime.timedelta(days=i), *[Decimal(c)] * 4, 1000) for i, c in enumerate(closes)]
 
 
 def spec(entry, exit=None, universe=("SPY",), rank_by=None):
@@ -100,6 +101,9 @@ def _bar(day, **kw):
     [_bar(0, close=1.5)],  # float
     [_bar(0, close=True)],
     [_bar(0, volume=-1)],
+    [_bar(0, volume=1.0)],
+    [_bar(0, close=Decimal(2))],  # close above high
+    [_bar(0, close=1)],  # int price: market.Bar prices are Decimal
     [_bar(0, date=datetime.datetime(2024, 1, 1))],
 ])
 def test_bad_bars_refused(bad):
