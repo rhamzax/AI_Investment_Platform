@@ -27,6 +27,7 @@
   --warning: #ffcd33;
   --warning-ink: #0c1130;
   --chart-line: #7f97ff;
+  --chart-qqq: #ffcd33;
   --field-edge: #7d818f;
 }
 
@@ -52,6 +53,7 @@
   --action-2-hover: #cad7ff;
   --action-2-ink: #1735c9;
   --chart-line: #2048ff;
+  --chart-qqq: #565b78;
   --field-edge: #8489a3;
 }
 
@@ -79,6 +81,7 @@
   --color-warning: var(--warning);
   --color-warning-ink: var(--warning-ink);
   --color-chart-line: var(--chart-line);
+  --color-chart-qqq: var(--chart-qqq);
   --color-field-edge: var(--field-edge);
   --font-sans: var(--font-app), system-ui, sans-serif;
 }

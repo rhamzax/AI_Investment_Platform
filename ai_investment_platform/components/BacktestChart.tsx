@@ -21,12 +21,12 @@ type Key = "strategy" | "spy" | "qqq" | "hold";
 const LINES: Record<Key, { name: string; stroke: string; fill: string; width: number; dash?: string }> = {
   strategy: { name: "Strategy", stroke: "stroke-chart-line", fill: "fill-chart-line", width: 3.5 },
   spy: { name: "SPY", stroke: "stroke-ink", fill: "fill-ink", width: 2.5, dash: "8 5" },
-  qqq: { name: "QQQ", stroke: "stroke-ink-secondary", fill: "fill-ink-secondary", width: 2.5, dash: "1 5" },
+  qqq: { name: "QQQ", stroke: "stroke-chart-qqq", fill: "fill-chart-qqq", width: 3, dash: "1 5" },
   hold: { name: "Bought and held", stroke: "stroke-good", fill: "fill-good", width: 2.5, dash: "10 4 2 4" },
 };
 
 // Buy: triangle. Sell: square. Shape and colour both differ.
-function Mark({ kind, x = 0, y = 0 }: { kind: Event["kind"]; x?: number; y?: number }) {
+export function Mark({ kind, x = 0, y = 0 }: { kind: Event["kind"]; x?: number; y?: number }) {
   return (
     <path
       transform={`translate(${x} ${y})`}
@@ -68,11 +68,13 @@ export function BacktestChart({
   splitDate,
   trades = [],
   holdName,
+  pick,
 }: {
   curve: CurvePoint[];
   splitDate: string;
   trades?: TradeRow[];
   holdName?: string; // Core Position: the fund bought and held, drawn as a fourth line named after it
+  pick?: { index: number; set: (i: number) => void }; // the parent owns the picked point (day by day view)
 }) {
   const [width, setWidth] = useState(0);
   // Measure the figure so text stays at real size and the height is 300 px on a phone, 420 px on desktop.
@@ -85,10 +87,11 @@ export function BacktestChart({
 
   const W = width || 360;
   const H = W < 640 ? 300 : 420;
-  const R = W < 640 ? 96 : 112;
+  // Right gutter: line names start 8 px after the line and the $ labels sit at the far edge. It must hold both.
+  const R = W < 640 ? 120 : 136;
   const T = 24;
   const B = 28;
-  const { i, props: scrubProps } = useScrub(curve.length, W, PAD, R);
+  const { i, props: scrubProps } = useScrub(curve.length, W, PAD, R, pick);
 
   if (curve.length < 2) {
     return <p className="rounded-2xl border border-line bg-card p-5 text-ink-secondary">There are too few points to draw a chart.</p>;

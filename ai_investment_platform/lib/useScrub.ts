@@ -4,11 +4,16 @@ import { useState } from "react";
 
 // Drag, tap or arrow keys to pick one of `n` points on a chart drawn `width` units wide with `pad` units of margin.
 // Shared by every chart. Spread `props(label, valueText)` on the <svg>.
-export function useScrub(n: number, width: number, pad: number, padEnd = pad) {
+// `ctl` hands the pick to the parent, so a chart and a panel beside it show the same point.
+export function useScrub(n: number, width: number, pad: number, padEnd = pad, ctl?: { index: number; set: (i: number) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
-  const i = Math.min(picked ?? n - 1, n - 1);
+  const i = Math.max(0, Math.min(ctl ? ctl.index : (picked ?? n - 1), n - 1));
 
-  const go = (k: number) => setPicked(Math.max(0, Math.min(n - 1, k)));
+  const go = (k: number) => {
+    const c = Math.max(0, Math.min(n - 1, k));
+    if (ctl) ctl.set(c);
+    else setPicked(c);
+  };
   const fromPointer = (ev: React.PointerEvent<SVGSVGElement>) => {
     const r = ev.currentTarget.getBoundingClientRect();
     go(Math.round(((((ev.clientX - r.left) / r.width) * width - pad) / (width - pad - padEnd)) * (n - 1)));

@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 
 import { BacktestChart } from "@/components/BacktestChart";
+import { Inspect } from "@/components/Inspect";
 import { Ledger } from "@/components/Ledger";
 import { NoTradesNote } from "@/components/NoTradesNote";
 import { Rules } from "@/components/Rules";
@@ -162,7 +163,11 @@ export function ResultBody({
 
       {test.curve && test.split_date ? (
         <div className="grid gap-3">
-          <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} holdName={hold} />
+          {core ? (
+            <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} holdName={hold} />
+          ) : (
+            <Inspect testId={test.id} curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} />
+          )}
           {!core && (!compare || !hasQqq) ? (
             <p className="text-sm text-ink-secondary">Run this test again to compare it with QQQ.</p>
           ) : null}
