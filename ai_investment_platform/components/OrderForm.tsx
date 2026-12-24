@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { APP_PRIMARY, APP_SECONDARY } from "@/components/AuthCard";
 import { Disclaimer } from "@/components/Disclaimer";
@@ -51,12 +51,26 @@ export function placedMessage(o: Order): string {
 
 type Step = "edit" | "review" | "done";
 
+// What the parent keeps so the form can be rebuilt (a tablet turned) without losing the person's input or the order id.
+export type OrderDraft = {
+  side: "buy" | "sell";
+  type: "market" | "limit";
+  unit: "dollars" | "shares";
+  amount: string;
+  limit: string;
+  step: Step;
+  placed: Order | null;
+  clientId: string | null;
+};
+
 export function OrderForm({
   ticker,
   name,
   price,
   account,
   initialSide = "buy",
+  draft,
+  onDraft,
   onPlaced,
   onClose,
 }: {
@@ -65,22 +79,30 @@ export function OrderForm({
   price: string;
   account: PaperAccount;
   initialSide?: "buy" | "sell";
+  draft?: OrderDraft | null;
+  onDraft?: (d: OrderDraft) => void;
   onPlaced: () => void;
   onClose?: () => void;
 }) {
   const id = useId();
-  const [side, setSide] = useState<"buy" | "sell">(initialSide);
-  const [type, setType] = useState<"market" | "limit">("market");
-  const [unit, setUnit] = useState<"dollars" | "shares">("dollars");
-  const [amount, setAmount] = useState("");
-  const [limit, setLimit] = useState("");
-  const [step, setStep] = useState<Step>("edit");
+  const [side, setSide] = useState<"buy" | "sell">(draft?.side ?? initialSide);
+  const [type, setType] = useState<"market" | "limit">(draft?.type ?? "market");
+  const [unit, setUnit] = useState<"dollars" | "shares">(draft?.unit ?? "dollars");
+  const [amount, setAmount] = useState(draft?.amount ?? "");
+  const [limit, setLimit] = useState(draft?.limit ?? "");
+  const [step, setStep] = useState<Step>(draft?.step ?? "edit");
   const [sending, setSending] = useState(false);
   const [fieldError, setFieldError] = useState("");
   const [sendError, setSendError] = useState("");
-  const [placed, setPlaced] = useState<Order | null>(null);
+  const [placed, setPlaced] = useState<Order | null>(draft?.placed ?? null);
   // One id per order. A retry after a dropped connection reuses it, so the server places the order once.
-  const clientId = useRef<string | null>(null);
+  const clientId = useRef<string | null>(draft?.clientId ?? null);
+
+  // `sending` and `sendError` are in the list so the id made by place() is saved even when the send fails.
+  useEffect(() => {
+    onDraft?.({ side, type, unit, amount, limit, step, placed, clientId: clientId.current });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [side, type, unit, amount, limit, step, placed, sending, sendError]);
 
   const held = Number(account.holdings.find((h) => h.ticker === ticker)?.shares ?? 0);
   const waitingSells = account.waiting
