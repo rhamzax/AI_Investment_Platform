@@ -1,5 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap");
-:root{color-scheme:dark;--ground:#0a0e24;--ink:#f2f4ff;--soft:#a6aed3;--cobalt:#2f55ff;--cobalt-deep:#4a6bff;--accent:#8ea4ff;--line:#7f97ff;--ice:#171d42;--ice-2:#242d60;--sun:#ffcd33;--on-sun:#0c1130;--bar:#242d60;--field:#0a0e24;--up:#45d99b;--down:#ff8e70;--edge:#7680b3;--tap:52px}
+:root{color-scheme:dark;--ground:#000;--ink:#fff;--soft:#a5a8b3;--cobalt:#2f55ff;--cobalt-deep:#4a6bff;--accent:#8ea4ff;--line:#7f97ff;--ice:#191a1f;--ice-2:#2a2c34;--sun:#ffcd33;--on-sun:#0c1130;--bar:#2a2c34;--field:#000;--up:#45d99b;--down:#ff8e70;--edge:#7d818f;--tap:52px}
 :root[data-theme=light]{color-scheme:light;--ground:#fff;--ink:#0c1130;--soft:#565b78;--cobalt:#2048ff;--cobalt-deep:#1735c9;--accent:#1735c9;--line:#2048ff;--ice:#eef2ff;--ice-2:#dee7ff;--bar:#0c1130;--field:#fff;--up:#08764a;--down:#c02f17;--edge:#8489a3}
 .day{display:none!important}[data-theme=light] .day{display:block!important}[data-theme=light] .night{display:none!important}
 .mode{border:0;background:var(--ice);border-radius:99px;min-height:44px;padding:0 16px;font-size:.875rem;font-weight:500;cursor:pointer}
