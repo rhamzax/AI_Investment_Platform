@@ -214,7 +214,7 @@ export function PortfolioTable({
             <button
               onClick={() => handleGenerate(position.ticker)}
               disabled={isGenerating}
-              className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-medium text-page transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full bg-action px-3.5 py-1.5 text-xs font-medium text-action-ink transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isGenerating ? "Generating…" : "Generate Thesis"}
             </button>

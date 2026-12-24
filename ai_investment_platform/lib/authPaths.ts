@@ -3,7 +3,7 @@ const AUTH_PAGES = ["/login"];
 // Removed pages. Old links and bookmarks go to /login.
 export const LEGACY_AUTH_PAGES = ["/signup", "/reset-password", "/update-password"];
 
-// Pages a signed-out visitor may open. Also where the Sidebar is hidden.
+// Pages a signed-out visitor may open. Also where the navigation is hidden.
 export function isAuthPath(pathname: string): boolean {
   return (
     AUTH_PAGES.includes(pathname) ||

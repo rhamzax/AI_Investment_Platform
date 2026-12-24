@@ -1,20 +1,58 @@
 @import "tailwindcss";
 
+/* Dark is the default. Light applies only when <html data-theme="light">. Values from docs/design/new-look/base.css. */
 :root {
-  --surface-page: #f9f9f7;
-  --surface-card: #ffffff;
-  --surface-card-hover: #f5f4f1;
-  --text-primary: #0b0b0b;
-  --text-secondary: #52514e;
-  --text-muted: #898781;
-  --border: rgba(11, 11, 11, 0.08);
-  --accent: #ff5a72;
+  color-scheme: dark;
+  --surface-page: #101114;
+  --surface-card: #1f2126;
+  --surface-card-hover: #30333b;
+  --text-primary: #ffffff;
+  --text-secondary: #a5a8b3;
+  --text-muted: #a5a8b3;
+  --border: #30333b;
+  --accent: #8ea4ff;
+  --accent-ink: #101114;
+  --good: #45d99b;
+  --good-surface: rgba(69, 217, 155, 0.14);
+  --critical: #ff8e70;
+  --critical-surface: rgba(255, 142, 112, 0.14);
+  --neutral-surface: #30333b;
+  /* Added: jobs that had no token. Cobalt is for actions, never for gains or losses. */
+  --action: #2f55ff;
+  --action-hover: #4a6bff;
+  --action-ink: #ffffff;
+  --action-2: #22338a;
+  --action-2-hover: #2c42ad;
+  --action-2-ink: #ffffff;
+  --warning: #ffcd33;
+  --warning-ink: #0c1130;
+  --chart-line: #7f97ff;
+  --field-edge: #7d818f;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-page: #ffffff;
+  --surface-card: #eef2ff;
+  --surface-card-hover: #dee7ff;
+  --text-primary: #0c1130;
+  --text-secondary: #565b78;
+  --text-muted: #565b78;
+  --border: #dee7ff;
+  --accent: #1735c9;
   --accent-ink: #ffffff;
-  --good: #0ca30c;
-  --good-surface: #e8f6e6;
-  --critical: #d03b3b;
-  --critical-surface: #fbeaea;
-  --neutral-surface: #f0efec;
+  --good: #08764a;
+  --good-surface: rgba(8, 118, 74, 0.1);
+  --critical: #c02f17;
+  --critical-surface: rgba(192, 47, 23, 0.1);
+  --neutral-surface: #dee7ff;
+  --action: #2048ff;
+  --action-hover: #1735c9;
+  --action-2: #dee7ff;
+  --action-2-hover: #cad7ff;
+  --action-2-ink: #1735c9;
+  --chart-line: #2048ff;
+  --field-edge: #8489a3;
 }
 
 @theme inline {
@@ -32,30 +70,62 @@
   --color-critical: var(--critical);
   --color-critical-surface: var(--critical-surface);
   --color-neutral-surface: var(--neutral-surface);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface-page: #0d0d0d;
-    --surface-card: #17181a;
-    --surface-card-hover: #1e1f21;
-    --text-primary: #ffffff;
-    --text-secondary: #c3c2b7;
-    --text-muted: #898781;
-    --border: rgba(255, 255, 255, 0.08);
-    --accent: #ff6b85;
-    --accent-ink: #0b0b0b;
-    --good: #23c123;
-    --good-surface: rgba(35, 193, 35, 0.14);
-    --critical: #e66767;
-    --critical-surface: rgba(230, 103, 103, 0.14);
-    --neutral-surface: #232421;
-  }
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-ink: var(--action-ink);
+  --color-action-2: var(--action-2);
+  --color-action-2-hover: var(--action-2-hover);
+  --color-action-2-ink: var(--action-2-ink);
+  --color-warning: var(--warning);
+  --color-warning-ink: var(--warning-ink);
+  --color-chart-line: var(--chart-line);
+  --color-field-edge: var(--field-edge);
+  --font-sans: var(--font-schibsted), system-ui, sans-serif;
 }
 
 body {
   background: var(--surface-page);
   color: var(--text-primary);
+}
+
+/* Focus never hides behind the bottom tabs. */
+html {
+  scroll-padding-block: 24px 110px;
+}
+@media (min-width: 900px) {
+  html {
+    scroll-padding-block: 24px;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Sign-in artwork as a CSS background: only the file for this size and mode is downloaded. */
+.assay {
+  background: var(--surface-page) url(/assay-wide-night.webp) 72% 30% / cover no-repeat;
+}
+:root[data-theme="light"] .assay {
+  background-image: url(/assay-wide.webp);
+}
+@media (min-width: 900px) {
+  .assay {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    background-image: url(/assay-tall-night.webp);
+    background-position: 60% 100%;
+  }
+  :root[data-theme="light"] .assay {
+    background-image: url(/assay-tall.webp);
+  }
 }

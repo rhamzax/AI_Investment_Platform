@@ -4,7 +4,13 @@ export const FIELD_CLASS =
   "mt-1 w-full rounded-lg border border-line bg-page px-3 py-2 text-sm outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent";
 
 export const BUTTON_CLASS =
-  "w-full rounded-full bg-ink px-3.5 py-2 text-xs font-medium text-page transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-full bg-action px-3.5 py-2 text-xs font-medium text-action-ink transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50";
+
+// Full-size buttons for the sign-in pages: 44 px or more to tap.
+const BIG =
+  "flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full px-6 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+export const PRIMARY_BTN = `${BIG} bg-action text-action-ink hover:bg-action-hover`;
+export const SECONDARY_BTN = `${BIG} bg-action-2 text-action-2-ink hover:bg-action-2-hover`;
 
 export const LINK_CLASS = "font-medium text-ink underline underline-offset-2 hover:text-ink-secondary";
 
