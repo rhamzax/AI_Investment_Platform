@@ -39,7 +39,10 @@ provider = CachedProvider(YFinanceProvider(), table=lambda: get_client().table("
 WARNING_TEXT = {
     "too_few_trades": "Fewer than 30 trades, so this result could be down to luck.",
     "open_positions": "Some positions were still open when the test ended.",
+    "daily_trading_costs": "This trades every day. A cost of 0.05% on each buy and each sell adds up to about 22% a year.",
 }
+NEVER_TRIGGERED = ("These rules never triggered on these dates, so nothing was bought. "
+                   "This tells you nothing about the idea. Check the buy rule.")
 
 
 class BacktestIn(BaseModel):
@@ -116,6 +119,12 @@ def _metrics(p: PeriodResult) -> dict:
             "sharpe": None if p.sharpe is None else float(p.sharpe)}
 
 
+def _warning_texts(r: BacktestResult) -> list[str]:
+    never_bought = not r.trades and not r.open_positions  # "too few trades" would blame luck for nothing
+    return [NEVER_TRIGGERED if never_bought and w == "too_few_trades"
+            else WARNING_TEXT.get(w, "Check this result carefully.") for w in r.warnings]
+
+
 def results_row(r: BacktestResult) -> dict:
     return {
         "status": "done", "error": None,
@@ -128,7 +137,7 @@ def results_row(r: BacktestResult) -> dict:
                     "return": _frac(t.return_pct), "reason": t.condition} for t in r.trades]
                   + [{"ticker": t.ticker, "entry_date": t.buy_date.isoformat(), "exit_date": None,
                       "return": _frac(t.return_pct), "reason": ""} for t in r.open_positions],
-        "warnings": [WARNING_TEXT.get(w, "Check this result carefully.") for w in r.warnings],
+        "warnings": _warning_texts(r),
         "finished_at": quota.now_utc().isoformat(),
     }
 
