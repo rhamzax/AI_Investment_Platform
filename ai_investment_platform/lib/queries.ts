@@ -3,7 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AgentRunRow,
   BacktestRow,
+  PaperRow,
   ResultData,
+  UsageRow,
   StrategyDetail,
   StrategySummary,
   StrategyVersionRow,
@@ -33,6 +35,15 @@ export async function fetchAgentRun(db: SupabaseClient, id: string): Promise<Age
 export async function fetchVersionById(db: SupabaseClient, id: string): Promise<StrategyVersionRow | null> {
   const s = await samples(db);
   return s?.SAMPLE_VERSIONS.find((v) => v.id === id) ?? null;
+}
+
+// Usage and paper accounts have no tables yet: sample rows in development, null in production.
+export async function fetchUsage(db: SupabaseClient): Promise<UsageRow | null> {
+  return (await samples(db))?.SAMPLE_USAGE ?? null;
+}
+
+export async function fetchPaper(db: SupabaseClient, id: string): Promise<PaperRow | null> {
+  return (await samples(db))?.SAMPLE_PAPER.find((p) => p.id === id) ?? null;
 }
 
 export async function fetchStrategies(db: SupabaseClient): Promise<StrategySummary[]> {

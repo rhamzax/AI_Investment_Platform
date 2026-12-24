@@ -34,7 +34,7 @@ export function BacktestChart({ curve, splitDate }: { curve: CurvePoint[]; split
           <rect x={x(split)} y={0} width={W - x(split)} height={H} className="fill-neutral-surface" />
         ) : null}
         <path d={line("spy")} fill="none" className="stroke-ink-secondary" strokeWidth={2} strokeDasharray="6 5" />
-        <path d={line("strategy")} fill="none" className="stroke-chart-line" strokeWidth={3} strokeLinejoin="round" />
+        <path d={line("strategy")} pathLength={1} fill="none" className="draw stroke-chart-line" strokeWidth={3} strokeLinejoin="round" />
       </svg>
       <figcaption className="grid gap-2">
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-secondary" aria-label="Chart key">

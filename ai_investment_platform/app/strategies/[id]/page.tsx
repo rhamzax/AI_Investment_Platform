@@ -2,14 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PRIMARY_BTN, SECONDARY_BTN } from "@/components/AuthCard";
-import { ChangeNumber } from "@/components/ChangeNumber";
 import { Rules } from "@/components/Rules";
 import { RunTestButton } from "@/components/RunTestButton";
 import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
 import { Chip, Return, StatusChip } from "@/components/StrategyBits";
 import { day, signedPct, signedPoints, tone } from "@/lib/format";
 import { fetchStrategyDetail, SAMPLES_ON } from "@/lib/queries";
-import { lineDiff, statusOf, STATUS_LABEL } from "@/lib/strategyRows";
+import { changeList, statusOf, STATUS_LABEL } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +25,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   const previous = versions[1];
   const test = latest.backtest;
   const done = test?.status === "done" ? test : null;
-  const diff = previous ? lineDiff(previous.version.rules_text, latest.version.rules_text) : null;
+  const diff = previous ? changeList(previous.version.rules_text, latest.version.rules_text) : null;
   const next = latest.version.version + 1;
 
   return (
@@ -113,17 +112,10 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
             <Rules text={latest.version.rules_text} />
           </section>
 
-          <section aria-labelledby="edit" className="grid max-w-xl content-start gap-4 min-[900px]:col-start-1 min-[900px]:row-start-3">
-            <h2 id="edit" className={H2}>
+          <section aria-label="Edit rules" className="grid max-w-xl content-start gap-3 min-[900px]:col-start-1 min-[900px]:row-start-3">
+            <Link href={`/strategies/${strategy.id}/edit`} className={`${SECONDARY_BTN} sm:max-w-xs`}>
               Edit rules
-            </h2>
-            <ChangeNumber
-              key={latest.version.version}
-              strategyId={strategy.id}
-              baseVersion={latest.version.version}
-              spec={latest.version.spec}
-              sample={SAMPLES_ON}
-            />
+            </Link>
           </section>
 
           {diff ? (
@@ -131,19 +123,16 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
               <h2 id="changed" className={H2}>
                 What changed from version {previous.version.version}
               </h2>
-              {diff.added.length + diff.removed.length === 0 ? (
+              {diff.length === 0 ? (
                 <p className="text-ink-secondary">The rules read the same. Only the numbers behind them may differ.</p>
               ) : (
                 <ul className="grid gap-3">
-                  {[
-                    ...diff.added.map((l) => ({ l, tag: "Added" })),
-                    ...diff.removed.map((l) => ({ l, tag: "Removed" })),
-                  ].map(({ l, tag }) => (
-                    <li key={tag + l} className="flex items-baseline gap-3">
+                  {diff.map(({ text, tag }) => (
+                    <li key={tag + text} className="flex items-baseline gap-3">
                       <span className="w-20 shrink-0">
                         <Chip>{tag}</Chip>
                       </span>
-                      <span>{l}</span>
+                      <span>{text}</span>
                     </li>
                   ))}
                 </ul>

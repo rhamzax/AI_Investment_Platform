@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 
 import { SECONDARY_BTN } from "@/components/AuthCard";
 import { CompareChart } from "@/components/CompareChart";
-import { FIELD } from "@/components/IdeaForm";
 import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
+import { VersionPicker, type PickOption } from "@/components/VersionPicker";
 import { day, plainPct, signedPct, tone } from "@/lib/format";
 import type { PeriodMetrics, ResultData } from "@/lib/m1Types";
 import { fetchResult, fetchStrategies, fetchStrategyDetail, SAMPLES_ON } from "@/lib/queries";
@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 type Params = { [key: string]: string | string[] | undefined };
-type Option = { value: string; label: string; group: string };
+type Option = PickOption;
 
 // "id:n" -> the result for version n of that strategy, or null.
 async function load(db: Awaited<ReturnType<typeof createClient>>, ref: string | string[] | undefined) {
@@ -51,27 +51,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const A = ready(a);
   const B = ready(b);
 
-  const groups = [...new Set(options.map((o) => o.group))];
   const select = (name: "a" | "b", label: string, current: string | string[] | undefined) => (
-    <div className="grid gap-1.5">
-      <label htmlFor={name} className="text-sm font-semibold">
-        {label}
-      </label>
-      <select id={name} name={name} defaultValue={typeof current === "string" ? current : ""} className={`${FIELD} min-h-12`}>
-        <option value="" disabled>
-          Choose a version
-        </option>
-        {groups.map((g) => (
-          <optgroup key={g} label={g}>
-            {options.filter((o) => o.group === g).map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </div>
+    <VersionPicker name={name} label={label} options={options} initial={typeof current === "string" ? current : ""} />
   );
 
   const name = (r: ResultData) => `${r.strategy.name}, version ${r.version.version}`;

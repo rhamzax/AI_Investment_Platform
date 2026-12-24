@@ -4,7 +4,9 @@ import type {
   AgentRunRow,
   BacktestRow,
   CurvePoint,
+  PaperRow,
   PeriodMetrics,
+  UsageRow,
   StrategyRow,
   StrategyVersionRow,
   TradeRow,
@@ -93,6 +95,40 @@ export const sampleBacktests = (): BacktestRow[] => [
   // sample-b v5 has no test at all.
 ];
 
+export const SAMPLE_USAGE: UsageRow = {
+  ideas: { used: 3, limit: 10 },
+  backtests: { used: 12, limit: 50 },
+  saved: { used: 5, limit: 25 },
+  paper: { used: 1, limit: 3 },
+  idea_chars: 1000,
+};
+
+export const SAMPLE_PAPER: PaperRow[] = [
+  {
+    id: "sample-paused", strategy_id: "sample-a", name: "52-week high breakout", state: "paused_loss",
+    value: "$81,190", high: "$102,000", loss: "−$20,810 (−20.4%)", paused_on: "12 Dec", spy_since: "+3.1%",
+    positions: [
+      { ticker: "BOLT", shares: 60, value: "$6,120", change: "▼ −18.0%" },
+      { ticker: "DYNA", shares: 140, value: "$7,010", change: "▼ −9.4%" },
+    ],
+    orders: [],
+  },
+  {
+    id: "sample-waiting", strategy_id: "sample-a", name: "Buy the dip in an uptrend", state: "waiting_price",
+    value: "$100,000", high: "$100,000", loss: "", paused_on: "", spy_since: "",
+    positions: [],
+    orders: [
+      {
+        title: "Buy 41 CRUX", detail: "", price: "", status: "waiting",
+        why: "After Thursday 12 Dec’s close, RSI(14) was below 30 and the price was above its 200-day average.",
+        why_waiting: "It should fill at Friday’s opening price, which hasn’t reached us yet. We never fill at a guessed price. We’ll try again after the next trading day.",
+      },
+      { title: "Sold 30 ACME", detail: "Fri 13 Dec · held 20 days", price: "$52.18", status: "filled" },
+      { title: "Bought 18 BOLT", detail: "Wed 11 Dec · RSI below 30", price: "$110.40", status: "filled" },
+    ],
+  },
+];
+
 const run = (id: string, over: Partial<AgentRunRow>): AgentRunRow => ({
   id, user_id: USER, kind: "idea", status: "running", idea: "Buy big stocks when they drop hard but are still in an uptrend.",
   answers: null, questions: null, error: null, strategy_version_id: null, tries: 1, cost_cents: 2, created_at: ago(20), ...over,
@@ -100,8 +136,13 @@ const run = (id: string, over: Partial<AgentRunRow>): AgentRunRow => ({
 
 export const sampleRuns = (): AgentRunRow[] => [
   run("sample-working", { step: 2 }),
-  run("sample-questions", { status: "needs_answer", questions: ["How big a drop counts as “hard”?", "Which stocks should it trade?"] }),
+  // The first question has choices (radio buttons); the second has none (text box).
+  run("sample-questions", {
+    status: "needs_answer",
+    questions: ["How big a drop counts as “hard”?", "Which stocks should it trade?"],
+    options: [["Down 10% or more in 5 days", "RSI(14) below 30, a common “oversold” sign"], []],
+  }),
   run("sample-rules", { status: "done", strategy_version_id: "sample-a-v3" }),
-  run("sample-unsupported", { status: "done", idea: "Buy ACME when the news about it turns positive and sell a week later.", unsupported: { missing: "News signals. For now, rules can only use daily prices and trading volume." } }),
+  run("sample-unsupported", { status: "done", idea: "Buy ACME when the news about it turns positive and sell a week later.", unsupported: { missing: "News signals. For now, rules can only use daily prices and trading volume.", closest_rules: "Buy ACME when the price closes higher 3 days in a row.\nSell after holding for 5 trading days." } }),
   run("sample-failed", { status: "failed", tries: 3, error: "The idea needs more than 6 conditions. Strategies can have at most 6." }),
 ];

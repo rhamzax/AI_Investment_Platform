@@ -18,7 +18,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
-import { isAuthPath } from "@/lib/authPaths";
+import { isPublicPath } from "@/lib/authPaths";
 import { createClient } from "@/lib/supabase/client";
 
 // `tab` is the label on the phone tab bar; links without one are not tabs (Account leads to them).
@@ -49,7 +49,8 @@ const HIDE_WHEN_COLLAPSED = "[[data-sidebar=collapsed]_&]:sr-only";
 function useHidden() {
   const pathname = usePathname();
   // The sign-in pages have their own full-page layout.
-  return { pathname, hidden: isAuthPath(pathname) || pathname.startsWith("/login") };
+  // Terms and privacy are also open to signed-out visitors, so they carry no app navigation.
+  return { pathname, hidden: isPublicPath(pathname) || pathname.startsWith("/login") };
 }
 
 const isActive = (pathname: string, l: NavLink) =>
