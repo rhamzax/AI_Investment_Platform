@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { apiFetch } from "@/lib/api";
 import { TickerSearchInput, type TickerMatch } from "@/components/TickerSearchInput";
 
 export function AddPositionModal() {
@@ -30,7 +31,7 @@ export function AddPositionModal() {
     setSubmitting(true);
     setError("");
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_TRIGGER_API_URL}/positions`, {
+      const res = await apiFetch("/positions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -115,7 +116,11 @@ export function AddPositionModal() {
                 />
               </div>
 
-              {error ? <p className="text-xs text-critical">{error}</p> : null}
+              {error ? (
+                <p role="alert" className="text-xs text-critical">
+                  {error}
+                </p>
+              ) : null}
 
               <button
                 type="submit"

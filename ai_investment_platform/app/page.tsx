@@ -9,14 +9,16 @@ import {
   fetchDailyPrices,
   latestPriceByTicker,
 } from "@/lib/queries";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import type { Memo, Position } from "@/lib/types";
 
 // Positions/memos/prices change on every action — never serve a
 // build-time-cached snapshot.
 export const dynamic = "force-dynamic";
 
-async function getPositions(): Promise<Position[]> {
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+async function getPositions(supabase: Client): Promise<Position[]> {
   const { data, error } = await supabase
     .from("positions")
     .select("*")
@@ -25,7 +27,7 @@ async function getPositions(): Promise<Position[]> {
   return data ?? [];
 }
 
-async function getLatestMemos(tickers: string[]): Promise<Record<string, Memo>> {
+async function getLatestMemos(supabase: Client, tickers: string[]): Promise<Record<string, Memo>> {
   if (tickers.length === 0) return {};
   const { data, error } = await supabase
     .from("memos")
@@ -42,12 +44,13 @@ async function getLatestMemos(tickers: string[]): Promise<Record<string, Memo>> 
 }
 
 export default async function PortfolioPage() {
-  const positions = await getPositions();
+  const supabase = await createClient();
+  const positions = await getPositions(supabase);
   const tickers = positions.map((p) => p.ticker);
   const [memos, prices, companyNames] = await Promise.all([
-    getLatestMemos(tickers),
-    fetchDailyPrices(tickers),
-    fetchCompanyNames(tickers),
+    getLatestMemos(supabase, tickers),
+    fetchDailyPrices(supabase, tickers),
+    fetchCompanyNames(supabase, tickers),
   ]);
 
   const latestPrices = latestPriceByTicker(prices);

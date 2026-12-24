@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ApiError, apiFetch } from "@/lib/api";
+
 export type TickerMatch = {
   ticker: string;
   company_name: string;
@@ -19,30 +21,54 @@ export function TickerSearchInput({
   const [results, setResults] = useState<TickerMatch[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bumped on every keystroke/select so a slow, older search can't overwrite newer results.
+  const searchId = useRef(0);
 
-  useEffect(() => {
-    if (selected || query.trim().length < 1) {
+  // Searching starts from the typing event, not from an effect that sets state.
+  function cancelSearch() {
+    searchId.current += 1;
+    if (timer.current) clearTimeout(timer.current);
+  }
+
+  function handleChange(value: string) {
+    setQuery(value);
+    cancelSearch();
+    if (value.trim().length < 1) {
       setResults([]);
+      setSearchError("");
+      setLoading(false);
       return;
     }
     setLoading(true);
-    const timeout = setTimeout(async () => {
+    const id = searchId.current;
+    timer.current = setTimeout(async () => {
+      let found: TickerMatch[] = [];
+      let message = "";
       try {
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_TRIGGER_API_URL}/tickers/search?q=${encodeURIComponent(query)}`,
-        );
+        const res = await apiFetch(`/tickers/search?q=${encodeURIComponent(value)}`);
         const body = await res.json();
-        setResults(body.results ?? []);
-        setOpen(true);
-      } catch {
-        setResults([]);
-      } finally {
-        setLoading(false);
+        found = body.results ?? [];
+      } catch (err) {
+        // The server's own text for a 403; otherwise leave found empty ("No matches.").
+        if (err instanceof ApiError && err.status === 403) message = err.message;
       }
+      if (id !== searchId.current) return;
+      setResults(found);
+      setSearchError(message);
+      setOpen(true);
+      setLoading(false);
     }, 300);
-    return () => clearTimeout(timeout);
-  }, [query, selected]);
+  }
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -67,6 +93,7 @@ export function TickerSearchInput({
             onClick={() => {
               onSelect(null);
               setQuery("");
+              setResults([]);
             }}
             aria-label="Clear ticker"
             className="text-ink-muted hover:text-ink"
@@ -77,7 +104,8 @@ export function TickerSearchInput({
       ) : (
         <input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => handleChange(e.target.value)}
+          aria-label="Ticker"
           onFocus={() => results.length > 0 && setOpen(true)}
           placeholder="Search company or ticker…"
           autoComplete="off"
@@ -92,7 +120,8 @@ export function TickerSearchInput({
             <p className="px-3 py-2 text-xs text-ink-muted">Searching…</p>
           ) : results.length === 0 ? (
             <p className="px-3 py-2 text-xs text-ink-muted">
-              {query.trim().length > 0 ? "No matches." : "Start typing a company or ticker."}
+              {searchError ||
+                (query.trim().length > 0 ? "No matches." : "Start typing a company or ticker.")}
             </p>
           ) : (
             results.map((match) => (
@@ -100,6 +129,8 @@ export function TickerSearchInput({
                 type="button"
                 key={match.ticker}
                 onClick={() => {
+                  cancelSearch();
+                  setLoading(false);
                   onSelect(match);
                   setOpen(false);
                 }}

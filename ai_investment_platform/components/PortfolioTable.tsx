@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { apiFetch, errorMessage } from "@/lib/api";
 import { fetchLatestMemoSince } from "@/lib/queries";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
 import type { DailyPrice, Memo, Position, Verdict } from "@/lib/types";
 
 const POLL_INTERVAL_MS = 3000;
@@ -79,8 +80,10 @@ export function PortfolioTable({
   companyNames: Record<string, string>;
 }) {
   const router = useRouter();
+  const supabase = createClient();
   const [memos, setMemos] = useState(initialMemos);
   const [generating, setGenerating] = useState<Set<string>>(new Set());
+  const [removing, setRemoving] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pollTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -116,7 +119,7 @@ export function PortfolioTable({
   // Supabase directly until the new memo shows up, then stops.
   function pollForMemo(ticker: string, sinceISO: string, deadline: number) {
     pollTimers.current[ticker] = setTimeout(async () => {
-      const memo = await fetchLatestMemoSince(ticker, sinceISO);
+      const memo = await fetchLatestMemoSince(supabase, ticker, sinceISO);
       if (memo) {
         onMemoArrived(memo);
         return;
@@ -142,13 +145,10 @@ export function PortfolioTable({
     setGenerating((prev) => new Set(prev).add(ticker));
     const sinceISO = new Date().toISOString();
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_TRIGGER_API_URL}/generate/${ticker}`,
-        { method: "POST" },
-      );
+      const res = await apiFetch(`/generate/${ticker}`, { method: "POST" });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       pollForMemo(ticker, sinceISO, Date.now() + POLL_TIMEOUT_MS);
-    } catch {
+    } catch (err) {
       setGenerating((prev) => {
         const next = new Set(prev);
         next.delete(ticker);
@@ -156,7 +156,7 @@ export function PortfolioTable({
       });
       setErrors((prev) => ({
         ...prev,
-        [ticker]: "Couldn't reach the trigger endpoint. Is it running?",
+        [ticker]: errorMessage(err, "Couldn't reach the trigger endpoint. Is it running?"),
       }));
     }
   }
@@ -164,18 +164,22 @@ export function PortfolioTable({
   async function handleRemove(position: Position) {
     if (!window.confirm(`Remove ${position.ticker} from your holdings?`)) return;
     setErrors((prev) => ({ ...prev, [position.ticker]: "" }));
+    setRemoving((prev) => new Set(prev).add(position.id));
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_TRIGGER_API_URL}/positions/${position.id}`,
-        { method: "DELETE" },
-      );
+      const res = await apiFetch(`/positions/${position.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       router.refresh();
-    } catch {
+    } catch (err) {
       setErrors((prev) => ({
         ...prev,
-        [position.ticker]: "Couldn't remove this position.",
+        [position.ticker]: errorMessage(err, "Couldn't remove this position."),
       }));
+    } finally {
+      setRemoving((prev) => {
+        const next = new Set(prev);
+        next.delete(position.id);
+        return next;
+      });
     }
   }
 
@@ -217,6 +221,7 @@ export function PortfolioTable({
 
             <button
               onClick={() => handleRemove(position)}
+              disabled={removing.has(position.id)}
               aria-label={`Remove ${position.ticker}`}
               className="text-ink-muted hover:text-critical"
             >
@@ -224,7 +229,9 @@ export function PortfolioTable({
             </button>
 
             {errors[position.ticker] ? (
-              <p className="w-full text-xs text-critical">{errors[position.ticker]}</p>
+              <p role="alert" className="w-full text-xs text-critical">
+                {errors[position.ticker]}
+              </p>
             ) : null}
           </div>
         );
