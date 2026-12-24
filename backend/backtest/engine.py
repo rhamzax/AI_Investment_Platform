@@ -43,29 +43,53 @@ class ClosedPosition:
 
 
 @dataclass
+class Log:
+    """What the engine did, written as it does it (M1-23). Nothing here is worked out again later.
+    fills: (day, ticker, side, "open"|"close", shares, raw, price, decided, reason, slippage)
+    decisions: (day, ticker, side, outcome, rank) for orders made, entries that held without an
+    order, and orders that waited, were dropped or bought zero shares."""
+    fills: list = field(default_factory=list)
+    decisions: list = field(default_factory=list)
+
+    def decision(self, day, ticker, side, outcome, rank=None):
+        self.decisions.append((day, ticker, side, outcome, rank))
+
+
+@dataclass
 class Account:
     cash: Fraction
     positions: dict[str, Position] = field(default_factory=dict)
     orders: list[Order] = field(default_factory=list)  # waiting, in the order they were decided
     last_close: dict[str, Fraction] = field(default_factory=dict)
     slippage: Fraction = Fraction(0)  # dollars lost versus filling the same shares at raw prices
+    log: Log | None = None  # set to record every fill and decision
 
 
-def _sell(account: Account, ticker: str, day: date, raw: Fraction, reason: tuple) -> ClosedPosition:
+def _sell(account: Account, ticker: str, day: date, raw: Fraction, reason: tuple, at="open",
+          decided=None) -> ClosedPosition:
     pos = account.positions.pop(ticker)
     price = raw * SELL_SLIPPAGE
     account.cash += pos.shares * price
-    account.slippage += pos.shares * (raw - price)
+    slip = pos.shares * (raw - price)
+    account.slippage += slip
+    if account.log is not None:
+        account.log.fills.append((day, ticker, "sell", at, pos.shares, raw, price, decided, reason, slip))
     return ClosedPosition(ticker, pos.buy_date, pos.shares, pos.buy_price, day, price, reason)
 
 
-def _buy(account: Account, ticker: str, day: date, raw: Fraction, target: Fraction) -> None:
+def _buy(account: Account, ticker: str, day: date, raw: Fraction, target: Fraction, at="open",
+         decided=None) -> None:
     price = raw * BUY_SLIPPAGE
     shares = floor(min(target, account.cash) / price)  # whole shares; zero means no trade
     if shares > 0:
         account.cash -= shares * price
-        account.slippage += shares * (price - raw)
+        slip = shares * (price - raw)
+        account.slippage += slip
         account.positions[ticker] = Position(shares, day, price)
+        if account.log is not None:
+            account.log.fills.append((day, ticker, "buy", at, shares, raw, price, decided, (), slip))
+    elif account.log is not None:
+        account.log.decision(day, ticker, "buy", "zero_shares")
 
 
 def fill_orders(account: Account, day: date, today: Mapping[str, Bar], max_positions: int) -> list[ClosedPosition]:
@@ -79,11 +103,13 @@ def fill_orders(account: Account, day: date, today: Mapping[str, Bar], max_posit
         bar = today.get(o.ticker)
         if bar is None or (o.side == "buy" and len(account.positions) >= max_positions):
             waiting.append(o)
+            if account.log is not None:
+                account.log.decision(day, o.ticker, o.side, "waiting_no_bar" if bar is None else "waiting_full")
             continue
         if o.side == "sell":
-            closed.append(_sell(account, o.ticker, day, Fraction(bar.open), o.reason))
+            closed.append(_sell(account, o.ticker, day, Fraction(bar.open), o.reason, "open", o.decided))
         else:
-            _buy(account, o.ticker, day, Fraction(bar.open), o.target)
+            _buy(account, o.ticker, day, Fraction(bar.open), o.target, "open", o.decided)
     account.orders = [o for o in account.orders if o in waiting]  # keeps the decided order
     if account.cash < 0:
         raise AssertionError("cash went below zero")  # cannot happen: each buy spends at most the cash
@@ -110,6 +136,8 @@ def decide_orders(spec: StrategySpec, account: Account, day: date, signals: Mapp
         reason = s.exit_reason(t, t - s.index[pos.buy_date], pos.buy_price)
         if reason:
             account.orders.append(Order(ticker, "sell", day, reason=reason))
+            if account.log is not None:
+                account.log.decision(day, ticker, "sell", "ordered")
     selling = sum(o.side == "sell" for o in account.orders)
     buying = sum(o.side == "buy" for o in account.orders)
     room = spec.max_positions - (len(account.positions) - selling) - buying
@@ -119,9 +147,19 @@ def decide_orders(spec: StrategySpec, account: Account, day: date, signals: Mapp
         t = s.index.get(day)
         if t is not None and ticker not in account.positions and ticker not in waiting and s.entry(t):
             candidates[ticker] = s.rank(t)
+        elif account.log is not None and t is not None and ticker in waiting and s.entry(t):
+            account.log.decision(day, ticker, "buy", "already_waiting")
     target = value * Fraction(str(spec.sizing.value)) / 100
-    for ticker in rank_tickers(spec, candidates)[:max(room, 0)]:
-        account.orders.append(Order(ticker, "buy", day, target=target))
+    _order_buys(account, day, rank_tickers(spec, candidates), room, target)
+
+
+def _order_buys(account: Account, day: date, ranked: list[str], room: int, target: Fraction) -> None:
+    for i, ticker in enumerate(ranked):
+        if i < room:
+            account.orders.append(Order(ticker, "buy", day, target=target))
+        if account.log is not None:
+            account.log.decision(day, ticker, "buy", "ordered" if i < room else "no_room" if room <= 0
+                                 else "ranked_out", i + 1)
 
 
 # overnight and open_to_close: decided after the close of day t, traded on day t+1, and the schedule
@@ -133,22 +171,28 @@ def fill_same_day(spec: StrategySpec, account: Account, day: date, today: Mappin
     if any(o.decided >= day for o in account.orders):
         raise ValueError("An order can only fill on a day after it was decided.")
     closed, waiting = [], []
+    log = account.log
     for o in account.orders:
         if o.side == "sell":
             if o.ticker in today:
-                closed.append(_sell(account, o.ticker, day, Fraction(today[o.ticker].open), o.reason))
+                closed.append(_sell(account, o.ticker, day, Fraction(today[o.ticker].open), o.reason, "open", o.decided))
             else:
                 waiting.append(o)
+                if log is not None:
+                    log.decision(day, o.ticker, "sell", "waiting_no_bar")
     buy_at = "open" if spec.schedule == "open_to_close" else "close"
     for o in account.orders:
         # Dropped, never waiting: that night or day is gone. A held ticker (sell waiting) is skipped.
         if (o.side == "buy" and o.ticker in today and o.ticker not in account.positions
                 and len(account.positions) < spec.max_positions):
-            _buy(account, o.ticker, day, Fraction(getattr(today[o.ticker], buy_at)), o.target)
+            _buy(account, o.ticker, day, Fraction(getattr(today[o.ticker], buy_at)), o.target, buy_at, o.decided)
+        elif o.side == "buy" and log is not None:
+            log.decision(day, o.ticker, "buy", "dropped_no_bar" if o.ticker not in today else
+                         "dropped_held" if o.ticker in account.positions else "dropped_full")
     account.orders = waiting
     if spec.schedule == "open_to_close":
         for ticker in [t for t, p in account.positions.items() if p.buy_date == day]:
-            closed.append(_sell(account, ticker, day, Fraction(today[ticker].close), ("same_close",)))
+            closed.append(_sell(account, ticker, day, Fraction(today[ticker].close), ("same_close",), "close", day))
     if account.cash < 0:
         raise AssertionError("cash went below zero")  # cannot happen: each buy spends at most the cash
     return closed
@@ -161,12 +205,15 @@ def decide_same_day(spec: StrategySpec, account: Account, day: date, signals: Ma
     for ticker in account.positions:  # overnight only: open_to_close holds nothing now
         if ticker not in waiting:
             account.orders.append(Order(ticker, "sell", day, reason=("next_open",)))
+            if account.log is not None:
+                account.log.decision(day, ticker, "sell", "ordered")
     candidates = {}
     for ticker in spec.universe:
         s = signals[ticker]
         t = s.index.get(day)
         if t is not None and ticker not in waiting and s.entry(t):
             candidates[ticker] = s.rank(t)
+        elif account.log is not None and t is not None and ticker in waiting and s.entry(t):
+            account.log.decision(day, ticker, "buy", "already_waiting")
     target = value * Fraction(str(spec.sizing.value)) / 100
-    for ticker in rank_tickers(spec, candidates)[:max(spec.max_positions - len(waiting), 0)]:
-        account.orders.append(Order(ticker, "buy", day, target=target))
+    _order_buys(account, day, rank_tickers(spec, candidates), spec.max_positions - len(waiting), target)

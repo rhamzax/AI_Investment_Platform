@@ -82,15 +82,21 @@ def _lt(a, b) -> bool:
     return a is not None and b is not None and a < b
 
 
+def exit_level(cond: StopLossPct | GainTargetPct, entry_price: Fraction) -> Fraction:
+    """The close at which stop_loss_pct (at or below) or gain_target_pct (at or above) sells."""
+    pct = Fraction(str(cond.value)) / 100
+    return entry_price * (1 - pct if isinstance(cond, StopLossPct) else 1 + pct)
+
+
 def _holds(cond, c: Columns, t: int, held: int | None, entry_price: Fraction | None) -> bool:
     if isinstance(cond, MaxHoldingDays):
         return held is not None and held >= cond.value
     if isinstance(cond, StopLossPct):
         # Equality triggers: close exactly at the stop level sells.
-        return held is not None and c.cols["close"][t] <= entry_price * (1 - Fraction(str(cond.value)) / 100)
+        return held is not None and c.cols["close"][t] <= exit_level(cond, entry_price)
     if isinstance(cond, GainTargetPct):
         # Equality triggers, like the stop.
-        return held is not None and c.cols["close"][t] >= entry_price * (1 + Fraction(str(cond.value)) / 100)
+        return held is not None and c.cols["close"][t] >= exit_level(cond, entry_price)
     assert isinstance(cond, Comparison)
     a, b = c.at(cond.left, t), c.at(cond.right, t)
     if cond.op == "<":
@@ -130,6 +136,12 @@ class Signals:
         if self.spec.exit is None:
             return None  # the schedule is the exit
         return _group_reason(self.spec.exit, self.c, t, held, entry_price)
+
+    def mask(self, t: int, held: int | None = None, entry_price: Fraction | None = None) -> int:
+        """Bit k is condition k from _holds: entry conditions first, then exit (only when held)."""
+        conds = (self.spec.entry.conditions if self.spec.entry else ()) + \
+                (self.spec.exit.conditions if self.spec.exit and held is not None else ())
+        return sum(1 << k for k, x in enumerate(conds) if _holds(x, self.c, t, held, entry_price))
 
     def rank(self, t: int) -> Fraction | None:
         r = self.spec.rank_by
