@@ -11,15 +11,15 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-2 | Add `pytest` setup and `backend/tests/`, with a test for `/health` | backend-engineer | | done |
 | M0-3 | Replace the "allow all" table policies so a user can read only their own rows, and only the backend can write | backend-engineer | M0-1 | todo |
 | M0-4 | Require a valid login token on every FastAPI route except `/health`. Filter every query by the signed-in user. Limit CORS to configured origins. Make the bull, bear and judge routes owner only | backend-engineer | M0-1, M0-2 | todo |
-| M0-5 | Sign-up, sign-in and sign-out pages, password reset, and token sent with every backend request | frontend-engineer | M0-1 | review |
+| M0-5 | Sign-up, sign-in and sign-out pages, password reset, and token sent with every backend request | frontend-engineer | M0-1 | done |
 | M0-6 | Write tests with two user accounts for signed-out and wrong-user requests from the spec, without reading the implementation | qa-engineer | M0-1 | todo |
 | M0-7 | Security review of the whole milestone | code-reviewer | M0-3 to M0-6, M0-8 | todo |
 | M0-8 | Rename the app from Thesis Arena to Agentum in visible text, page titles and the README. Do not rename folders, database tables, Docker images or the repo | frontend-engineer | | done |
 | M0-9 | Optional now, needed before M4. Add a second runner in `company/worker.py` so one low-risk role uses another vendor's coding agent. Same limits as Claude: no commits, no pushes, a cost or time cap. Hamza chooses the vendor | devops-engineer | M0-8 | todo |
-| M0-10 | Own the Jenkins pipeline: explain it, run the backend tests in it, and list what M0 logins will need | devops-engineer | M0-2 | review |
-| M0-11 | Fix the lint error in `TickerSearchInput.tsx` (setState inside an effect), which was there before v2 work began | frontend-engineer | | review |
+| M0-10 | Own the Jenkins pipeline: explain it, run the backend tests in it, and list what M0 logins will need | devops-engineer | M0-2 | done |
+| M0-11 | Fix the lint error in `TickerSearchInput.tsx` (setState inside an effect), which was there before v2 work began | frontend-engineer | | done |
 | M0-12 | Selenium tests for sign-up, sign-in, sign-out and password reset, and a signed-in session for the existing Selenium tests | qa-engineer | M0-1 | review |
-| M0-13 | Take EC2, the server containers and Kubernetes out of the pipeline. Keep Terraform and propose what it should manage | devops-engineer | M0-10 | review |
+| M0-13 | Take EC2, the server containers and Kubernetes out of the pipeline. Keep Terraform and propose what it should manage | devops-engineer | M0-10 | done |
 | M0-14 | Product review of the current app from screenshots: what to change, most important first | product-manager | | done |
 | M0-15 | Style guide and mock-ups in the Robinhood and Wealthsimple style, with our own colours. Hamza picks before anything is built | product-designer | | doing |
 | M0-16 | Restyle the app to the approved mock-ups | frontend-engineer | M0-5, M0-15 | todo |
@@ -27,6 +27,8 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-18 | Phone-first pass over every mock-up, plus the landing page people reach from a shared link | product-designer | M0-17 | doing |
 | M0-19 | Link previews for LinkedIn and X, home screen icon and full-screen mode, and a check inside both apps' browsers | frontend-engineer | M0-16 | todo |
 | M0-20 | Sign in with Google and Apple in place of passwords: design and mock-ups first, then build | system-architect, product-designer, then frontend-engineer | M0-5 | doing |
+| M0-21 | Six colour schemes on the same screens, for Hamza to compare | colour-designer | | doing |
+| M0-22 | Mock-ups of the supporting pages: strategies, comparison, account, limits, errors | app-designer | | doing |
 
 **M0 acceptance checks**
 - With no login, every table read returns nothing and every write fails, using the publishable key

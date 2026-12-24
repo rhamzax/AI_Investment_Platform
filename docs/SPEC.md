@@ -4,7 +4,7 @@ Name: **Agentum** (agent + *argentum*, Latin for silver). The app is still calle
 
 **The product:** describe a trading strategy in plain English. An AI agent builds it, Lean verifies it follows the rules, and you paper trade it.
 
-**How it is made:** one person running a company of AI agents. Twelve roles today, working together over A2A.
+**How it is made:** one person running a company of AI agents. Fourteen roles today, working together over A2A.
 
 These are two separate stories. Keep them separate in demos and posts.
 
@@ -18,7 +18,7 @@ Items marked **[default]** are choices made for you so work can start. Change th
 
 The company builds and maintains the product. The agents inside the product are a separate, small set.
 
-| | The company (12 agents) | Agents in the product (a few) |
+| | The company (14 agents) | Agents in the product (a few) |
 |---|---|---|
 | What it does | Plans, builds, tests, reviews and documents the software | Turn a user's idea into a strategy inside the app |
 | Where it lives | `.claude/agents/` (job descriptions), `company/` (A2A services) | `backend/agents/` |
@@ -39,8 +39,8 @@ You ──▶ Orchestrator (Claude Code, interactive)
              └─▶ Proof Engineer
 ```
 
-- Each of the 11 roles below the orchestrator is its own service with its own A2A agent card. The orchestrator finds a role by its card and sends it a task.
-- Twelve roles does not mean twelve at once. At most five work at a time, on different files, because you review everything.
+- Each of the 13 roles below the orchestrator is its own service with its own A2A agent card. The orchestrator finds a role by its card and sends it a task.
+- Fourteen roles does not mean fourteen at once. At most five work at a time, on different files, because you review everything.
 - Only the orchestrator hands out work. Roles do not call each other, so every request is easy to trace.
 - Every brief, answer, model, time and cost is saved to `.company/messages.jsonl`.
 - **Why A2A here:** a role can move to another vendor's coding agent without changing the others. Do this for at least one role before launch (task M0-9), because it is the part plain Claude Code subagents cannot show.
@@ -124,7 +124,7 @@ Every idea costs you model fees, so limits exist from the first sign-up.
 | Total model spend, all users | $5 a day, then new ideas pause until tomorrow. Backtests keep working |
 
 ### 3.6 Company view
-A page only you can open: the 12 agents, who is working, a timeline of A2A messages, and cost, read from `.company/messages.jsonl`.
+A page only you can open: the 14 agents, who is working, a timeline of A2A messages, and cost, read from `.company/messages.jsonl`.
 
 ### 3.7 Not in v1
 Real trading, options, crypto, short selling, margin, intraday data, sharing or copying strategies, payments, mobile app, letting users run their own code. Testing across every S&P 500 company comes after launch. Until then, users can test on SPY, which tracks the S&P 500, and on up to 25 tickers.

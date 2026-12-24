@@ -1,6 +1,6 @@
 # Running the company
 
-Twelve agents: the orchestrator you talk to, plus eleven roles that each run as their own A2A service.
+Fourteen agents: the orchestrator you talk to, plus thirteen roles that each run as their own A2A service.
 
 Works on Windows, macOS and Linux. On Windows the venv is activated with `.venv\Scripts\activate`. You need Python 3.11+, and Claude Code 2.1.259 or newer, signed in. Check with `claude --version`.
 
