@@ -1,13 +1,14 @@
-# M1-23, part 1: drag along the backtest chart
+# M1-23 task 4: inspect any date in a backtest
 
-Hamza: "I should be able to inspect the graph on each date." This part uses only what is already saved, which is one point a week plus the trades. Day-by-day detail comes later, so write it so more points just work.
+Hamza: "currently i dont even know how we are calculating stuff? i should be able to inspect the graph on each date." Build task 4 of `docs/design/M1-23.md`: the day panel, each stock's price chart with its trades, and how each headline number is worked out. `docs/design/inspect.html` shows the layout, but its text is wrong in two places: trades fill at the next open unless the schedule says otherwise, and costs are 0.05% each way.
 
-`components/BacktestChart.tsx`, used on the result page and the strategy page:
-1. Hover, drag or arrow keys pick the nearest saved point. A vertical line and a dot on each curve mark it. Home and End go to the first and last point. Leaving the chart or pressing Escape goes back to the end.
-2. Above the chart, with SPY just as prominent as the strategy: the date, the strategy value and its return since the start, the SPY value and its return, and the gap in points. With nothing picked it shows the last date. The space never changes size, so nothing jumps.
-3. Mark buys and sells on the strategy line from `trades`, different by shape as well as colour. When there are more than 60, leave the marks out and show only those of the picked week. Under the chart, list what was bought or sold in the picked week with the sell reason, and "No trades this week" otherwise. Say "Week ending" where a point covers a week.
-4. Phone first: at 390 px a sideways drag moves the marker and an up or down drag still scrolls the page (`touch-action: pan-y`). Works with a mouse, touch and keyboard. A screen reader gets the picked date and both values through a slider role with `aria-valuetext`.
-5. No chart library, no new colours, same size as today. Keep the shaded held-out part and say "held-out dates" when the picked point is inside it.
-6. On the failed page in `app/new/page.tsx`, when the error contains "describing it more simply", show instead "We couldn't turn that into rules we can test. Try again, or say exactly when to buy and when to sell." Replace the "Try" tips with: "Say when to buy, with a number", "Say when to sell: a gain, a loss or a number of days", "Name the stock".
+The three routes exist now in `backend/routes/backtests.py`, with exact shapes in `backend/tests/fixtures/m1_23_{details,day,ticker}.json`. They answer 403 today. Hamza is being asked to open them to every signed-in user, so do not build anything that depends on an owner: show the panel when the route answers, and one plain line when it doesn't. A test with no saved record gets "Run this test again to see each day."
 
-Run lint and the build. Answer under 100 words with the real output and what you could not check.
+- Pick a day by dragging on the main chart, with Previous and Next day buttons, or by date. The panel shows the account value beside SPY, cash, what was held, what was bought or sold with the price before and after cost, and every rule with its real numbers and whether it was true.
+- "How is this worked out?" for return, biggest fall, win rate and Sharpe: the formula in words with this test's real numbers.
+- Every number comes from the route. Compute none in the browser.
+- Loading a day must feel instant after the first: load the details once.
+
+Phone first at 390 px, dark and light, keyboard usable, 44 px targets. Two small fixes as well: the chart's right-hand labels cover the lines on a phone, so give them room, and QQQ's line needs a stronger colour in dark mode.
+
+Run `npm run lint && npm run build`. Answer under 120 words with the real output and what to check in the browser.
