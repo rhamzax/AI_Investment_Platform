@@ -17,8 +17,10 @@ log = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "google_genai:gemini-3.5-flash-lite"
 KEY_ENV = {"anthropic": "ANTHROPIC_API_KEY", "google_genai": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}
-FALLBACK_DEFAULT = "google_genai:gemini-3.8-flash"
-ROLE_SETTING ={"strategist": "STRATEGIST_MODEL", "research": "RESEARCH_MODEL"}
+# 2026-12-24: gemini-3.8-flash answered 503 on every try, this one built every idea. It has no listed price, so price_for
+# counts it at the highest price in PRICES.
+FALLBACK_DEFAULT = "google_genai:gemini-3.5-flash"
+ROLE_SETTING = {"strategist": "STRATEGIST_MODEL", "research": "RESEARCH_MODEL"}
 
 
 class LLMConfigError(Exception):

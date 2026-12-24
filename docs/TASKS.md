@@ -9,8 +9,8 @@ Later milestones are broken into tasks when the one before them is done.
 |---|---|---|---|---|
 | M0-1 | Design accounts: Supabase Auth sign-up with email confirmation, `user_id` on every user table, the owner role, how FastAPI checks the token, and what happens to existing rows | system-architect | | review |
 | M0-2 | Add `pytest` setup and `backend/tests/`, with a test for `/health` | backend-engineer | | done |
-| M0-3 | Replace the "allow all" table policies so a user can read only their own rows, and only the backend can write | backend-engineer | M0-1 | todo |
-| M0-4 | Require a valid login token on every FastAPI route except `/health`. Filter every query by the signed-in user. Limit CORS to configured origins. Make the bull, bear and judge routes owner only | backend-engineer | M0-1, M0-2 | todo |
+| M0-3 | Replace the "allow all" table policies so a user can read only their own rows, and only the backend can write | backend-engineer | M0-1 | review: built and reviewed, waits for Hamza to approve the live database change |
+| M0-4 | Require a valid login token on every FastAPI route except `/health`. Filter every query by the signed-in user. Limit CORS to configured origins. Make the bull, bear and judge routes owner only | backend-engineer | M0-1, M0-2 | review: built and reviewed, waits for Hamza to approve the live database change |
 | M0-5 | Sign-up, sign-in and sign-out pages, password reset, and token sent with every backend request | frontend-engineer | M0-1 | done |
 | M0-6 | Write tests with two user accounts for signed-out and wrong-user requests from the spec, without reading the implementation | qa-engineer | M0-1 | todo |
 | M0-7 | Security review of the whole milestone | code-reviewer | M0-3 to M0-6, M0-8 | todo |
@@ -56,8 +56,12 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-9 | Build the approved pages from `more-pages.html`: Home, strategies, one strategy, Strategist steps, results, compare, account. No artwork inside the app | frontend-engineer | M1-8 | review |
 | M1-10 | The rest of the 11 approved pages (Verified, paper paused, terms, states), honest loading animations, and the Jost font | frontend-engineer | M1-9 | review |
 | M1-11 | Change the AI model in one setting: Opus while building, a cheaper one at release | backend-engineer | M1-6 | done |
-| M1-12 | Connect the real idea flow: tables, login check on the new routes, saving ideas and running tests | backend-engineer | M1-2, M1-6 | review |
-| M1-13 | Remove all sample data. Every page reads real rows and calls the real routes | frontend-engineer | M1-12 | review |
+| M1-12 | Connect the real idea flow: tables, login check on the new routes, saving ideas and running tests | backend-engineer | M1-2, M1-6 | done |
+| M1-13 | Remove all sample data. Every page reads real rows and calls the real routes | frontend-engineer | M1-12 | done |
+| M1-14 | Every page on the Holdings scale, plus the screen review findings | frontend-engineer | M1-13 | review |
+| M1-15 | Show positions that were never sold in a result | quant-engineer, frontend-engineer | M1-12 | review |
+| M1-16 | A second AI model and a busy screen for outages, and saved prices | backend-engineer, frontend-engineer | M1-12 | review |
+| M1-17 | A permanent browser test from idea to result | qa-engineer | M1-13 | done |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 

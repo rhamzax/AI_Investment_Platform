@@ -106,7 +106,7 @@ def test_busy_message_tells_the_user_the_idea_was_kept():
 # ---- the setting ----
 
 def test_fallback_setting(monkeypatch):
-    assert llm_mod.fallback_model() == FALLBACK                      # unset: the default
+    assert llm_mod.fallback_model() == "google_genai:gemini-3.5-flash"                      # unset: the default
     monkeypatch.setenv("STRATEGIST_FALLBACK_MODEL", "")
     assert llm_mod.fallback_model() is None                          # empty: off
     monkeypatch.setenv("STRATEGIST_FALLBACK_MODEL", PRIMARY)
