@@ -85,7 +85,7 @@ export function ResultBody({ test, versionCount, rulesText, strategyId }: { test
 
       <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] min-[900px]:gap-12">
         <div className="grid gap-6">
-          {test.curve && test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} /> : null}
+          {test.curve && test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} /> : null}
         </div>
         <section aria-labelledby="numbers" className="grid gap-3">
           <h2 id="numbers" className={H2}>

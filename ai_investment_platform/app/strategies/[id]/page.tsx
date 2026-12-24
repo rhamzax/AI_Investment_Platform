@@ -74,7 +74,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                     <SpyPair strategy={done.held_out.total_return} spy={done.held_out.spy_return} points={done.held_out.vs_spy_points} />
                   </>
                 ) : null}
-                {done.curve && done.split_date ? <BacktestChart curve={done.curve} splitDate={done.split_date} /> : null}
+                {done.curve && done.split_date ? <BacktestChart curve={done.curve} splitDate={done.split_date} trades={done.trades ?? []} /> : null}
                 {shownWarnings(done).length > 0 ? (
                   <ul className="grid list-disc gap-1 rounded-2xl bg-warning p-4 ps-9 text-warning-ink">
                     {shownWarnings(done).map((w, i) => (
