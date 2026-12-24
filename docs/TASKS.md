@@ -66,6 +66,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-19 | SPY stands beside every backtest return, just as prominent | frontend-engineer | M1-14 | done |
 | M1-20 | Overnight and same-day trading, plus breakouts, gaps, volume spikes and take profit | quant-engineer | M1-19 | doing |
 | M1-21 | The Strategist understands common trading words, and says plainly what it can't test | backend-engineer, frontend-engineer | M1-20 | doing |
+| M1-22 | Catch rules that can never trigger, and say when a test bought nothing | quant-engineer, backend-engineer, frontend-engineer | M1-20 | doing |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
