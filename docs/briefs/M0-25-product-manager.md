@@ -2,7 +2,7 @@
 
 Hamza thinks the current app looks bad. He wants it to feel like Robinhood or Wealthsimple with our own colours, and phone first, because most people will arrive from a LinkedIn or X link. He will choose a direction after reading your review, so make it short and blunt.
 
-Open the images in C:/Repos/AI_Investment_Platform/.company/screens/mock/ with Read. Do not open images outside that folder.
+Open the images in .company/mock/ (in your own worktree) with Read. Do not open images outside that folder.
 - main-home.png, main-stock.png, main-new-strategy.png, main-results.png, main-paper-trading.png: the product designer's first round at 390 px
 - colours-1.png to colours-6.png: Argentum, Cobalt, Pine, Mulberry, Copper, Lagoon, on Home and Results
 - pages-1.png to pages-11.png: the supporting pages, in placeholder colours
