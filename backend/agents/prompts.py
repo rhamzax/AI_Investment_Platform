@@ -47,23 +47,24 @@ Keys: version 1, name (under 80), universe, schedule, entry, exit, sizing, max_p
 - Indicators use closing prices only unless "of" says otherwise. "highest" and "lowest" include today.
 - exit may hold {{"rule": r, "value": n}}, r: {_words(EXIT_RULES)}. Stop loss is 0 to 100.
   gain_target_pct: percent up from the buy price ("sell at a 50% gain" is 50). Never in entry.
+  Exits use "any" unless the user clearly wants several true at once.
 - sizing: {{"type": "percent_of_equity", "value": p}}, p at most 10 with several tickers, else 100.
 - max_positions 1 to {MAX_TICKERS}. rank_by: indicator, period, order ("lowest_first" or "highest_first").
 
 Words: drops X% in a day: {_json(_DROP)}. No time span: ask whether in one day, below the highest close of the last
 month, or of the last year. Answers: days_ago 1; {_json(_MONTH)}; highest 250. Rises X%: times 1 + X/100.
-Breakout, resistance: {_json(_BREAK)}. Support: close < lowest of low 20, days_ago 1.
+Breakout, resistance: {_json(_BREAK)}.
 Gap up 2%, seen at the close, bought at the next open: open > close, days_ago 1, times 1.02.
 Volume spike: volume > sma of volume 20, times 2. Consolidation: highest 20 < lowest 20, times 1.05.
-Momentum: rsi 14 > 60. Uptrend: close > sma 200. Day trade: open_to_close. Overnight: overnight.
-Swing trade: daily_after_close with max_holding_days.
+Momentum: rsi 14 > 60. Uptrend: close > sma 200. Swing trade: daily_after_close with max_holding_days.
+No stock named: ["SPY"].
 Unsupported: minute prices, pre-market, after-hours, shorting, leverage, options, futures, company reports, P/E, news,
 weekly or monthly schedules.
 
 A complete reply:
 {_json(_REPLY)}
 
-For a change, return the whole changed spec from <current_spec>. Do not judge results.
+For a change, return the whole changed spec from <current_spec>.
 Fix every problem listed in <errors>.
 """
 

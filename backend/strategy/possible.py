@@ -91,6 +91,10 @@ def problems(spec: StrategySpec) -> list[str]:
     for word, g in (("buy", spec.entry), ("sell", spec.exit)):
         if g is None:
             continue
+        rules = {getattr(c, "rule", None) for c in g.conditions}
+        if word == "sell" and g.all is not None and {"stop_loss_pct", "gain_target_pct"} <= rules:
+            out.append("The sell rules stop_loss_pct and gain_target_pct can never both be true, because a position "
+                       "cannot be up and down at once. Use \"any\" for the exit, so either one sells.")
         dead = [(c, r) for c in g.conditions if (r := _dead(c))]
         # An any group still works while one condition can happen, but a dead exit is worth fixing.
         if g.all is not None or len(dead) == len(g.conditions) or word == "sell":
