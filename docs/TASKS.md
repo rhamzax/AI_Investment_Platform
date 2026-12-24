@@ -16,8 +16,9 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-7 | Security review of the whole milestone | code-reviewer | M0-3 to M0-6, M0-8 | todo |
 | M0-8 | Rename the app from Thesis Arena to Agentum in visible text, page titles and the README. Do not rename folders, database tables, Docker images or the repo | frontend-engineer | | done |
 | M0-9 | Optional now, needed before M4. Add a second runner in `company/worker.py` so one low-risk role uses another vendor's coding agent. Same limits as Claude: no commits, no pushes, a cost or time cap. Hamza chooses the vendor | devops-engineer | M0-8 | todo |
-| M0-10 | Own the Jenkins pipeline: explain it, run the backend tests in it, and list what M0 logins will need | devops-engineer | M0-2 | doing |
+| M0-10 | Own the Jenkins pipeline: explain it, run the backend tests in it, and list what M0 logins will need | devops-engineer | M0-2 | review |
 | M0-11 | Fix the lint error in `TickerSearchInput.tsx` (setState inside an effect), which was there before v2 work began | frontend-engineer | | doing |
+| M0-12 | Selenium tests for sign-up, sign-in, sign-out and password reset, and a signed-in session for the existing Selenium tests | qa-engineer | M0-1 | doing |
 
 **M0 acceptance checks**
 - With no login, every table read returns nothing and every write fails, using the publishable key

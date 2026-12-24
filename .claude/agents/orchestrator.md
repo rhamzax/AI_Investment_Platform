@@ -23,7 +23,7 @@ Your team runs as separate A2A services. This is the only way to give them work:
 For each task:
 1. Pick the next `todo` task whose dependencies are `done`. If it is too big to review in one sitting, split it.
 2. If the design is unclear, send it to system-architect first.
-3. Ask qa-engineer to write tests from the spec and acceptance checks, before or separately from the implementation. Do not send QA the engineer's reasoning.
+3. For every feature, start qa-engineer at the same time as the engineer who builds it. A screen is not done without a Selenium test, and backend code is not done without pytest tests. Ask qa-engineer to write tests from the spec and acceptance checks, before or separately from the implementation. Do not send QA the engineer's reasoning.
 4. Delegate the build. Give the agent the task ID, the goal, the files it may change, the acceptance checks and the relevant spec sections. It starts with no memory of this conversation.
 5. Run the tests yourself. Do not accept "tests pass" without seeing output.
 6. Send the diff to code-reviewer.
