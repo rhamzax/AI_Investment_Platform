@@ -8,7 +8,8 @@ from pydantic import (BaseModel, ConfigDict, Discriminator, Field, Tag, Validati
 
 FIELDS = ("open", "high", "low", "close", "volume")
 INDICATORS = ("sma", "ema", "rsi", "highest", "lowest")
-EXIT_RULES = ("max_holding_days", "stop_loss_pct")
+EXIT_RULES = ("max_holding_days", "stop_loss_pct", "gain_target_pct")
+SCHEDULES = ("daily_after_close", "overnight", "open_to_close")
 MAX_CONDITIONS = 6
 MAX_TICKERS = 25
 _TICKER = re.compile(r"[A-Z][A-Z0-9.\-]{0,9}")
@@ -16,6 +17,8 @@ _TICKER = re.compile(r"[A-Z][A-Z0-9.\-]{0,9}")
 # strict=True: no true/false as numbers, no "30" strings. allow_inf_nan=False: no NaN/infinity.
 Period = Annotated[int, Field(strict=True, ge=2, le=250)]
 Pct = Annotated[float, Field(strict=True, gt=0, le=100, allow_inf_nan=False)]
+DaysAgo = Annotated[int, Field(strict=True, ge=0, le=250)]
+Times = Annotated[float, Field(strict=True, gt=0, le=100, allow_inf_nan=False)]
 
 
 class _Model(BaseModel):
@@ -30,13 +33,41 @@ class Value(_Model):
         return Fraction(str(self.value))  # "0.1" is exactly 1/10, not the binary float
 
 
-class FieldRef(_Model):
+class _Shifted(_Model):
+    """days_ago: the value that many bars earlier. times: the value multiplied, exactly."""
+    days_ago: DaysAgo | None = None
+    times: Times | None = None
+
+    # A key at its default means the same as leaving it out, so it becomes None: equal specs then
+    # store the same JSON (exclude_none drops it) and read the same words.
+    @field_validator("days_ago")
+    @classmethod
+    def _no_shift(cls, v):
+        return None if v == 0 else v
+
+    @field_validator("times")
+    @classmethod
+    def _no_times(cls, v):
+        return None if v == 1 else v
+
+    @property
+    def times_fraction(self) -> Fraction | None:
+        return None if self.times is None else Fraction(str(self.times))
+
+
+class FieldRef(_Shifted):
     field: Literal[FIELDS]
 
 
-class Indicator(_Model):
+class Indicator(_Shifted):
     indicator: Literal[INDICATORS]
     period: Period
+    of: Literal[FIELDS] | None = None  # None is close
+
+    @field_validator("of")
+    @classmethod
+    def _of_close(cls, v):
+        return None if v == "close" else v
 
 
 # Tags start with "~" so parse_spec can drop them from error paths without dropping real field names.
@@ -76,20 +107,25 @@ class StopLossPct(_Model):
     value: Pct
 
 
+class GainTargetPct(_Model):
+    rule: Literal["gain_target_pct"]
+    value: Annotated[float, Field(strict=True, gt=0, le=1000, allow_inf_nan=False)]
+
+
 def _condition_tag(v):
     if isinstance(v, dict):
         if "rule" not in v:
             return "~comparison"
         return "~" + v["rule"] if isinstance(v["rule"], str) and v["rule"] in EXIT_RULES else None
     return {Comparison: "~comparison", MaxHoldingDays: "~max_holding_days",
-            StopLossPct: "~stop_loss_pct"}.get(type(v))
+            StopLossPct: "~stop_loss_pct", GainTargetPct: "~gain_target_pct"}.get(type(v))
 
 
 Condition = Annotated[
     Union[Annotated[Comparison, Tag("~comparison")], Annotated[MaxHoldingDays, Tag("~max_holding_days")],
-          Annotated[StopLossPct, Tag("~stop_loss_pct")]],
+          Annotated[StopLossPct, Tag("~stop_loss_pct")], Annotated[GainTargetPct, Tag("~gain_target_pct")]],
     Discriminator(_condition_tag, custom_error_type="condition",
-                  custom_error_message="Each condition must be a comparison, max_holding_days or stop_loss_pct."),
+                  custom_error_message="Each condition must be a comparison, max_holding_days, stop_loss_pct or gain_target_pct."),
 ]
 
 
@@ -125,9 +161,9 @@ class StrategySpec(_Model):
     version: Annotated[int, Field(strict=True, ge=1, le=1)]  # Literal[1] would accept True
     name: Annotated[str, Field(strict=True, min_length=1, max_length=80)]
     universe: tuple[str, ...]
-    schedule: Literal["daily_after_close"]
-    entry: Group
-    exit: Group
+    schedule: Literal[SCHEDULES]
+    entry: Group | None = None  # None: every day (overnight and open_to_close only)
+    exit: Group | None = None  # None for overnight and open_to_close: the schedule is the exit
     sizing: Sizing
     max_positions: Annotated[int, Field(strict=True, ge=1, le=MAX_TICKERS)]
     rank_by: RankBy | None = None
@@ -150,9 +186,16 @@ class StrategySpec(_Model):
 
     @model_validator(mode="after")
     def _limits(self):
-        if any(not isinstance(c, Comparison) for c in self.entry.conditions):
-            raise ValueError("max_holding_days and stop_loss_pct can only be used in exit.")
-        if len(self.entry.conditions) + len(self.exit.conditions) > MAX_CONDITIONS:
+        if self.schedule == "daily_after_close":
+            if self.entry is None or self.exit is None:
+                raise ValueError("daily_after_close needs both entry and exit.")
+        elif self.exit is not None:
+            raise ValueError(f"Leave exit out for {self.schedule}: the schedule decides when to sell.")
+        entry = self.entry.conditions if self.entry else ()
+        exit_ = self.exit.conditions if self.exit else ()
+        if any(not isinstance(c, Comparison) for c in entry):
+            raise ValueError("max_holding_days, stop_loss_pct and gain_target_pct can only be used in exit.")
+        if len(entry) + len(exit_) > MAX_CONDITIONS:
             raise ValueError("Use at most 6 conditions across entry and exit together.")
         cap = 100 if len(self.universe) == 1 else 10
         if self.sizing.value > cap:
