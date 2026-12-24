@@ -15,7 +15,7 @@
 .step :focus-visible{outline-color:var(--sun)}
 .go{display:grid;gap:12px;padding-bottom:40px;max-width:440px}.go .note{margin-top:4px}
 @media(min-width:900px){.head{padding:36px 0 0}.head h1{font-size:64px}.two{display:grid;grid-template-columns:1.25fr 1fr;gap:64px;align-items:start}.big{font-size:120px}.chart{height:300px}.truth{margin:34px 0 0;border-radius:28px;padding:34px 34px 38px}.truth h2{font-size:36px}.rules{padding:60px 0 20px}.rules h2{font-size:40px}.rules p{font-size:34px}.n{font-size:32px;height:52px}.step{bottom:24px;max-width:520px}.go{grid-template-columns:auto auto;justify-content:start;max-width:none;padding-bottom:90px}.go .btn{width:auto;min-width:230px}.go .note{grid-column:1/-1}}
-</style></head><body data-page="Strategies" class="has-tabs"><div class="wrap"><header class="top"></header><main>
+</style></head><body data-page="Your tests" class="has-tabs"><div class="wrap"><header class="top"></header><main>
 <div class="head rise"><h1>Buy the dip in an uptrend</h1><div><span class="tag" id="ver">Version 3</span><span class="tag" id="st">Tested</span></div></div>
 <div class="two"><section class="res" id="res"><div class="big num">+18.4%</div><p class="vs">6.3 points ahead of the S&amp;P 500 (SPY), 2019 to 2025</p><svg class="chart" id="c" role="img" aria-label="The strategy gained 18.4% while SPY gained 12.1% over the same dates"><rect x="700" y="0" width="300" height="300" fill="#ffcd33" opacity=".28"/></svg><div class="key"><span><i></i>Strategy</span><span><i class="s"></i>SPY</span><span><i class="h"></i>Unseen dates</span></div><p class="note" style="margin-top:10px">Simulated results, not investment advice.</p></section>
 <section class="truth"><h2>It fell behind on dates it hadn’t seen</h2><p>We held back the last 30% of the dates while building this. On those it made 2.1%, and SPY made 4.3%.</p><p>It also made only 24 trades, so luck could explain much of the result.</p></section></div>
@@ -24,7 +24,7 @@
 <p>Sell when RSI(14) rises above <button class="n" data-l="RSI level to sell above" data-min="50" data-max="95">55</button>, after <button class="n" data-l="Most days to hold" data-min="1" data-max="60">20</button> trading days, or if it falls <button class="n" data-l="Percent drop that forces a sale" data-min="1" data-max="50">8</button>% from the buy price.</p>
 <div class="step" id="step" hidden><span id="lab"></span><button type="button" id="dn" aria-label="Lower">−</button><button type="button" id="upb" aria-label="Raise">+</button></div>
 <p class="note" id="msg" style="font-size:16px;letter-spacing:0;font-weight:400;line-height:1.5" aria-live="polite">Tap a number to change it.</p></section>
-<div class="go"><button class="btn" id="main">Start paper trading</button><button class="btn quiet" id="alt">Change it in words</button><p class="note">Uses $100,000 of pretend money. You can pause at any time.</p></div>
+<div class="go"><button class="btn" id="main">Start paper trading</button><button class="btn quiet" id="alt">Change the idea</button><p class="note">Runs the rules on live prices with no real money. Pause at any time.</p></div>
 </main></div><script src="nav.js"></script><script>
 const s=walk(90210,140,18.4,3.4),b=walk(31337,140,12.1,2.2);
 // The held-out stretch must match the words: 2.1% and 4.3%.
