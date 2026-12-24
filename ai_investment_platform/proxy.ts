@@ -39,8 +39,12 @@ export async function proxy(request: NextRequest) {
 
   if (LEGACY_AUTH_PAGES.includes(pathname)) return redirectTo("/login");
   if (!user && !isAuthPath(pathname)) {
-    const next = pathname + request.nextUrl.search;
-    return redirectTo(pathname === "/" && !request.nextUrl.search ? "/login" : `/login?next=${encodeURIComponent(next)}`);
+    // Sign-in codes and errors never travel inside next.
+    const kept = new URLSearchParams(request.nextUrl.searchParams);
+    ["code", "token_hash", "error", "error_code", "error_description"].forEach((k) => kept.delete(k));
+    const qs = kept.size ? `?${kept}` : "";
+    const next = safeNext(pathname + qs);
+    return redirectTo(next === "/" && !qs ? "/login" : `/login?next=${encodeURIComponent(next)}`);
   }
   if (user && pathname === "/login") return redirectTo(safeNext(request.nextUrl.searchParams.get("next")));
   return response;

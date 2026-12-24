@@ -22,7 +22,7 @@ const SECONDARY = `${BTN} border border-line bg-card text-ink`;
 const URL_ERRORS: Record<string, string> = {
   cancelled: "Sign-in was cancelled.",
   signin: "Sign-in didn't finish. Try again or use email.",
-  link: "That link is invalid or has expired. Ask for a new code.",
+  link: "That sign-in didn't work. Try again or ask for a new code.",
 };
 
 const noop = () => () => {};
@@ -32,7 +32,15 @@ function LoginForm() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const ua = useSyncExternalStore(noop, () => navigator.userAgent, () => "");
-  const inApp = isInAppBrowser(ua);
+  // A home-screen app is not an in-app browser.
+  const standalone = useSyncExternalStore(
+    noop,
+    () =>
+      (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      matchMedia("(display-mode: standalone)").matches,
+    () => false,
+  );
+  const inApp = !standalone && isInAppBrowser(ua);
 
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -42,7 +50,17 @@ function LoginForm() {
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(0);
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState(URL_ERRORS[params.get("error") ?? ""] ?? "");
+  const urlError = params.get("error") ?? "";
+  const [error, setError] = useState(Object.hasOwn(URL_ERRORS, urlError) ? URL_ERRORS[urlError] : "");
+
+  // Back from Google restores this page from the cache with oauthBusy still true.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setOauthBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   useEffect(() => {
     if (!resendAt) return;
