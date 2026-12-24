@@ -8,7 +8,7 @@ Not in parse_spec on purpose: strategies saved before this check must still load
 from fractions import Fraction
 
 from strategy.describe import _condition
-from strategy.spec import Comparison, FieldRef, Indicator, StrategySpec, Value
+from strategy.spec import Comparison, CorePositionSpec, FieldRef, Indicator, StrategySpec, Value
 
 _PRICES = ("open", "high", "low", "close")
 _MONOTONE = ("sma", "ema", "highest", "lowest")  # a bigger input series never gives a smaller result
@@ -87,6 +87,8 @@ def _dead(c) -> str | None:
 
 def problems(spec: StrategySpec) -> list[str]:
     """One sentence per condition that can never be true, or [] when nothing is wrong."""
+    if isinstance(spec, CorePositionSpec):
+        return []  # every allowed value can trigger a buy or a sell
     out = []
     for word, g in (("buy", spec.entry), ("sell", spec.exit)):
         if g is None:

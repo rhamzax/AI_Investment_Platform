@@ -10,7 +10,7 @@ from backtest.engine import (BUY_SLIPPAGE, SELL_SLIPPAGE, Account, ClosedPositio
                              decide_same_day, fill_orders, fill_same_day, mark)
 from market.base import Bar
 from strategy.signals import Columns, Signals
-from strategy.spec import Comparison, FieldRef, StrategySpec, Value
+from strategy.spec import Comparison, CorePositionSpec, FieldRef, StrategySpec, Value
 
 START_CASH = Fraction(100_000)
 HELD_OUT_PCT = 30
@@ -35,6 +35,7 @@ class PeriodResult:
     sharpe: Decimal | None
     spy: SpyStats
     vs_spy_points: Decimal  # return_pct minus spy.return_pct, taken before either is rounded
+    hold_return_pct: Decimal | None = None  # Core Position only: the fund bought and held, same dates
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,10 @@ class BacktestResult:
     # M1-26: Strategy, SPY, then each benchmark kept, in the order given. curve points carry the
     # kept benchmarks' values after SPY's, in the same order.
     comparison: tuple[ComparisonRow, ...] = ()
+    # Core Position only (M1-24): the fund bought and held from the same start money; curve points carry it after SPY.
+    hold_ticker: str | None = None
+    hold_return_pct: Decimal | None = None
+    next_orders: dict | None = None
 
 
 def _round(x: Fraction, places: int) -> Decimal:
@@ -142,30 +147,30 @@ def _sharpe(start: Fraction, values: Sequence[Fraction]):
     return sharpe.quantize(Decimal("0.01"), ROUND_HALF_EVEN), len(r), mean, sd
 
 
-def _cagr(days, end_value: Fraction) -> Decimal | None:
+def _cagr(days, end_value: Fraction, start: Fraction = START_CASH) -> Decimal | None:
     span = (days[-1] - days[0]).days
     if span < 365:
         return None
     # shortcut: 60-digit Decimal ln/exp, as _sharpe; wrong at 2 places only within 1e-50 of a rounding edge.
     with localcontext(prec=60):
-        ratio = Decimal(end_value.numerator) / end_value.denominator / Decimal(START_CASH.numerator)
+        ratio = Decimal((end_value / start).numerator) / (end_value / start).denominator
         cagr = ((ratio.ln() * Decimal("365.25") / span).exp() - 1) * 100
     return cagr.quantize(Decimal("0.01"), ROUND_HALF_EVEN)
 
 
-def _row(name: str, days, values: Sequence[Fraction]) -> ComparisonRow:
-    worst, _ = _drawdown(START_CASH, values)
-    return ComparisonRow(name, _round(START_CASH, 2), _round(values[-1], 2), _return_pct(START_CASH, values),
-                         _cagr(days, values[-1]), _round(worst * 100, 2))
+def _row(name: str, days, values: Sequence[Fraction], start: Fraction = START_CASH) -> ComparisonRow:
+    worst, _ = _drawdown(start, values)
+    return ComparisonRow(name, _round(start, 2), _round(values[-1], 2), _return_pct(start, values),
+                         _cagr(days, values[-1], start), _round(worst * 100, 2))
 
 
-def _hold(cols: Columns, days):
+def _hold(cols: Columns, days, start: Fraction = START_CASH):
     """A benchmark bought at the first day's open exactly as SPY is, then held. A day without a bar
     keeps the last known close, as mark() does. The caller checks the first day has a bar."""
     raw = cols.cols["open"][cols.index[days[0]]]
     price = raw * BUY_SLIPPAGE
-    shares = floor(START_CASH / price)
-    cash = START_CASH - shares * price
+    shares = floor(start / price)
+    cash = start - shares * price
     values, close = [], None
     for d in days:
         i = cols.index.get(d)
@@ -256,6 +261,11 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
     only warm up indicators; bars after end are never read for any day up to end.
     benchmarks (e.g. {"QQQ": bars}) are bought and held like SPY; one without a bar on the first
     day is left out, never guessed, with the warning benchmark_left_out."""
+    if isinstance(spec, CorePositionSpec):
+        from backtest.core_position import run_core_position  # imports this module, so imported here
+        if set(bars) != {spec.ticker}:
+            raise ValueError("bars must have exactly one entry, for the spec's ticker.")
+        return run_core_position(spec, bars[spec.ticker], spy, start, end)  # shortcut: benchmarks ignored; the fund held is the comparison
     if not isinstance(spec, StrategySpec):
         raise TypeError("spec must be a StrategySpec.")
     if start > end:
