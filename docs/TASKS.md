@@ -1,6 +1,6 @@
 # Task board
 
-Status: `todo`, `doing`, `review`, `done`, `blocked`. The orchestrator keeps this file current.
+Status: `todo`, `doing`, `review`, `done`, `blocked`, `dropped`. The orchestrator keeps this file current.
 Later milestones are broken into tasks when the one before them is done.
 
 ## M0: Accounts and safety
@@ -18,19 +18,20 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-9 | Optional now, needed before M4. Add a second runner in `company/worker.py` so one low-risk role uses another vendor's coding agent. Same limits as Claude: no commits, no pushes, a cost or time cap. Hamza chooses the vendor | devops-engineer | M0-8 | todo |
 | M0-10 | Own the Jenkins pipeline: explain it, run the backend tests in it, and list what M0 logins will need | devops-engineer | M0-2 | done |
 | M0-11 | Fix the lint error in `TickerSearchInput.tsx` (setState inside an effect), which was there before v2 work began | frontend-engineer | | done |
-| M0-12 | Selenium tests for sign-up, sign-in, sign-out and password reset, and a signed-in session for the existing Selenium tests | qa-engineer | M0-1 | review |
+| M0-12 | Selenium tests for sign-up, sign-in, sign-out and password reset, and a signed-in session for the existing Selenium tests | qa-engineer | M0-1 | done |
 | M0-13 | Take EC2, the server containers and Kubernetes out of the pipeline. Keep Terraform and propose what it should manage | devops-engineer | M0-10 | done |
 | M0-14 | Product review of the current app from screenshots: what to change, most important first | product-manager | | done |
-| M0-15 | Style guide and mock-ups in the Robinhood and Wealthsimple style, with our own colours. Hamza picks before anything is built | product-designer | | doing |
-| M0-16 | Restyle the app to the approved mock-ups | frontend-engineer | M0-5, M0-15 | todo |
-| M0-17 | Redesign sign-up and login as a short step-by-step flow, in the Wealthsimple style | product-designer | M0-15 | doing |
-| M0-18 | Phone-first pass over every mock-up, plus the landing page people reach from a shared link | product-designer | M0-17 | doing |
+| M0-15 | Style guide and mock-ups in the Robinhood and Wealthsimple style, with our own colours. Hamza picks before anything is built | product-designer | | done |
+| M0-16 | Build the approved look (`docs/design/new-look/`) and the sign-in page with passkeys and an email code. Google and Apple stay hidden | frontend-engineer | M0-15, M0-20 | doing |
+| M0-17 | Redesign sign-up and login as a short step-by-step flow, in the Wealthsimple style | product-designer | M0-15 | dropped |
+| M0-18 | Phone-first pass over every mock-up, plus the landing page people reach from a shared link | product-designer | M0-17 | dropped |
 | M0-19 | Link previews for LinkedIn and X, home screen icon and full-screen mode, and a check inside both apps' browsers | frontend-engineer | M0-16 | todo |
 | M0-20 | Sign in with Google and Apple in place of passwords: design and mock-ups first, then build | system-architect, product-designer, then frontend-engineer | M0-5 | doing |
-| M0-21 | Six colour schemes on the same screens, for Hamza to compare | colour-designer | | doing |
-| M0-22 | Mock-ups of the supporting pages: strategies, comparison, account, limits, errors | app-designer | | doing |
+| M0-21 | Six colour schemes on the same screens, for Hamza to compare | colour-designer | | done |
+| M0-22 | Mock-ups of the supporting pages: strategies, comparison, account, limits, errors | app-designer | | done |
 | M0-23 | Stop the hydration warning caused by browser extensions | frontend-engineer | | done |
 | M0-24 | Fail the Selenium tests on any browser console error, on every page, phone and desktop | qa-engineer | M0-12 | doing |
+| M0-25 | Product review of the first mock-ups | product-manager | M0-15 | done |
 
 **M0 acceptance checks**
 - With no login, every table read returns nothing and every write fails, using the publishable key
@@ -40,8 +41,14 @@ Later milestones are broken into tasks when the one before them is done.
 - `pytest` runs with one command and passes
 - No screen or page title still says Thesis Arena
 
-## M1: Idea to backtest (outline)
-PriceProvider and cache, StrategySpec schema, indicators, backtester, Strategist, new strategy screen, results screen.
+## M1: Idea to backtest
+
+| ID | Task | Owner | Depends on | Status |
+|---|---|---|---|---|
+| M1-1 | StrategySpec schema, indicators and signals, with proof by test that no signal uses future prices | quant-engineer | | doing |
+| M1-2 | Backtester: next-day fills, slippage, held-out period, SPY comparison, warnings | quant-engineer | M1-1 | todo |
+
+Still to break down: PriceProvider and cache, saving strategies (needs M0-3), Strategist, and the Home, new test and results screens.
 
 ## M2: Paper trading (outline)
 Pretend accounts, order and fill code shared with the backtester, daily scheduler, paper trading screen, pause and stop buttons.
