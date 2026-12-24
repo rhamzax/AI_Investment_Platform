@@ -15,7 +15,7 @@ from typing import Annotated, Callable, Literal, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from agents.llm import get_llm
+from agents.llm import get_configured_llm
 from agents.prompts import STRATEGIST_SYSTEM_PROMPT
 from strategy.describe import describe
 from strategy.spec import SpecError, StrategySpec, parse_spec
@@ -29,7 +29,7 @@ MODEL_ERROR_MESSAGE = "The assistant is unavailable right now. Try again in a fe
 
 def get_strategist_llm():
     # Model name and timeout are settings, not code. Nothing is bound to the model, so it has no tools.
-    return get_llm(os.environ.get("STRATEGIST_MODEL", "anthropic:claude-sonnet-5"), timeout=60, max_retries=0)
+    return get_configured_llm("strategist", timeout=60, max_retries=0)
 
 
 class _Strict(BaseModel):
@@ -87,6 +87,17 @@ class StrategistReply(_Strict):
     questions: list[Annotated[str, Field(min_length=1, max_length=200)]] | None = Field(None, max_length=2)
     spec: dict | None = None
     missing: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+
+    @field_validator("spec", mode="before")
+    @classmethod
+    def _spec_may_arrive_as_json_text(cls, v):
+        # Some models fill a free-form `dict` field with JSON text. parse_spec still checks the content.
+        if isinstance(v, str):
+            try:
+                v = json.loads(v)
+            except ValueError:
+                raise ValueError("spec must be a JSON object.")
+        return v
 
     @field_validator("questions", "missing")
     @classmethod
