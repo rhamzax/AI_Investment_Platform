@@ -32,7 +32,7 @@ export default async function ResultPage({
   );
   if (!loaded.ready) {
     return (
-      <div className="mx-auto grid w-full max-w-[2200px] gap-6 px-5 py-6 min-[900px]:px-10">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
         <NotSetUp />
       </div>
     );
@@ -42,12 +42,12 @@ export default async function ResultPage({
   const { strategy, version: v, backtest: test } = data;
 
   return (
-    <div className="mx-auto grid w-full max-w-[2200px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-5xl gap-8 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
       <div className="grid justify-items-start gap-3">
         <Link href={`/strategies/${strategy.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
           Back to {strategy.name}
         </Link>
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">{strategy.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{strategy.name}</h1>
         <p className="flex flex-wrap items-center gap-2">
           <Chip>Version {v.version}</Chip>
           <StatusChip status={statusOf(test)} />
@@ -57,14 +57,14 @@ export default async function ResultPage({
 
       {!test ? (
         <section className="grid gap-4">
-          <h2 className="text-2xl font-semibold">Not tested yet</h2>
+          <h2 className="text-base font-semibold">Not tested yet</h2>
           <p className="text-ink-secondary">Run the test to see how these rules did on past prices.</p>
           <RunTestButton versionId={v.id} strategyId={strategy.id} version={v.version} label="Run backtest" />
         </section>
       ) : test.status === "running" ? (
         <section className="grid gap-4" aria-labelledby="running">
           <Poller active />
-          <h2 id="running" className="text-2xl font-semibold">
+          <h2 id="running" className="text-base font-semibold">
             Running the test
           </h2>
           <RunningChart />
@@ -73,8 +73,8 @@ export default async function ResultPage({
         </section>
       ) : test.status === "failed" ? (
         <section className="grid gap-4">
-          <h2 className="text-2xl font-semibold">The test failed</h2>
-          <p className="rounded-2xl bg-card p-5">{test.error ?? "Test failed, try again"}</p>
+          <h2 className="text-base font-semibold">The test failed</h2>
+          <p className="rounded-2xl border border-line bg-card p-5">{test.error ?? "Test failed, try again"}</p>
           <RunTestButton versionId={v.id} strategyId={strategy.id} version={v.version} label="Run the test again" />
         </section>
       ) : (

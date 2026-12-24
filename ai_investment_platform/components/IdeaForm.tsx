@@ -1,19 +1,19 @@
 "use client";
 
-import { FlaskConical } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { APP_PRIMARY } from "@/components/AuthCard";
 import { detailText, NETWORK_ERROR, postJson } from "@/lib/m1Api";
 
 export const FIELD =
-  "w-full rounded-2xl border border-field-edge bg-card px-4 py-3 text-base text-ink placeholder:text-ink-secondary disabled:opacity-60";
+  "w-full rounded-lg border border-line bg-page px-3 py-2 text-base text-ink placeholder:text-ink-secondary disabled:opacity-60 min-[900px]:text-sm";
 
 const EXAMPLES = [
   "Buy when the price crosses its 200-day average",
   "Buy SPY when RSI drops below 30, sell when it rises above 55",
+  "Buy Apple and Microsoft above their 50-day average, with a 10% stop loss",
 ];
 
 export type Blocked = "limit" | "paused" | null;
@@ -43,7 +43,8 @@ export function BlockedBanner({ blocked }: { blocked: Blocked }) {
   );
 }
 
-export function IdeaForm() {
+// `off`: the tables are not in the database yet, so an idea could not be saved. The button says so instead of failing.
+export function IdeaForm({ off = false }: { off?: boolean }) {
   const router = useRouter();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [idea, setIdea] = useState("");
@@ -77,37 +78,42 @@ export function IdeaForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-4">
+    <form onSubmit={submit} noValidate className="grid gap-6">
       <BlockedBanner blocked={blocked} />
-      <label htmlFor="idea" className="font-semibold">
-        Describe a trading idea
-      </label>
-      <textarea
-        id="idea"
-        ref={ref}
-        value={idea}
-        onChange={(e) => setIdea(e.target.value)}
-        maxLength={1000}
-        rows={5}
-        disabled={!!blocked}
-        aria-invalid={!!error}
-        aria-describedby="idea-help idea-error"
-        placeholder={blocked ? "Ideas are back after midnight UTC" : "Buy big companies after a sharp drop, sell when they recover"}
-        className={FIELD}
-      />
-      <p id="idea-help" className="text-sm text-ink-secondary">
-        {idea.length.toLocaleString("en-US")} / 1,000 characters
-      </p>
-      <p id="idea-error" role="alert" className="font-semibold text-critical empty:hidden">
+      <div className="rounded-2xl border border-line bg-card has-[textarea:focus-visible]:border-accent">
+        <label htmlFor="idea" className="block px-5 pt-4 font-semibold">
+          Your idea
+        </label>
+        <textarea
+          id="idea"
+          ref={ref}
+          value={idea}
+          onChange={(e) => setIdea(e.target.value)}
+          maxLength={1000}
+          rows={4}
+          disabled={!!blocked}
+          aria-invalid={!!error}
+          aria-describedby="idea-help idea-error"
+          placeholder={blocked ? "Ideas are back after midnight UTC" : "Buy big companies after a sharp drop, sell when they recover"}
+          className="block w-full resize-none bg-transparent px-5 py-3 text-base text-ink outline-none placeholder:text-ink-secondary disabled:opacity-60"
+        />
+        <div className="flex items-center justify-between gap-4 border-t border-line px-5 py-3">
+          <p id="idea-help" className="text-xs tabular-nums text-ink-secondary">
+            {idea.length.toLocaleString("en-US")} / 1,000
+          </p>
+          <button type="submit" disabled={off || sending || !!blocked} className={APP_PRIMARY}>
+            {sending ? "Sending…" : "Test this idea"}
+          </button>
+        </div>
+      </div>
+      <p id="idea-error" role="alert" className="text-critical empty:hidden">
         {error}
       </p>
-      <button type="submit" disabled={sending || !!blocked} className={`${PRIMARY_BTN} sm:max-w-xs`}>
-        <FlaskConical size={20} strokeWidth={2} aria-hidden="true" />
-        {sending ? "Sending…" : "Test this idea"}
-      </button>
       {!blocked ? (
-        <div>
-          <p className="text-sm text-ink-secondary">Or start from one of these:</p>
+        <section aria-labelledby="examples" className="overflow-hidden rounded-2xl border border-line bg-card">
+          <h2 id="examples" className="px-5 py-3 font-semibold">
+            Start from an example
+          </h2>
           {EXAMPLES.map((text) => (
             <button
               key={text}
@@ -117,12 +123,12 @@ export function IdeaForm() {
                 setError("");
                 ref.current?.focus();
               }}
-              className="block min-h-11 py-2 text-start underline underline-offset-4"
+              className="flex min-h-11 w-full items-center border-t border-line px-5 py-3 text-start text-ink-secondary transition-colors hover:bg-card-hover hover:text-ink"
             >
               {text}
             </button>
           ))}
-        </div>
+        </section>
       ) : null}
     </form>
   );

@@ -4,7 +4,7 @@ import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { APP_PRIMARY } from "@/components/AuthCard";
 import { detailText, NETWORK_ERROR, postJson } from "@/lib/m1Api";
 
 export function RunTestButton({
@@ -42,7 +42,7 @@ export function RunTestButton({
 
   return (
     <div className="grid gap-2">
-      <button type="button" onClick={run} disabled={sending} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+      <button type="button" onClick={run} disabled={sending} className={`${APP_PRIMARY}`}>
         <Play size={20} strokeWidth={2} aria-hidden="true" />
         {sending ? "Starting…" : label}
       </button>

@@ -12,6 +12,12 @@ const BIG =
 export const PRIMARY_BTN = `${BIG} bg-action text-action-ink hover:bg-action-hover`;
 export const SECONDARY_BTN = `${BIG} bg-action-2 text-action-2-ink hover:bg-action-2-hover`;
 
+// Buttons inside the app: as wide as their label, 44 px to tap.
+const APP =
+  "inline-flex min-h-11 w-fit items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+export const APP_PRIMARY = `${APP} bg-action text-action-ink hover:bg-action-hover`;
+export const APP_SECONDARY = `${APP} border border-line text-ink hover:bg-card-hover`;
+
 export const LINK_CLASS = "font-medium text-ink underline underline-offset-2 hover:text-ink-secondary";
 
 // Shared frame for the sign-up, sign-in and password pages.

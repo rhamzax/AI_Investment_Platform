@@ -10,8 +10,8 @@ export default async function StrategiesPage() {
   const loaded = await read(async () => (await fetchStrategies(await createClient())).map(toListRow));
 
   return (
-    <div className="mx-auto grid w-full max-w-[2200px] gap-6 px-5 py-6 min-[900px]:px-10">
-      <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">My strategies</h1>
+    <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
+      <h1 className="text-2xl font-semibold tracking-tight">My strategies</h1>
       {loaded.ready ? <StrategiesSection rows={loaded.data} headingId="list" hideHeading /> : <NotSetUp />}
     </div>
   );

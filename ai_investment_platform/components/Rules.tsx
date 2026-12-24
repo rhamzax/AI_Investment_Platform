@@ -7,7 +7,7 @@ export function Rules({ text, reveal = false, wide = false }: { text: string; re
         <p
           key={i}
           style={reveal ? ({ "--i": i } as React.CSSProperties) : undefined}
-          className={`${wide ? "max-w-[44em]" : "max-w-[28em]"} text-xl font-medium leading-relaxed min-[900px]:text-2xl ${reveal ? "rise" : ""}`}
+          className={`${wide ? "max-w-[44em]" : "max-w-[28em]"} text-base leading-relaxed ${reveal ? "rise" : ""}`}
         >
           {line}
         </p>

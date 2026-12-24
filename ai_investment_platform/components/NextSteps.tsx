@@ -1,29 +1,34 @@
-const STEPS = [
-  ["We write the rules", "Your idea becomes exact buy and sell rules, in plain English. You check them."],
-  ["We test them", "The rules run on past prices, with the last part of the dates held back."],
-  ["You see how they did", "The result sits next to SPY, with the warnings. Nothing is hidden."],
+const CAN = [
+  ["Price", "open, close, high, low and volume"],
+  ["Averages", "for example the 200-day average"],
+  ["RSI", "how hard a stock has risen or fallen lately"],
+  ["Exits", "a stop loss, or a set number of days"],
 ];
+const CANNOT = ["News, tweets or earnings", "Options, shorting or borrowing", "Trades within the day", "Weekly or monthly schedules"];
 
-// What happens after the idea is sent. Shown beside the idea box while there is nothing else to show.
+// Beside the idea box: what an idea can be made of. Matches the lists in backend/strategy/spec.py.
 export function NextSteps() {
   return (
-    <section aria-labelledby="next" className="grid content-start gap-5 rounded-2xl bg-card p-6 min-[900px]:p-8">
-      <h2 id="next" className="text-2xl font-semibold tracking-tight">
-        What happens next
-      </h2>
-      <ol className="grid gap-5">
-        {STEPS.map(([name, text], i) => (
-          <li key={name} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4">
-            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-neutral-surface font-semibold">
-              {i + 1}
-            </span>
-            <span className="grid gap-1">
-              <span className="text-lg font-semibold">{name}</span>
-              <span className="text-ink-secondary">{text}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
+    <aside className="grid content-start gap-5 rounded-2xl border border-line bg-card p-5">
+      <section aria-labelledby="can" className="grid gap-3">
+        <h2 id="can" className="font-semibold">What you can use</h2>
+        <dl className="grid gap-3">
+          {CAN.map(([name, text]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd className="text-xs text-ink-secondary">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section aria-labelledby="cannot" className="grid gap-2 border-t border-line pt-5">
+        <h2 id="cannot" className="font-semibold">Not yet</h2>
+        <ul className="grid gap-1 text-xs text-ink-secondary">
+          {CANNOT.map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ul>
+      </section>
+    </aside>
   );
 }

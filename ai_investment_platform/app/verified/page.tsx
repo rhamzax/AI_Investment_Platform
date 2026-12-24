@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export const metadata = { title: "What Verified means · Agentum" };
 
-const H2 = "text-sm font-semibold uppercase tracking-wide text-ink-secondary";
+const H2 = "text-sm font-semibold";
 
 const CHECKS = [
   ["It can’t see the future", "Changing any later price never changes a decision made earlier."],
@@ -12,9 +12,9 @@ const CHECKS = [
 
 export default function VerifiedPage() {
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-5xl gap-8 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
       <div className="grid justify-items-start gap-3">
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">What Verified means</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">What Verified means</h1>
         <p className="rounded-2xl bg-warning px-4 py-3 font-semibold text-warning-ink" role="note">
           No strategy has been verified yet.
         </p>

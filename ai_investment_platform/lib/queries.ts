@@ -200,13 +200,21 @@ export async function fetchDailyPrices(
   tickers: string[],
 ): Promise<DailyPrice[]> {
   if (tickers.length === 0) return [];
-  const { data, error } = await supabase
-    .from("daily_prices")
-    .select("*")
-    .in("ticker", tickers)
-    .order("date", { ascending: true });
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  // Supabase returns at most 1,000 rows per request, so read page by page or the newest prices go missing.
+  const PAGE = 1000;
+  const rows: DailyPrice[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("daily_prices")
+      .select("*")
+      .in("ticker", tickers)
+      .order("date", { ascending: true })
+      .order("ticker")
+      .range(rows.length, rows.length + PAGE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
 }
 
 export function latestPriceByTicker(prices: DailyPrice[]): Record<string, DailyPrice> {
@@ -283,24 +291,21 @@ export async function fetchLatestMemoSince(
 
 export type PortfolioPoint = { date: string; value: number };
 
-// Sums shares * close per date, across whichever tickers have a price row on
-// that date. A date only some tickers have priced yet still shows a (partial)
-// total rather than being dropped — the simplification to be aware of when
-// reading gaps in the series right after a new position is added.
+// Value of all holdings per date. Prices arrive at different times, so a ticker with no price on a date
+// keeps its last close. A ticker adds nothing before its first price. `prices` is in date order.
 export function buildPortfolioSeries(
   positions: Position[],
   prices: DailyPrice[],
 ): PortfolioPoint[] {
-  const sharesByTicker = new Map(positions.map((p) => [p.ticker, p.shares]));
+  const shares = new Map<string, number>();
+  for (const p of positions) shares.set(p.ticker, (shares.get(p.ticker) ?? 0) + p.shares);
+
+  const close = new Map<string, number>();
   const byDate = new Map<string, number>();
-
   for (const price of prices) {
-    const shares = sharesByTicker.get(price.ticker);
-    if (!shares) continue;
-    byDate.set(price.date, (byDate.get(price.date) ?? 0) + shares * price.close);
+    if (!shares.has(price.ticker)) continue;
+    close.set(price.ticker, price.close);
+    byDate.set(price.date, [...close].reduce((sum, [ticker, c]) => sum + shares.get(ticker)! * c, 0));
   }
-
-  return [...byDate.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, value]) => ({ date, value }));
+  return [...byDate].map(([date, value]) => ({ date, value }));
 }

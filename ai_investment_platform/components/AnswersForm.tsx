@@ -3,13 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { APP_PRIMARY } from "@/components/AuthCard";
 import { FIELD } from "@/components/IdeaForm";
 import { detailText, NETWORK_ERROR, postJson } from "@/lib/m1Api";
 
 const CHOOSE = "You choose for me";
 const OPTION =
-  "flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl bg-card px-4 py-3 has-[:checked]:outline-2 has-[:checked]:outline-accent has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-accent";
+  "flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl bg-card px-4 py-3 has-[:checked]:outline-2 has-[:checked]:outline-accent has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-accent";
 
 // One question at a time. Questions and choices come from the model: shown as plain text only.
 // A question with a list of choices gets radio buttons; one without gets a text box.
@@ -63,7 +63,7 @@ export function AnswersForm({
       <p className="text-sm text-ink-secondary">Question {index + 1} of up to 2</p>
       {choices.length > 0 ? (
         <fieldset key={index} className="grid gap-3">
-          <legend className="mb-3 text-2xl font-semibold">{questions[index]}</legend>
+          <legend className="mb-3 text-base font-semibold">{questions[index]}</legend>
           {[...choices, CHOOSE].map((c) => (
             <label key={c} className={OPTION}>
               <input
@@ -80,7 +80,7 @@ export function AnswersForm({
         </fieldset>
       ) : (
         <div key={index} className="grid gap-2">
-          <label htmlFor="answer" className="text-2xl font-semibold">
+          <label htmlFor="answer" className="text-base font-semibold">
             {questions[index]}
           </label>
           <input
@@ -90,7 +90,7 @@ export function AnswersForm({
             value={answers[index] === CHOOSE ? "" : answers[index]}
             onChange={(e) => set(e.target.value)}
             aria-describedby="answer-help"
-            className={`${FIELD} min-h-12`}
+            className={`${FIELD} min-h-11`}
           />
           <p id="answer-help" className="text-sm text-ink-secondary">
             Leave it blank and we choose for you.
@@ -100,7 +100,7 @@ export function AnswersForm({
       <p role="alert" className="font-semibold text-critical empty:hidden">
         {error}
       </p>
-      <button type="submit" disabled={sending} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+      <button type="submit" disabled={sending} className={`${APP_PRIMARY}`}>
         {sending ? "Sending…" : last ? "Continue" : "Next question"}
       </button>
       <button

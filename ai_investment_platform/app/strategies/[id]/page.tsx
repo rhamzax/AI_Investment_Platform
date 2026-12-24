@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PRIMARY_BTN, SECONDARY_BTN } from "@/components/AuthCard";
+import { APP_PRIMARY, APP_SECONDARY } from "@/components/AuthCard";
 import { Rules } from "@/components/Rules";
 import { RunTestButton } from "@/components/RunTestButton";
 import { BacktestChart } from "@/components/BacktestChart";
@@ -15,14 +15,14 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const H2 = "text-2xl font-semibold tracking-tight";
+const H2 = "text-base font-semibold";
 
 export default async function StrategyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const loaded = await read(async () => fetchStrategyDetail(await createClient(), id));
   if (!loaded.ready) {
     return (
-      <div className="mx-auto grid w-full max-w-[1800px] gap-6 px-5 py-6 min-[900px]:px-10">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
         <NotSetUp />
       </div>
     );
@@ -38,12 +38,12 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   const next = latest.version.version + 1;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1800px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-5xl gap-8 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
       <div className="grid justify-items-start gap-3">
         <Link href="/strategies" className="inline-flex min-h-11 items-center underline underline-offset-4">
           Back to my strategies
         </Link>
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">{strategy.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{strategy.name}</h1>
         <p className="flex flex-wrap items-center gap-2">
           <Chip>Version {latest.version.version} · latest</Chip>
           <StatusChip status={statusOf(test)} />
@@ -62,7 +62,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                 <p className="text-sm text-ink-secondary">
                   {day(done.start_date)} to {day(done.split_date)}, the dates the rules were built on
                 </p>
-                <p className={`text-5xl font-bold leading-tight tracking-tight tabular-nums ${tone(done.in_sample.total_return)}`}>
+                <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone(done.in_sample.total_return)}`}>
                   {signedPct(done.in_sample.total_return)}
                 </p>
                 <p className="text-ink-secondary">
@@ -105,7 +105,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                       : "Run the test to see how these rules did on past prices."}
                 </p>
                 {test?.status === "running" ? (
-                  <Link href={`/strategies/${strategy.id}/v/${latest.version.version}`} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+                  <Link href={`/strategies/${strategy.id}/v/${latest.version.version}`} className={`${APP_PRIMARY}`}>
                     See the running test
                   </Link>
                 ) : (
@@ -124,13 +124,13 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
             <h2 id="rules" className={H2}>
               Rules
             </h2>
-            <div className="rounded-2xl bg-card p-5 min-[900px]:p-8">
+            <div className="rounded-2xl border border-line bg-card p-5">
               <Rules text={latest.version.rules_text} wide />
             </div>
           </section>
 
           <section aria-label="Edit rules" className="grid max-w-xl content-start gap-3 min-[900px]:col-start-1 min-[900px]:row-start-3">
-            <Link href={`/strategies/${strategy.id}/edit`} className={`${SECONDARY_BTN} sm:max-w-xs`}>
+            <Link href={`/strategies/${strategy.id}/edit`} className={`${APP_SECONDARY}`}>
               Edit rules
             </Link>
           </section>
@@ -169,7 +169,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                   <li key={version.id}>
                     <Link
                       href={`/strategies/${strategy.id}/v/${version.version}`}
-                      className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3"
+                      className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3"
                     >
                       <span className="font-semibold">Version {version.version}{here ? " · latest" : ""}</span>
                       <span className="text-end">{ok?.in_sample ? <Return value={ok.in_sample.total_return} /> : null}</span>
@@ -183,7 +183,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
             {previous ? (
               <Link
                 href={`/compare?a=${strategy.id}:${previous.version.version}&b=${strategy.id}:${latest.version.version}`}
-                className={`${SECONDARY_BTN} sm:max-w-xs`}
+                className={`${APP_SECONDARY}`}
               >
                 Compare version {previous.version.version} and {latest.version.version}
               </Link>

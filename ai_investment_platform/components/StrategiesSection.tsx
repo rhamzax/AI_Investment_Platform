@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { APP_SECONDARY } from "@/components/AuthCard";
 import { Disclaimer } from "@/components/Disclaimer";
 import { StrategyList } from "@/components/StrategyList";
 import type { ListRow } from "@/lib/strategyRows";
@@ -9,26 +9,23 @@ import type { ListRow } from "@/lib/strategyRows";
 export function StrategiesSection({ rows, headingId, hideHeading = false }: { rows: ListRow[]; headingId: string; hideHeading?: boolean }) {
   if (rows.length === 0) {
     return (
-      <section className="grid max-w-md gap-4" aria-labelledby={headingId}>
-        <h2 id={headingId} className="text-2xl font-semibold">
+      <section className="rounded-2xl border border-line bg-card p-5" aria-labelledby={headingId}>
+        <h2 id={headingId} className="font-semibold">
           No strategies yet
         </h2>
-        <p className="text-ink-secondary">
-          Describe a trading idea in plain English. We turn it into rules, then test them on past prices.
+        <p className="mt-1 max-w-prose text-ink-secondary">
+          Write a trading idea in plain English. Agentum turns it into exact rules, runs them on past prices, and compares the
+          result with SPY, a fund that tracks the S&amp;P 500.
         </p>
-        <Link href="/new" className={`${PRIMARY_BTN} sm:max-w-xs`}>
-          Describe an idea
+        <Link href="/new" className={`${APP_SECONDARY} mt-4`}>
+          Test your first idea
         </Link>
-        <p className="text-sm text-ink-secondary">
-          Or try: &ldquo;Buy SPY when it closes above its 200-day average&rdquo;
-        </p>
-        <Disclaimer />
       </section>
     );
   }
   return (
     <section className="grid gap-4" aria-labelledby={headingId}>
-      <h2 id={headingId} className={`text-2xl font-semibold tracking-tight ${hideHeading ? "sr-only" : ""}`}>
+      <h2 id={headingId} className={`text-base font-semibold ${hideHeading ? "sr-only" : ""}`}>
         My strategies
       </h2>
       <StrategyList rows={rows} />

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { APP_PRIMARY } from "@/components/AuthCard";
 
 const BONE = "animate-pulse rounded bg-neutral-surface";
 
@@ -60,10 +60,10 @@ export function PageError({ error, unstable_retry }: { error: Error & { digest?:
     console.error(error);
   }, [error]);
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-4 px-5 py-12 min-[900px]:px-10">
-      <h1 className="text-3xl font-semibold tracking-tight">We couldn&rsquo;t load this page</h1>
+    <div className="mx-auto grid w-full max-w-5xl gap-4 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
+      <h1 className="text-2xl font-semibold tracking-tight">We couldn&rsquo;t load this page</h1>
       <p className="max-w-md text-ink-secondary">Our server didn&rsquo;t answer, or your connection dropped. Your data is safe. Try again.</p>
-      <button type="button" onClick={() => unstable_retry()} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+      <button type="button" onClick={() => unstable_retry()} className={`${APP_PRIMARY}`}>
         Try again
       </button>
       <Link href="/" className="min-h-11 py-2 underline underline-offset-4">

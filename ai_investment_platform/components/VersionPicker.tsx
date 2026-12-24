@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { APP_PRIMARY } from "@/components/AuthCard";
 import { FIELD } from "@/components/IdeaForm";
 
 export type PickOption = { value: string; label: string; group: string };
@@ -36,7 +36,7 @@ export function VersionPicker({
         id={`${name}-menu`}
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className={`${FIELD} hidden min-h-12 min-[900px]:block`}
+        className={`${FIELD} hidden min-h-11 min-[900px]:block`}
       >
         <option value="" disabled>
           Choose a version
@@ -56,7 +56,7 @@ export function VersionPicker({
         type="button"
         onClick={() => sheet.current?.showModal()}
         aria-haspopup="dialog"
-        className="grid min-h-14 rounded-2xl bg-card px-3 py-2 text-start min-[900px]:hidden"
+        className="grid min-h-11 rounded-2xl bg-card px-3 py-2 text-start min-[900px]:hidden"
       >
         <span className="text-sm text-ink-secondary">{chosen ? chosen.group : "Not chosen yet"}</span>
         <span className="font-semibold">{chosen ? `${chosen.label} ▾` : "Choose a version ▾"}</span>
@@ -69,16 +69,16 @@ export function VersionPicker({
         className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-card p-4 pb-6 text-ink backdrop:bg-black/50 min-[900px]:hidden"
       >
         <div className="grid gap-4">
-          <h2 id={`${name}-sheet`} className="text-xl font-semibold">
+          <h2 id={`${name}-sheet`} className="text-base font-semibold">
             {heading}
           </h2>
           {groups.map((g) => (
             <fieldset key={g} className="grid gap-2">
-              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-secondary">{g}</legend>
+              <legend className="mb-2 text-sm font-semibold">{g}</legend>
               {options.filter((o) => o.group === g).map((o) => (
                 <label
                   key={o.value}
-                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl bg-page px-4 py-3 has-[:checked]:outline-2 has-[:checked]:outline-accent"
+                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl bg-page px-4 py-3 has-[:checked]:outline-2 has-[:checked]:outline-accent"
                 >
                   <input
                     type="radio"
@@ -93,7 +93,7 @@ export function VersionPicker({
             </fieldset>
           ))}
           <p className="text-sm text-ink-secondary">Drafts are not listed: they have no results yet.</p>
-          <button type="button" onClick={() => sheet.current?.close()} className={PRIMARY_BTN}>
+          <button type="button" onClick={() => sheet.current?.close()} className={APP_PRIMARY}>
             Done
           </button>
         </div>

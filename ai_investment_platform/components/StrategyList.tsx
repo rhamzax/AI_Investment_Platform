@@ -35,7 +35,7 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
           <label htmlFor={id} className="text-sm font-semibold">
             Sort by
           </label>
-          <select id={id} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${FIELD} min-h-12`}>
+          <select id={id} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${FIELD} min-h-11`}>
             {Object.entries(SORTS).map(([k, s]) => (
               <option key={k} value={k}>
                 {s.label}
@@ -45,10 +45,10 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
         </div>
       </div>
 
-      <ul className="divide-y divide-line min-[900px]:hidden">
+      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card min-[900px]:hidden">
         {sorted.map((r) => (
           <li key={r.id}>
-            <Link href={`/strategies/${r.id}`} className="flex min-h-16 items-center gap-3 py-3">
+            <Link href={`/strategies/${r.id}`} className="flex min-h-16 items-center gap-3 px-5 py-3 hover:bg-card-hover">
               <span className="grid min-w-0 flex-1 gap-1">
                 <span className="truncate font-semibold">{r.name}</span>
                 <span>
@@ -65,25 +65,25 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
         ))}
       </ul>
 
-      <div className="hidden min-[900px]:block">
+      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-card min-[900px]:block">
         <table className="w-full border-collapse text-start">
           <caption className="sr-only">Your strategies</caption>
           <thead>
-            <tr className="border-b border-line text-sm text-ink-secondary">
-              <th scope="col" className="py-2 pe-4 text-start font-semibold">Strategy</th>
-              <th scope="col" className="py-2 pe-4 text-start font-semibold">State</th>
-              <th scope="col" className="py-2 pe-4 text-start font-semibold">Chart</th>
-              <th scope="col" className="py-2 pe-4 text-end font-semibold">Backtest return</th>
-              <th scope="col" className="py-2 pe-4 text-end font-semibold">Held-out dates</th>
-              <th scope="col" className="py-2 pe-4 text-end font-semibold">Against SPY</th>
-              <th scope="col" className="py-2 pe-4 text-end font-semibold">Versions</th>
-              <th scope="col" className="py-2 text-end font-semibold">Changed</th>
+            <tr className="border-b border-line text-xs text-ink-secondary [&>th:first-child]:ps-5 [&>th:last-child]:pe-5">
+              <th scope="col" className="py-3 pe-4 text-start font-medium">Strategy</th>
+              <th scope="col" className="py-3 pe-4 text-start font-medium">State</th>
+              <th scope="col" className="py-3 pe-4 text-start font-medium">Chart</th>
+              <th scope="col" className="py-3 pe-4 text-end font-medium">Backtest return</th>
+              <th scope="col" className="py-3 pe-4 text-end font-medium">Held-out dates</th>
+              <th scope="col" className="py-3 pe-4 text-end font-medium">Against SPY</th>
+              <th scope="col" className="py-3 pe-4 text-end font-medium">Versions</th>
+              <th scope="col" className="py-3 text-end font-medium">Changed</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {sorted.map((r) => (
-              <tr key={r.id}>
-                <th scope="row" className="min-h-14 py-3 pe-4 text-start font-semibold">
+              <tr key={r.id} className="hover:bg-card-hover [&>td:last-child]:pe-5 [&>th]:ps-5">
+                <th scope="row" className="min-h-11 py-3 pe-4 text-start font-semibold">
                   <Link href={`/strategies/${r.id}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
                     {r.name}
                   </Link>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { SECONDARY_BTN } from "@/components/AuthCard";
+import { APP_SECONDARY } from "@/components/AuthCard";
 import { CompareChart } from "@/components/CompareChart";
 import { Disclaimer } from "@/components/Disclaimer";
 import { NotSetUp } from "@/components/NotSetUp";
@@ -50,8 +50,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   });
   if (!loaded.ready) {
     return (
-      <div className="mx-auto grid w-full max-w-[2200px] gap-6 px-5 py-6 min-[900px]:px-10">
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Compare</h1>
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
+        <h1 className="text-2xl font-semibold tracking-tight">Compare</h1>
         <NotSetUp />
       </div>
     );
@@ -86,19 +86,19 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const diffB = A && B ? lineDiff(B.version.rules_text, A.version.rules_text) : null;
 
   return (
-    <div className="mx-auto grid w-full max-w-[2200px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-5xl gap-8 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
       <div className="grid justify-items-start gap-3">
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Compare</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Compare</h1>
         <Disclaimer />
       </div>
 
       {options.length < 2 ? (
         <section className="grid max-w-md gap-3">
-          <h2 className="text-2xl font-semibold">Nothing to compare yet</h2>
+          <h2 className="text-base font-semibold">Nothing to compare yet</h2>
           <p className="text-ink-secondary">
             You need two tested versions. Drafts are not listed: they have no results yet.
           </p>
-          <Link href="/strategies" className={`${SECONDARY_BTN} sm:max-w-xs`}>
+          <Link href="/strategies" className={`${APP_SECONDARY}`}>
             My strategies
           </Link>
         </section>
@@ -106,7 +106,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <form method="get" className="grid items-end gap-4 min-[900px]:grid-cols-[1fr_1fr_auto]">
           {select("a", "A · solid line", aRef)}
           {select("b", "B · dashed line", bRef)}
-          <button type="submit" className={`${SECONDARY_BTN} min-[900px]:w-auto`}>
+          <button type="submit" className={`${APP_SECONDARY} min-[900px]:w-auto`}>
             Compare
           </button>
         </form>
@@ -123,7 +123,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
             {sameDates && ca && cb ? (
               <CompareChart a={ca} b={cb} />
             ) : (
-              <p className="rounded-2xl bg-card p-5 text-ink-secondary">
+              <p className="rounded-2xl border border-line bg-card p-5 text-ink-secondary">
                 These two tests cover different dates, so there is no shared chart. The table still compares them.
               </p>
             )}
@@ -161,12 +161,12 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           </div>
 
           <section aria-labelledby="differ" className="grid gap-3">
-            <h2 id="differ" className="text-2xl font-semibold tracking-tight">
+            <h2 id="differ" className="text-base font-semibold">
               Rules that differ
             </h2>
             <div className="grid gap-4 min-[900px]:grid-cols-2">
               {([["A", diffB.added], ["B", diff.added]] as const).map(([side, lines]) => (
-                <div key={side} className="grid content-start gap-2 rounded-2xl bg-card p-5">
+                <div key={side} className="grid content-start gap-2 rounded-2xl border border-line bg-card p-5">
                   <span className="justify-self-start rounded-full bg-neutral-surface px-2.5 py-0.5 text-xs font-semibold">{side}</span>
                   {lines.length ? lines.map((l) => <p key={l}>{l}</p>) : <p className="text-ink-secondary">Nothing the other side lacks.</p>}
                 </div>
@@ -177,7 +177,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           <p className="text-ink-secondary">
             Picking the best of many versions makes a lucky result more likely. Neither side is marked as better.
           </p>
-          <Link href={`/strategies/${B.strategy.id}/v/${B.version.version}`} className={`${SECONDARY_BTN} sm:max-w-xs`}>
+          <Link href={`/strategies/${B.strategy.id}/v/${B.version.version}`} className={`${APP_SECONDARY}`}>
             Open {B.strategy.name}, version {B.version.version}
           </Link>
         </>

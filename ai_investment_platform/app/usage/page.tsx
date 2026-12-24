@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const H2 = "text-sm font-semibold uppercase tracking-wide text-ink-secondary";
+const H2 = "text-sm font-semibold";
 const ROW = "flex items-center justify-between gap-4 py-3";
 
 // The bar is drawn from the stored counts. The words beside it carry the same information.
@@ -32,16 +32,16 @@ export default async function UsagePage() {
   const usage = loaded.ready ? loaded.data : null;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-6 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
       <div className="grid justify-items-start gap-3">
         <Link href="/account" className="inline-flex min-h-11 items-center underline underline-offset-4">
           Back to account
         </Link>
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Usage</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Usage</h1>
       </div>
       <div className="grid max-w-xl gap-6">
         {!usage ? <NotSetUp /> : <>
-        <section aria-labelledby="today" className="rounded-2xl bg-card p-5">
+        <section aria-labelledby="today" className="rounded-2xl border border-line bg-card p-5">
           <h2 id="today" className={H2}>
             Today
           </h2>
@@ -51,7 +51,7 @@ export default async function UsagePage() {
           </ul>
           <p className="mt-2 text-sm text-ink-secondary">Resets at midnight UTC.</p>
         </section>
-        <section aria-labelledby="always" className="rounded-2xl bg-card p-5">
+        <section aria-labelledby="always" className="rounded-2xl border border-line bg-card p-5">
           <h2 id="always" className={H2}>
             Always
           </h2>

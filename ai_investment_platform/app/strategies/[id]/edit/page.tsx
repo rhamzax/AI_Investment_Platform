@@ -16,12 +16,12 @@ export default async function EditRulesPage({ params }: { params: Promise<{ id: 
   const latest = loaded.ready ? loaded.data!.versions[0].version : null;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-6 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
       <div className="grid justify-items-start gap-3">
         <Link href={`/strategies/${id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
           Cancel
         </Link>
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Edit rules</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Edit rules</h1>
       </div>
       <div className="grid max-w-xl gap-6">
         {latest ? (

@@ -10,7 +10,7 @@ const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits
 // Growth of $100,000, strategy against SPY, drawn from the stored curve. The held-out dates are shaded.
 export function BacktestChart({ curve, splitDate }: { curve: CurvePoint[]; splitDate: string }) {
   if (curve.length < 2) {
-    return <p className="rounded-2xl bg-card p-5 text-ink-secondary">There are too few points to draw a chart.</p>;
+    return <p className="rounded-2xl border border-line bg-card p-5 text-ink-secondary">There are too few points to draw a chart.</p>;
   }
   const all = curve.flatMap((p) => [p.strategy, p.spy]);
   const min = Math.min(...all);

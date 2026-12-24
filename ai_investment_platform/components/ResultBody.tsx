@@ -6,7 +6,7 @@ import { TradeList } from "@/components/TradeList";
 import { day, orNone, plainPct, signedPct, signedPoints, tone } from "@/lib/format";
 import type { BacktestRow, PeriodMetrics } from "@/lib/m1Types";
 
-const H2 = "text-2xl font-semibold tracking-tight";
+const H2 = "text-base font-semibold";
 
 // One period's headline: big return, then SPY on the same dates. The points against SPY come from the row.
 function Headline({ label, dates, m }: { label: string; dates: string; m: PeriodMetrics }) {
@@ -15,7 +15,7 @@ function Headline({ label, dates, m }: { label: string; dates: string; m: Period
       <p className="text-sm text-ink-secondary">
         {label} · {dates}
       </p>
-      <p className={`text-5xl font-bold leading-tight tracking-tight tabular-nums min-[900px]:text-6xl ${tone(m.total_return)}`}>
+      <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone(m.total_return)}`}>
         {signedPct(m.total_return)}
       </p>
       <p className="text-ink-secondary">
@@ -111,7 +111,7 @@ export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRo
       </section>
 
       <section aria-labelledby="warn" className="grid gap-3 rounded-2xl bg-warning p-5 text-warning-ink">
-        <h2 id="warn" className="flex items-center gap-2 text-2xl font-semibold">
+        <h2 id="warn" className="flex items-center gap-2 text-base font-semibold">
           <TriangleAlert size={24} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
           Warnings
         </h2>

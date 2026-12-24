@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { APP_PRIMARY } from "@/components/AuthCard";
 import { FIELD } from "@/components/IdeaForm";
 import { detailText, NETWORK_ERROR, postJson } from "@/lib/m1Api";
 
@@ -94,10 +94,10 @@ export function ChangeNumber({
     <form onSubmit={submit} noValidate className="grid gap-6">
       {sections.map((s) => (
         <fieldset key={s} className="grid gap-1">
-          <legend className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-secondary">{SECTIONS[s] ?? "Other"}</legend>
+          <legend className="mb-1 text-sm font-semibold">{SECTIONS[s] ?? "Other"}</legend>
           {options.map((o, i) =>
             o.path[0] !== s ? null : (
-              <label key={i} className="flex min-h-12 items-center justify-between gap-4 py-1">
+              <label key={i} className="flex min-h-11 items-center justify-between gap-4 py-1">
                 <span>{labelOf(spec, o.path)}</span>
                 <input
                   type="number"
@@ -107,7 +107,7 @@ export function ChangeNumber({
                   onChange={(e) => setText(text.map((t, j) => (j === i ? e.target.value : t)))}
                   aria-invalid={!!error}
                   aria-describedby="edit-msg"
-                  className={`${FIELD} min-h-12 w-28 text-end tabular-nums`}
+                  className={`${FIELD} min-h-11 w-28 text-end tabular-nums`}
                 />
               </label>
             ),
@@ -117,7 +117,7 @@ export function ChangeNumber({
       <p id="edit-msg" role="alert" className="font-semibold text-critical empty:hidden">
         {error}
       </p>
-      <button type="submit" disabled={sending} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+      <button type="submit" disabled={sending} className={`${APP_PRIMARY}`}>
         {sending ? "Saving…" : `Save as version ${baseVersion + 1}`}
       </button>
     </form>
