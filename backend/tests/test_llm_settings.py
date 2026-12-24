@@ -4,7 +4,9 @@ import pytest
 
 from agents import llm
 from agents.llm import LLMConfigError, ModelPrice, get_agent_llm, price_for
+from agents.prompts import STRATEGIST_SYSTEM_PROMPT
 from agents.strategist import StrategistReply, get_strategist_llm
+from strategy.spec import parse_spec
 
 SETTINGS = ("AGENT_MODEL", "STRATEGIST_MODEL", "RESEARCH_MODEL", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY")
 
@@ -91,3 +93,8 @@ def test_the_model_is_asked_for_the_spec_as_json_text():
     # A free-form object made Gemini return broken specs (2026-12-24).
     kinds = {t["type"] for t in StrategistReply.model_json_schema()["properties"]["spec"]["anyOf"]}
     assert kinds == {"string", "null"}
+
+
+def test_the_example_in_the_prompt_is_a_valid_reply():
+    line = next(x for x in STRATEGIST_SYSTEM_PROMPT.splitlines() if x.startswith('{"kind"'))
+    parse_spec(StrategistReply.model_validate_json(line).spec)

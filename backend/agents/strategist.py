@@ -205,6 +205,8 @@ def _previous_output(out) -> str:
 def _judge(out, asked: bool) -> Questions | Built | Unsupported | list[str]:
     """The checked outcome, or the short error sentences for the next try."""
     err = out.get("parsing_error")
+    if err is not None and not isinstance(err, ValidationError):
+        err = err.__cause__ or err  # LangChain wraps the real validation error, which says what to fix
     if err is not None or out.get("parsed") is None:
         return _short_errors(err) if isinstance(err, ValidationError) else ["The reply did not match the reply format."]
     try:
