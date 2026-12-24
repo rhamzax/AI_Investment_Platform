@@ -27,19 +27,20 @@ One-time setup scripts: `jenkins/setup-job.ps1` (creates the job from `job-confi
 Do it in this order. `terraform/main.tf` stays in the repo until step 6 is done, because it is what destroys the server.
 
 1. **Disable the Jenkins job** (above), so no build runs while you work.
-2. **Find the state file.** It is `terraform.tfstate` inside the job's workspace, in the `terraform/` folder. On a default Windows Jenkins service that is probably `C:\ProgramData\Jenkins\.jenkins\workspace\ai-investment-platform\terraform\` (unchecked: your path may differ; Jenkins -> the job -> Workspace shows it). **Copy the whole `terraform/` folder to a safe place first**, including the hidden `.terraform` folder and `terraform.tfstate`, and work from the copy.
-3. **Set the AWS keys** for your shell (the same values as the Jenkins credentials `aws-access-key-id` and `aws-secret-access-key`; do not paste them into chat or files):
+2. **Find the state file.** It is `terraform.tfstate` inside the job's workspace, in the `terraform/` folder. On a default Windows Jenkins service that is probably `C:\ProgramData\Jenkins\.jenkins\workspace\ai-investment-platform\terraform\` (unchecked: your path may differ; Jenkins -> the job -> Workspace shows it). **Copy `terraform/` and `ansible/key.pem` to a safe place first, keeping the same layout** (`<copy>\terraform\` and `<copy>\ansible\key.pem`), including the hidden `.terraform` folder and `terraform.tfstate`. `local_sensitive_file.ssh_key` points to `../ansible/key.pem`, so the copy needs that path. Work from `<copy>\terraform\`.
+3. **Make a new IAM access key just for this.** Jenkins does not show saved secret values, so you cannot read the old one. In AWS IAM, create a new access key for the same user, and set it in your shell (do not paste it into chat or files):
    ```
    $env:AWS_ACCESS_KEY_ID = "..."
    $env:AWS_SECRET_ACCESS_KEY = "..."
    ```
-4. **Preview, then destroy**, from the copied `terraform/` folder:
+   Delete that key in IAM when the teardown is finished.
+4. **Preview, then destroy**, from `<copy>\terraform\`. The saved plan is what runs, so what you checked is what is destroyed:
    ```
    terraform init -input=false
-   terraform plan -destroy
-   terraform destroy
+   terraform plan -destroy -out=destroy.tfplan
+   terraform apply destroy.tfplan
    ```
-   The plan must list exactly: `aws_instance.app`, `aws_security_group.app`, `aws_key_pair.app`, `tls_private_key.ssh`, `local_sensitive_file.ssh_key`. Anything else, stop and ask. Type `yes` to confirm. Cost: free; it ends the ~$35/month.
+   The plan must list exactly: `aws_instance.app`, `aws_security_group.app`, `aws_key_pair.app`, `tls_private_key.ssh`, `local_sensitive_file.ssh_key`. A plan with 4 resources and no `ssh_key` is also fine (the key file was already gone). Anything else, stop and ask. Cost: free; it ends the ~$35/month.
 5. **Check the AWS console, region us-east-2 (Ohio)** (top-right region menu). Each list must show nothing left from this project:
    - EC2 -> Instances: no instance named `ai-investment-platform` (state `Terminated` is fine and disappears after about an hour).
    - EC2 -> Volumes: none left (the 20 GB disk goes with the instance).
@@ -48,7 +49,9 @@ Do it in this order. `terraform/main.tf` stays in the repo until step 6 is done,
    - EC2 -> Security Groups: no `ai-platform-sg`.
    - Also open the EC2 Dashboard ("Resources" panel) to see counts in this region, and use the region menu to glance at other regions in case a run was started with another one (unchecked: the code only uses us-east-2).
    - Next day: Billing -> Bills, confirm EC2 charges stop.
-6. **Clean up the repo:** tell the orchestrator the destroy is done. Then `terraform/main.tf`, `ansible/` and the `aws-*` Jenkins credentials can be deleted, and the AWS keys can be deactivated in IAM.
+6. **Clean up the repo:** tell the orchestrator the destroy is done. Then `terraform/main.tf` and `ansible/` can be deleted, and the old AWS keys deactivated in IAM.
+
+**Do now, before the teardown:** delete the Jenkins credentials `aws-access-key-id` and `aws-secret-access-key` (Jenkins -> Manage Jenkins -> Credentials). No stage uses them any more.
 
 ### If the state file is gone
 `terraform destroy` with no state does nothing, and a fresh `terraform apply` would fail with "already exists" for `ai-platform-key` and `ai-platform-sg`. Do **not** run apply. Delete by hand in the console (us-east-2), in this order:
@@ -60,7 +63,7 @@ Do it in this order. `terraform/main.tf` stays in the repo until step 6 is done,
 If two instances carry that name, a rebuild happened at some point: terminate each, after checking the launch time is from this project.
 
 ## What fails if Jenkins runs today
-- The Test stage fails at `pip install -r backend\requirements-dev.txt` until that file arrives from the backend role. After that, any failing unit test stops the stage.
+- The Test stage installs `backend\requirements-dev.txt` and runs `pytest` on `backend\tests\` (both come with M0-2, merged into `v2`; they exist on `main` only after you merge). The unit tests run with the real keys removed from their environment, and the keys are restored for the servers and Selenium. Any failing unit test stops the stage.
 - I cannot see the Jenkins machine, so I do not know if Docker Desktop, Node, Python and Chrome are there, or if the credentials exist.
 
 # Changes needed for logins (M0)
