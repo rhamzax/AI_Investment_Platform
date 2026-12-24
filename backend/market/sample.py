@@ -3,7 +3,7 @@ import zlib
 from datetime import date, timedelta
 from decimal import Decimal
 
-from market.base import Bar, check_range, check_ticker, normalize
+from market.base import Bar, Details, SearchHit, check_range, check_ticker, normalize
 
 
 class SampleProvider:
@@ -33,3 +33,10 @@ class SampleProvider:
                 bars.append(Bar(day, o, hi, lo, level, volume))
             day += timedelta(days=1)
         return normalize(ticker, bars)
+
+    def get_details(self, ticker: str) -> Details:
+        check_ticker(ticker)
+        return Details(f"{ticker} Inc.", "NASDAQ", "stock", None, None, None, None)
+
+    def search(self, query: str) -> tuple[SearchHit, ...]:
+        return ()

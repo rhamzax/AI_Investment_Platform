@@ -42,9 +42,37 @@ class Bar:
     volume: int
 
 
+@dataclass(frozen=True)
+class Details:
+    """About one listed company or fund. Numbers the source does not give are None."""
+    company_name: str
+    exchange: str | None
+    kind: str  # "stock" or "etf"
+    market_cap: Decimal | None
+    pe_ratio: Decimal | None
+    dividend_yield: Decimal | None  # percent, 0.44 means 0.44%
+    about: str | None
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    ticker: str
+    company_name: str
+    exchange: str | None
+    kind: str
+
+
 class PriceProvider(Protocol):
     def get_bars(self, ticker: str, start: date, end: date) -> tuple[Bar, ...]:
         """Daily bars for `ticker`, start and end both included, oldest first, one per date."""
+        ...
+
+    def get_details(self, ticker: str) -> Details:
+        """Company details. Raises a MarketDataError subclass when there are none."""
+        ...
+
+    def search(self, query: str) -> tuple[SearchHit, ...]:
+        """Stocks and ETFs matching the text, at most 8. An outage gives an empty tuple."""
         ...
 
 
