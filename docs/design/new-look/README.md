@@ -4,7 +4,7 @@ Open `index.html`. Sign-in, Home and one strategy are clickable. Sample data onl
 
 - **Idea:** *argentum* is silver, and silver was tested by fire before anyone trusted it. Agentum does that to a trading idea.
 - **Artwork:** a woodcut from Georgius Agricola, *De re metallica*, 1556, cleaned up and coloured for Agentum. The book is public domain. Scan: Wikimedia Commons, file ending `(14777087341).jpg`, marked "no known copyright restrictions".
-- **Colours:** true black is the default (Hamza), with a switch to light. Buttons and fields are neutral greys. The values are at the top of `base.css`. Cobalt is for actions, yellow for fire, ore and warnings. Gains and losses always carry ▲ or ▼.
+- **Colours:** grey-black `#101114` is the default (Hamza), with a switch to light. Buttons are cobalt, and secondary buttons a darker cobalt. The values are at the top of `base.css`. Cobalt is for actions, yellow for fire, ore and warnings. Gains and losses always carry ▲ or ▼.
 - **Artwork at night:** repainted, not inverted, so faces stay natural. Files ending `-night.webp` go with dark.
 - **Message:** testing comes first (Hamza). Home opens on "What do you want to test?" and test results. No "pretend money" wording; results are still marked simulated.
 - **Type:** Schibsted Grotesk (open licence, Google Fonts).
