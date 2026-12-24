@@ -5,7 +5,7 @@ import { AnswersForm } from "@/components/AnswersForm";
 import { APP_PRIMARY, APP_SECONDARY } from "@/components/AuthCard";
 import { StepList, stepNumber, WorkingOnIt } from "@/components/BuildProgress";
 import { Disclaimer } from "@/components/Disclaimer";
-import { IdeaForm } from "@/components/IdeaForm";
+import { IdeaForm, RetryIdea } from "@/components/IdeaForm";
 import { NextSteps } from "@/components/NextSteps";
 import { NotSetUp } from "@/components/NotSetUp";
 import { Poller, SlowNotice } from "@/components/Poller";
@@ -16,28 +16,32 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const H1 = "text-2xl font-semibold tracking-tight";
+const BUSY = "The AI service is busy right now. Your idea was not used up, try again in a few minutes.";
+const H1 ="text-2xl font-semibold tracking-tight";
 
 export default async function NewPage({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { run: runId } = await searchParams;
+  const { run: runId, edit: editId } = await searchParams;
   const supabase = await createClient();
 
   // The run id is in the address, so a reload comes back to the same state.
+  // `edit` is also a run id: the form opens with that run's idea filled in, so no user text is in the address.
   const loaded = await read(async () => {
     if (typeof runId !== "string") await fetchUsage(supabase); // only to find out whether the tables exist
+    const editRun = typeof editId === "string" && typeof runId !== "string" ? await fetchAgentRun(supabase, editId) : null;
     const run = typeof runId === "string" ? await fetchAgentRun(supabase, runId) : null;
     const version =
       run?.status === "done" && run.strategy_version_id ? await fetchVersionById(supabase, run.strategy_version_id) : null;
-    return { run, version };
+    return { run, version, draft: editRun?.idea ?? "" };
   });
   if (loaded.ready && typeof runId === "string" && !loaded.data.run) notFound();
   const run = loaded.ready ? loaded.data.run : null;
   const version = loaded.ready ? loaded.data.version : null;
 
+  const editHref = run ? `/new?edit=${encodeURIComponent(run.id)}` : "/new";
   let body: React.ReactNode;
   let title = "New test";
   let aside: React.ReactNode = null;
@@ -52,7 +56,7 @@ export default async function NewPage({
     );
     aside = <NextSteps />;
   } else if (!run) {
-    body = <IdeaForm />;
+    body = <IdeaForm initialIdea={loaded.data.draft} />;
     aside = <NextSteps />;
   } else if (run.status === "running") {
     title = "The Strategist is working";
@@ -70,6 +74,17 @@ export default async function NewPage({
   } else if (run.status === "needs_answer") {
     title = "A question first";
     body = <AnswersForm runId={run.id} questions={(run.questions ?? []).slice(0, 2)} options={run.options ?? []} />;
+  } else if (run.status === "failed" && run.error === BUSY) {
+    title = "The AI is busy";
+    body = (
+      <section className="grid gap-5">
+        <p>{BUSY}</p>
+        <RetryIdea idea={run.idea} />
+        <Link href={editHref} className={`${APP_SECONDARY}`}>
+          Edit my idea
+        </Link>
+      </section>
+    );
   } else if (run.status === "failed") {
     title = "We couldn’t build this one";
     body = (
@@ -86,7 +101,7 @@ export default async function NewPage({
             <li>Or describe it more simply</li>
           </ul>
         </div>
-        <Link href="/new" className={`${APP_PRIMARY}`}>
+        <Link href={editHref} className={`${APP_PRIMARY}`}>
           Edit my idea
         </Link>
       </section>
@@ -107,7 +122,7 @@ export default async function NewPage({
             </div>
           </div>
         ) : null}
-        <Link href="/new" className={`${APP_PRIMARY}`}>
+        <Link href={editHref} className={`${APP_PRIMARY}`}>
           Edit my idea
         </Link>
       </section>
