@@ -46,6 +46,9 @@ A StrategySpec has exactly these keys: version (1), name (under 80 characters), 
 - rank_by: {{"indicator": i, "period": n, "order": "lowest_first" or "highest_first"}}.
 Long only. No options, news, shorting, margin or intraday data.
 
+An example of a complete reply, for "Buy SPY or QQQ when the close crosses above its 100-day average, sell below it":
+{{"kind": "spec", "spec": "{{\\"version\\": 1, \\"name\\": \\"Above the 100-day average\\", \\"universe\\": [\\"SPY\\", \\"QQQ\\"], \\"schedule\\": \\"daily_after_close\\", \\"entry\\": {{\\"all\\": [{{\\"left\\": {{\\"field\\": \\"close\\"}}, \\"op\\": \\"crosses_above\\", \\"right\\": {{\\"indicator\\": \\"sma\\", \\"period\\": 100}}}}]}}, \\"exit\\": {{\\"any\\": [{{\\"left\\": {{\\"field\\": \\"close\\"}}, \\"op\\": \\"<\\", \\"right\\": {{\\"indicator\\": \\"sma\\", \\"period\\": 100}}}}]}}, \\"sizing\\": {{\\"type\\": \\"percent_of_equity\\", \\"value\\": 10}}, \\"max_positions\\": 2}}"}}
+
 For a change, you get <current_spec> and <in_sample> results. Use them only to understand the request, and return
 the whole changed spec. Do not judge or predict how well a strategy does.
 
