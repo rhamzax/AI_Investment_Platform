@@ -1,85 +1,101 @@
 # Hosting the app online (M0-22)
 
-Page on Vercel (`ai_investment_platform/`), API on Render (`backend/`, native Python, no container). Both rebuild when `v2` is pushed. `main`, Jenkins and `terraform/` are not touched: `vercel.json` stops Vercel building `main`, and `render.yaml` watches `v2` only.
+All on Amazon, all in Terraform. No containers, no Kubernetes.
 
-**Status: written, not yet run.** The tool this was written in could not start Python or Node, so nothing below was tested on a real build. Run "Prove it on this computer" first.
+- **Website:** Amplify Hosting, Next.js server rendering, built from branch `v2` (`ai_investment_platform/`).
+- **API:** one Lightsail server (1 GB), Python as one `systemd` service, behind CloudFront for HTTPS.
+- **Code:** `terraform/bootstrap/` (state bucket, run once), `terraform/hosting/` (everything else). `terraform/main.tf` only destroys the old EC2 server: its state is in Jenkins and the new code never touches it.
 
-## Steps for Hamza (11)
+**Status: `terraform fmt` and `terraform validate` pass in both folders (2026-12-24). Nothing has been planned, applied or run on Amazon.**
 
-1. Merge `backend-engineer/M0-3` into `v2` first. Its CORS code is what the API needs. Then do "Prove it on this computer" below.
-2. Choose the one stable page address now, for example `https://agentum-v2.vercel.app` (the name is yours; Vercel says if it is taken). It is used in steps 6, 7 and 8.
-3. **Render**: New, Blueprint, pick this repo and branch `v2`, file `render.yaml`. It asks for the key names listed under "Names" below: paste each value from your own `.env`. Check the plan price on the screen before you approve. `starter` is a paid always-on plan, about US$7 a month by my memory, which I could not check. The free plan sleeps after 15 minutes and a sleep kills a strategy that is being built.
-4. Copy the API address Render shows (`https://agentum-api...onrender.com`, may differ).
-5. **Vercel**: Add New, Project, pick this repo. Root Directory `ai_investment_platform`. Settings, Git: Production Branch `v2`. Settings, Environment Variables, for Production and Preview: the three names under "Names". `NEXT_PUBLIC_TRIGGER_API_URL` is the address from step 4, starting `https://`, no `/` at the end. Deploy.
-6. Vercel, Settings, Domains: add the address from step 2 and assign it to Git branch `v2`.
-7. Render, Environment: set `CORS_ORIGINS` to exactly that address (`https://`, no `/` at the end). Saving restarts the API. Add `http://localhost:3000` after a comma only if you want local pages to use this API.
-8. Supabase, Authentication, URL Configuration: add `https://<your address>/auth/confirm` to the redirect list. No wildcards. Leave Site URL alone while `main`'s site still uses it.
-9. On your phone open the address. Vercel asks you to sign in to Vercel once (Deployment Protection on previews): that is expected.
-10. Sign in. Passkeys do not carry over from `localhost`: make a new one on this address.
-11. Check the two Yahoo-dependent things (problem 9 below): search a ticker on the New page and run one test of `SPY`. If they fail, read the Render logs and tell the orchestrator before anyone else uses it.
+## Why this shape
 
-### Names (values never go in the repo)
+- **HTTPS: CloudFront, not Caddy.** CloudFront gives a free `https://xxxx.cloudfront.net` address with AWS's certificate. Caddy needs a real name to get a certificate, so a free `sslip.io` name would be a third party we depend on and share rate limits with. Cost of CloudFront: about $0 at our size.
+- **Weak spot, said plainly:** CloudFront to the server is plain HTTP, because a bare IP address cannot have a certificate CloudFront accepts. The link is AWS to AWS, but it is not encrypted. If that is not acceptable, the fix is a domain (about $12 a year) and a certificate on the server.
+- **"Only CloudFront may reach the server":** Lightsail's firewall cannot list CloudFront's addresses. So port 80 is open, and nginx on the server returns 403 to any request without a secret header that only our CloudFront adds. That header value is made by Terraform and is the one gate value that sits in state (private, encrypted).
+- **Nothing logged in is cached:** the cache policy is `CachingDisabled` for every path, and `Authorization` is passed through. Long requests: 60 s, the most AWS allows without asking. The app starts long jobs in the background and the page polls, so this should be enough (not checked).
+- **Lambda / App Runner:** no. Lambda breaks background jobs, the price cache and the start-up sweep. App Runner takes no new customers.
+- **Updates without SSH or a key in Jenkins:** the server pulls. A timer every 2 minutes fetches the branch, builds the new version next to the old one, switches, and checks `/health` for 60 s. If it fails, it goes back to the last good version and does not retry that commit. Jenkins is not involved. Port 22 is closed.
+- **Keys:** never in Terraform, variables, state, user data or logs. Lightsail servers have no instance role, so the server cannot ask AWS for secrets. Instead you type them once, on the server, with hidden input (`sudo agentum-set-secrets`). They go in `/etc/agentum/backend.env`, readable only by root and the API's own user, and `systemd` loads them as environment variables. The server needs no AWS key at all.
 
-- **Render** (`render.yaml`, all `sync: false` so you type them): `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FRED_API_KEY`, `FINNHUB_API_KEY`, `ALPHA_VANTAGE_API_KEY`, `SEC_EDGAR_USER_AGENT`, `CORS_ORIGINS`. Also set (not secret, already in the file): `PYTHON_VERSION`. Optional if used: `AGENT_MODEL`, `STRATEGIST_MODEL`, `RESEARCH_MODEL`, `STRATEGIST_FALLBACK_MODEL`, `STRATEGIST_MAX_CALL_CENTS`.
-- **Vercel**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_TRIGGER_API_URL`. Only if Google or Apple sign-in is on: `NEXT_PUBLIC_GOOGLE_SIGN_IN`, `NEXT_PUBLIC_APPLE_SIGN_IN` (value `1`).
-- **Never** put `SUPABASE_SECRET_KEY` or any AI key on Vercel, and never start a Vercel name with `NEXT_PUBLIC_` unless it may be read by anyone.
+### What still ends up in state (private, encrypted, versioned S3)
 
-### Undo it
+1. The GitHub token, because Amplify's Terraform resource needs it. Make it fine-grained, read-only, this one repo.
+2. The CloudFront gate value (above).
+3. The Supabase address and **publishable** key (public by design: every browser gets them). The Supabase **secret** key and every AI key are never given to Terraform or Amplify.
 
-- Render: the service, Settings, Delete Service. Billing stops.
-- Vercel: the project, Settings, Delete Project.
-- Supabase: remove the redirect entry from step 8.
-- Nothing else changed: `main`, Jenkins and `terraform/` were never touched. If a key might have leaked, rotate it where it was made.
+## Steps (12)
 
-### Turn it off for a while
+1. Merge `backend-engineer/M0-3` into `v2` (its CORS code is needed) and push `v2`.
+2. Install Terraform 1.10 or newer and the AWS CLI. Sign in as yourself (`aws configure sso`). Do not give any key to an agent.
+3. On GitHub make a fine-grained token: this repo only, read-only Contents and Metadata, plus whatever Amplify asks for webhooks (it tells you on the first apply).
+4. Make the state bucket (about $0): `terraform -chdir=terraform/bootstrap init`, then `plan`, then `apply`. Copy the `state_bucket` name it prints.
+5. `terraform -chdir=terraform/hosting init -backend-config="bucket=<state_bucket>"`.
+6. In the same PowerShell window set the values (they stay in the window, not in a file): `$env:TF_VAR_repo_url`, `TF_VAR_github_token` (use `Read-Host`), `TF_VAR_supabase_url`, `TF_VAR_supabase_publishable_key`, `TF_VAR_alert_email`. Optional: `TF_VAR_budget_usd`, `TF_VAR_deploy_branch`.
+7. `terraform -chdir=terraform/hosting plan`. Read it: about 15 things made, nothing destroyed. Then `apply`. Cost: about $8 to $10 a month (table below). The first build takes several minutes.
+8. Type the keys once. Lightsail console, `agentum-api`, Networking, IPv4 Firewall, add rule SSH restricted to "Lightsail browser SSH/RDP". Open "Connect using SSH", run `sudo agentum-set-secrets`, and answer every prompt (names listed there). `CORS_ORIGINS` is the `website_address` output, exactly. The gate prompt wants `terraform -chdir=terraform/hosting output -raw origin_gate`. Then delete the SSH rule. (The next `apply` removes it too.)
+9. Check the API: open `<api_address>/health` in a browser. It must answer. Before step 8 it answers 403; that is correct.
+10. Supabase, Authentication, URL Configuration: add `<website_address>/auth/confirm` to the redirect list. No wildcards.
+11. On your phone open `website_address`. Sign in. Passkeys do not carry over: make a new one on this address.
+12. Search a ticker on the New page and run one test of `SPY` (problem 9 below). If either fails, read `journalctl -u agentum-api` on the server and tell the orchestrator before anyone else uses it.
 
-- Render: the service, Suspend. (Bills nothing while suspended; check the page.)
-- Vercel: Settings, Git, Disconnect. The last build stays up; to take the page down too, Settings, Domains, remove the address.
+### Check the files (before step 4)
 
-## CORS and Vercel previews
+`terraform fmt -check -recursive terraform/bootstrap terraform/hosting`, then in each of the two folders `terraform init -backend=false` and `terraform validate`. Commit the `.terraform.lock.hcl` files they create (hashes, no secrets): that pins the provider versions exactly.
 
-The API allows an exact list in `CORS_ORIGINS`: never `*`, and not every `vercel.app` site (anyone can make one). Vercel gives every branch a new address, so:
+## Update, undo, turn off
 
-- Give `v2` the one stable address (step 6) and list only that. Open the app there on your phone.
-- Another branch's preview page loads but its API calls are refused. That is the safe default. To try one, add its exact address to `CORS_ORIGINS`.
-- Later, if you want every preview of this project: it needs a change in `backend/main.py` (`allow_origin_regex`, matching only `^https://<project>-[a-z0-9-]+-<your-team-slug>\.vercel\.app$`). Your team name is part of the address, so as far as I know nobody else can make a site that matches. It needs your approval and a test first, so it is not done.
+- **Update:** push to `v2`. Amplify rebuilds the page. The server picks up the API within 2 minutes. Look at `sudo journalctl -u agentum-update` on the server for "now running <commit>". Every update restarts the API and ends running jobs (problem 6). Do not push while someone is building.
+- **Undo a bad update:** the server undoes it by itself if `/health` fails. If it passes but is wrong, revert the commit on `v2` and push. The page: Amplify console, the branch, redeploy an earlier build.
+- **Change a key:** step 8 again; Enter keeps the others.
+- **Turn off for a while:** Lightsail console, stop the server (its address stays, billing continues at a lower rate; unchecked). To pay nothing: undo, below.
+- **Undo everything:** `terraform -chdir=terraform/hosting destroy`. This touches only the new hosting. The state bucket stays (about $0); delete it in the console only if you are done for good. Remove the Supabase redirect from step 10.
 
-## Prove it on this computer
+## Money
 
-Needs `npm --prefix ai_investment_platform ci` once and the Python `.venv`. Add `BACKEND_DIR` only to test a backend in another folder.
+Region `us-east-2`. Alarm: an email at 80% of `budget_usd` (default $20) actual spend, and at a 100% forecast. **Unchecked** means I could not look at Amazon's page today; check before you apply.
 
-    python scripts/preview.py --fake-auth
+| Resource | Per month | Checked? |
+|---|---|---|
+| Lightsail server, 1 GB, includes its address and transfer | $7 | Yes, 2026-12-24 |
+| Lightsail static IP (while attached) | $0 | No |
+| CloudFront, price class 100, no caching | $0 under the free tier (1 TB, 10M requests) | No |
+| Amplify build minutes (about 3 min a push) | about $0.03 a push | No |
+| Amplify page hosting and server rendering (one user) | under $1 | No |
+| S3 state bucket | under $0.10 | No |
+| AWS Budgets (first two are free) | $0 | No |
+| Secrets, IAM, Terraform | $0 | n/a |
+| **Total** | **about $8 to $10** | |
 
-It builds the page, then serves the production build on `http://127.0.0.1:3100` and the API on `http://localhost:8100` (different addresses, `0.0.0.0`, no reload, one process). `--fake-auth` prints `FAKE_TOKEN=...`, a login made by a key that exists only while it runs; it needs no Supabase and the database stays unreachable on purpose, which is how the 500 is made. Then, from another terminal (use the token in place of `<token>`):
+## CORS and previews
 
-    curl -i -X OPTIONS http://localhost:8100/strategist/runs -H "Origin: http://127.0.0.1:3100" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type"
-    curl -i -X OPTIONS http://localhost:8100/strategist/runs -H "Origin: http://evil.example" -H "Access-Control-Request-Method: POST"
-    curl -i -X OPTIONS http://localhost:8100/strategist/runs -H "Origin: http://127.0.0.1:3100" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: x-evil"
-    curl -i "http://localhost:8100/tickers/search?q=ap" -H "Origin: http://127.0.0.1:3100"
-    curl -i -X POST http://localhost:8100/prices/sync -H "Origin: http://127.0.0.1:3100" -H "Authorization: Bearer <token>"
+The API allows only the exact list in `CORS_ORIGINS`, never `*`. The hosted branch has one address, so list only that. Amplify previews of other branches are not turned on. To try another page address, add it to `CORS_ORIGINS` (step 8).
 
-What the code says should come back (read from `backend-engineer/M0-3`, not yet seen on a screen): 1) 200, `access-control-allow-origin: http://127.0.0.1:3100`, allowed methods `GET, POST, DELETE`, allowed headers `Authorization, Content-Type`, no `allow-credentials`. 2) 400 and no `access-control-allow-origin`. 3) 400 `Disallowed CORS headers`. 4) 401 with `access-control-allow-origin` set. 5) 500 with `access-control-allow-origin` set and the plain text `Something went wrong on our side. Please try again.` If any differs, that is a finding.
+## Check it on this computer
+
+`python scripts/preview.py --fake-auth` serves the production build on `http://127.0.0.1:3100` and the API on `http://localhost:8100`, with a fake login, no Supabase. Use the `curl` checks from `backend-engineer/M0-3` to see: an allowed origin gets `access-control-allow-origin`, `http://evil.example` gets 400, an unknown header gets 400. Not run here.
 
 ## Every problem hosting would hit
 
 | # | Problem | File | Cause | Fix |
 |---|---|---|---|---|
-| 1 | Fixed `localhost` | `backend/main.py` (M0-3) `parse_cors_origins` | Empty `CORS_ORIGINS` means `http://localhost:3000`, so every online call is blocked | Set `CORS_ORIGINS` (step 7) |
-| 1b | Fixed `localhost` | `ai_investment_platform/lib/api.ts:27` | An unset `NEXT_PUBLIC_TRIGGER_API_URL` becomes the text `undefined/...`; `README.md:90` still says it has a default | Set it (step 5); a page on `https` may not call an `http` API, so it must be `https://` |
-| 2 | Build-time variables | `lib/api.ts`, `lib/supabase/*.ts`, `proxy.ts`, `app/login/page.tsx:12-13` | `NEXT_PUBLIC_*` are written into the page at build. Changing one needs a new Vercel deploy, and Preview needs its own copy | Set for Production and Preview (step 5); redeploy after any change |
-| 3 | Windows-only code | `scripts/app.py` (`taskkill`), `jenkins/*.ps1`, `Jenkinsfile` | Local and CI only, not run on hosts. Nothing Windows-only found in `backend/` by search | None. But Linux file names are case-sensitive: a wrong capital in an `import` builds here and fails on Vercel. Fix on the first failed build |
-| 4 | Packages on Linux | `backend/requirements.txt` | None found that is Windows-only. Every line is `>=` with no top limit, so each Render build installs whatever is newest, and a new release can break it | Pin: in a new Python 3.12 Linux venv run `pip install -r requirements.txt` then `pip freeze`, and keep that list as the build file. Not done: could not run pip here |
-| 5 | Needs the process awake | `routes/strategist.py:101,137`, `main.py` `/generate` | Strategy builds and tests run as background tasks inside the web process, up to 240 s | Paid always-on plan (`render.yaml`). The free plan would kill them |
-| 6 | Jobs lost on restart | `limits/quota.py:66` `sweep_running` | A restart or deploy ends running jobs; on start every `running` row is marked failed ("Server restarted") | Accepted. Every `v2` push cuts a build in progress: the user sees "run it again". Do not push while someone is building |
-| 7 | More than one process | `limits/quota.py:67`, `market/cached.py:24` | The sweep assumes one process: a second one would fail the first one's jobs. The price cache is per process | `--workers 1` and `numInstances: 1` in `render.yaml`. Never scale out without a lease column (the code says so) |
-| 8 | Files written to disk | none found in `backend/` or the page code (only tests write files) | Render's disk is wiped on restart; Vercel's is read-only. `yfinance` keeps its own small cache under the home folder | Nothing to do; if `yfinance` errors on a read-only folder, set its cache folder to `/tmp` |
-| 9 | Yahoo blocking server addresses | `backend/market/yfinance_provider.py`, `main.py` `/tickers/search`, `ingestion/validate.py` | Yahoo often refuses or rate-limits cloud addresses. Search then returns an empty list (looks like "no match") and adding a position says "Unknown ticker" | Test it (step 11) before sharing. If blocked: the stored `prices_daily` table still serves repeat tests; for new tickers a paid source behind `PriceProvider` is needed. That is Hamza's call (cost) |
-| 10 | Passkeys and email sign-in | `lib/passkey.ts`, `app/login/passkey/page.tsx` | A passkey belongs to one site address. Each preview address needs its own, and `localhost` ones do not move. Email sign-in uses a code, not a link, so it needs no address | Sign in only on the stable address (steps 6, 10). If passkeys name the site in the Supabase settings, set it to the same address. I did not find where; check |
-| 11 | Supabase Site URL and redirects | `app/auth/confirm/route.ts` (Google and Apple return here) | The new address is not in Supabase's list, so the return is refused | Step 8: exact address, no wildcards. The Google and Apple consoles name Supabase's address, not ours, so they stay as they are |
-| 12 | `.env` files | `backend/db/client.py:6` `load_dotenv()`, `.gitignore` `.env*` | Hosts have no `.env`: the call finds nothing and the real environment is used. A `.env` must never be uploaded | Type values in the dashboards only. `preview.py` uses placeholders if the page's Supabase names are unset |
-| 13 | Secure headers | `ai_investment_platform/next.config.ts` has none; the API sends none | Browsers get no `nosniff`, framing or referrer rules | `ai_investment_platform/vercel.json` adds `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`. **Not done:** a `Content-Security-Policy` (needs testing against Supabase and the charts) and HSTS (Vercel sets it on its own addresses only; add it when there is a custom domain) |
-| 14 | Previews need a login | Vercel Deployment Protection (default on) | The phone is asked to sign in to Vercel | Fine for one person. Turn off per project only if someone else must open it |
+| 1 | Fixed `localhost` | `backend/main.py` (M0-3) `parse_cors_origins` | Empty `CORS_ORIGINS` means `http://localhost:3000`, so every online call is blocked | Set `CORS_ORIGINS` (step 8) |
+| 1b | Fixed `localhost` | `ai_investment_platform/lib/api.ts:27` | An unset `NEXT_PUBLIC_TRIGGER_API_URL` becomes the text `undefined/...` | Terraform sets it to the CloudFront address (`https://`, as a page on `https` may not call `http`) |
+| 2 | Build-time variables | `lib/api.ts`, `lib/supabase/*.ts`, `proxy.ts`, `app/login/page.tsx` | `NEXT_PUBLIC_*` are written into the page at build | Set in `website.tf`. A change needs `apply`, then a rebuild |
+| 3 | Windows-only code | `scripts/app.py`, `jenkins/*.ps1`, `Jenkinsfile` | Local and CI only. Linux file names are case-sensitive: a wrong capital in an `import` builds on Windows and fails on the server | Fix on the first failed build |
+| 4 | Packages unpinned | `backend/requirements.txt` | Every line is `>=`, so each server build installs the newest. A new release can break `/health` (the server then keeps the old version, but the update never lands) | Pin: in a Python 3.12 Linux venv run `pip install -r requirements.txt` then `pip freeze` and keep that list. Not done: could not run pip. Backend-engineer's file |
+| 5 | Needs the process awake | `routes/strategist.py`, `main.py` `/generate` | Builds and tests run as background tasks, up to 240 s | A server that is always on (Lightsail), not Lambda |
+| 6 | Jobs lost on restart | `limits/quota.py` `sweep_running` | A restart or update ends running jobs; on start every `running` row is marked failed | Accepted. User sees "run it again" |
+| 7 | More than one process | `limits/quota.py`, `market/cached.py` | Sweep assumes one process; the price cache is per process | `--workers 1` in the unit. Never add a second server without a lease column |
+| 8 | Files written to disk | none found in `backend/` | `yfinance` keeps a small cache under the home folder | The unit sets `HOME` and `XDG_CACHE_HOME` to the one writable folder `/var/lib/agentum` |
+| 9 | Yahoo blocking server addresses | `backend/market/yfinance_provider.py`, `/tickers/search`, `ingestion/validate.py` | Yahoo often refuses cloud addresses (AWS too). Search returns an empty list and adding a position says "Unknown ticker" | Test it (step 12). If blocked, a paid source behind `PriceProvider` is needed: Hamza's call |
+| 10 | Passkeys | `lib/passkey.ts`, `app/login/passkey/page.tsx` | A passkey belongs to one site address | Sign in only on `website_address`. Check whether the Supabase passkey settings name the site |
+| 11 | Supabase redirects | `app/auth/confirm/route.ts` | The new address is not in Supabase's list | Step 10 |
+| 12 | `.env` files | `backend/db/client.py` `load_dotenv()`, `.gitignore` | The server has no `.env`; the real environment from `/etc/agentum/backend.env` is used | Never upload a `.env` |
+| 13 | Secure headers | `ai_investment_platform/next.config.ts` | Browsers need `nosniff`, framing and referrer rules | Done in `next.config.ts` (moved from `vercel.json`). **Not done:** `Content-Security-Policy` (needs testing against Supabase and charts) and HSTS (add with a custom domain). The API sends no headers |
+| 14 | Amplify and Next.js 16 | `package.json` `next 16.4.6`, `proxy.ts` | Amplify's docs list supported Next.js versions; I could not confirm 16 and its `proxy.ts` | If the first build or the middleware fails, tell the orchestrator. Fallback: a second small Lightsail server running `next start` behind the same CloudFront (about +$7) |
+| 15 | CloudFront needs a name | `terraform/hosting/api.tf` | CloudFront refuses a bare IP as origin; I use AWS's `ec2-<ip>.<region>.compute.amazonaws.com` name for the static IP. Not checked that it resolves for Lightsail | If `apply` or `/health` fails on this, say so; the other route is `aws_lightsail_distribution` (about $5 more) |
 
 ## What was not done
 
-No pinned `requirements`, no CSP, no `allow_origin_regex`, no tests run. `backend/.env.example` already gets `CORS_ORIGINS` from `backend-engineer/M0-3`, so it is not edited here (it would conflict).
+Nothing planned or applied. Pinned `requirements`, CSP and HSTS not done. New variable names are `TF_VAR_*` typed in a shell, so they are not in `.env.example`.

@@ -11,6 +11,19 @@ const nextConfig: NextConfig = {
   // .next/standalone server with only the node_modules files it needs.
   // Regular builds (local, Jenkins Build/Test stages) keep using `next start`.
   output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
+  // Moved from vercel.json (M0-22). No CSP yet: it needs testing against Supabase and the charts.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
