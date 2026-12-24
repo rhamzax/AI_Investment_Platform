@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Home · Agentum</title><link rel="stylesheet" href="base.css">
+<style>
+.lead{display:grid;grid-template-columns:minmax(0,1fr)}
+.worth{padding:18px 0 28px}.worth h1{font-size:19px;letter-spacing:-.01em;font-weight:500;line-height:1.3}
+.big{font-size:clamp(50px,14.6vw,60px);font-weight:600;line-height:1.05;margin:6px 0 6px}.worth .chg{font-weight:600}
+.chart{height:190px;margin:22px 0 8px}
+.idea{background:var(--cobalt);color:#fff;margin:0 -20px;position:relative;overflow:hidden}
+.idea .txt{padding:32px 20px 22px}.idea h2{font-size:38px;margin-bottom:18px}
+.idea textarea{display:block;width:100%;height:112px;border:0;border-radius:18px;padding:16px;resize:none;background:#fff;color:var(--ink)}
+.idea textarea::placeholder{color:var(--soft);opacity:1}.idea :focus-visible{outline-color:var(--sun)}
+.idea .btn{background:var(--sun);color:var(--ink);margin-top:12px}
+.idea p{margin-top:14px;font-size:15px}
+.idea button.eg{background:none;border:0;color:#fff;text-align:left;padding:10px 0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.idea img{display:block;width:100%;height:230px;object-fit:cover;object-position:60% 55%}
+.list{padding:44px 0 20px}.list h2{margin-bottom:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;gap:14px;align-items:center;min-height:84px;text-decoration:none;border-radius:16px;margin:0 -12px;padding:8px 12px;transition:background-color .15s}
+@media(hover:hover){.row:hover{background:var(--ice)}}
+.row b{font-weight:600;display:block;line-height:1.25;margin-bottom:3px}.row span.r{text-align:right;font-weight:600}.row .r small{display:block;font-weight:400}.row small{font-size:14px;color:var(--soft)}.row svg{height:34px;width:72px}
+@media(min-width:900px){.lead{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:64px;padding-bottom:80px}.worth{padding:30px 0 20px}.big{font-size:88px}.chart{height:240px}.idea{grid-column:2;grid-row:1/3;margin:12px 0 0;border-radius:28px;display:flex;flex-direction:column}.idea .txt{padding:36px 34px 22px}.idea h2{font-size:46px}.idea img{flex:1;min-height:300px;height:0;object-position:70% 60%}.list{padding:30px 0 0}.row{grid-template-columns:minmax(0,1fr) 130px 120px}.row svg{width:130px;height:40px}}
+</style></head><body data-page="Home" class="has-tabs"><div class="wrap"><header class="top"></header><main>
+<div class="lead"><section class="worth rise"><h1>Pretend money, paper trading</h1><div class="big num">$203,140.55</div><div class="chg up num">▲ $3,140.55 (1.57%) since 2 November</div><svg class="chart" id="c" role="img" aria-label="Your paper accounts rose 1.57% since 2 November"></svg><p class="note">Simulated results, not investment advice.</p></section>
+<section class="idea" id="idea"><div class="txt"><h2>What do you want to test?</h2><form action="strategy.html"><textarea aria-label="Your trading idea" id="t" placeholder="Buy big companies after a sharp drop, sell when they recover"></textarea><button class="btn">Build and test it</button></form><p>Stuck? Start from one of these:</p><button class="eg" type="button">Buy when the price crosses its 200-day average</button><button class="eg" type="button">Hold the five strongest stocks each month</button></div><img src="master.webp" alt=""></section>
+<section class="list"><h2>Your strategies</h2>
+<a class="row" href="strategy.html"><span><b>Buy the dip in an uptrend</b><small>Paper trading</small></span><svg data-s="11" data-e="4.21" data-v="1.6"></svg><span class="r num up">▲ 4.21%<small class="num">$104,210.40</small></span></a>
+<a class="row" href="strategy.html"><span><b>Weekly trend follower</b><small>Paper trading</small></span><svg data-s="77" data-e="-1.07" data-v="1.2"></svg><span class="r num down">▼ 1.07%<small class="num">$98,930.15</small></span></a>
+<a class="row" href="strategy.html"><span><b>Five strongest, monthly</b><small>Tested only</small></span><svg data-s="5" data-e="9.6" data-v="3"></svg><span class="r num up">▲ 9.60%<small>in the test</small></span></a>
+</section></div></main></div><script src="nav.js"></script><script>
+draw(c,[{d:walk(4242,90,1.57,.62),c:"#2048ff",w:3}],300);
+document.querySelectorAll(".row svg").forEach(s=>draw(s,[{d:walk(+s.dataset.s,40,+s.dataset.e,+s.dataset.v),c:s.dataset.e<0?"#c02f17":"#08764a",w:2}],100));
+document.querySelectorAll(".eg").forEach(b=>b.onclick=()=>{t.value=b.textContent;t.focus()});
+</script></body></html>
