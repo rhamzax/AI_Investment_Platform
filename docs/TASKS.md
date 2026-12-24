@@ -69,7 +69,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-22 | Catch rules that can never trigger, and say when a test bought nothing | quant-engineer, backend-engineer, frontend-engineer | M1-20 | doing |
 | M1-23 | Inspect any date in a backtest: values, holdings, trades, the reason with real numbers, and how each figure is worked out | system-architect, product-designer | M1-20 | doing |
 | M1-24 | The Core Position method as a strategy users can test in the app, with each day's orders | system-architect, quant-engineer, backend-engineer, frontend-engineer | M1-23 | doing |
-| M1-25 | Edit rules page in plain sentences with styled inputs | frontend-engineer | M1-20 | doing |
+| M1-25 | Edit rules page in plain sentences with styled inputs | frontend-engineer | M1-20 | review |
 | M1-26 | Results open with one big chart and a table: strategy, QQQ and SPY with ending value, return, yearly growth and biggest fall | quant-engineer, backend-engineer, frontend-engineer | M1-23 | doing |
 | M1-27 | Follow the TradingAgents paper: its measurements in every backtest, and its team of agents reviewing a strategy | system-architect | M1-26 | doing |
 
@@ -77,6 +77,13 @@ M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and t
 
 ## M2: Paper trading (outline)
 Pretend accounts, order and fill code shared with the backtester, daily scheduler, paper trading screen, pause and stop buttons.
+
+| ID | Task | Owner | Needs | Status |
+|---|---|---|---|---|
+| M2-1 | Practice brokerage: $50,000 account, Explore, stock page, buy and sell, portfolio | backend-engineer, frontend-engineer | M0-1 | doing |
+| M2-2 | Tests that try to break ordering: two users, double taps, overspending | qa-engineer | M2-1 | todo |
+| M2-3 | Strategies place practice orders each day, with pause and stop | quant-engineer, backend-engineer, frontend-engineer | M2-1 | todo |
+| M2-4 | Apply stock splits and dividends to practice holdings | quant-engineer | M2-1 | todo |
 
 ## M3: Verified (outline)
 Add `ema`, `rsi`, slippage, limits and several stocks to `verify/`. Lean executable that reads a StrategySpec. Random matching tests against Python. Verified badge and its wording.
