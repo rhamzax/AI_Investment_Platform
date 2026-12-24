@@ -1,0 +1,160 @@
+"""Whether a spec's entry and exit conditions hold on each day of one ticker's bars.
+
+Day t only ever reads bars[0..t]. A condition with a None value is false.
+crosses_above on day t: yesterday left <= right and today left > right (crosses_below mirrors it).
+So touching the line is not a cross, and going from equal to above is one. Same as verify/Agentum.
+Indicators are computed on close.
+"""
+import datetime
+from decimal import Decimal
+from fractions import Fraction
+from typing import Mapping, Sequence
+
+from market.base import BadDataError, Bar, check_bar
+from strategy.indicators import BY_NAME
+from strategy.spec import (FIELDS, Comparison, FieldRef, Group, Indicator, MaxHoldingDays,
+                           StopLossPct, StrategySpec, Value)
+
+Number = Decimal | int | Fraction
+
+
+class BarError(ValueError):
+    pass
+
+
+def _exact(x, what: str) -> Fraction:
+    # Floats are refused: prices arrive as Decimal from PriceProvider.
+    if isinstance(x, bool) or not isinstance(x, (Decimal, int, Fraction)):
+        raise BarError(f"{what} must be a Decimal or whole number.")
+    if isinstance(x, Decimal) and not x.is_finite():
+        raise BarError(f"{what} must be finite.")
+    if x <= 0:
+        raise BarError(f"{what} must be positive.")
+    return Fraction(x)
+
+
+class Columns:
+    """Checked bars as exact columns, with indicator results cached per (name, period)."""
+
+    def __init__(self, bars: Sequence[Bar]):
+        self.dates = []
+        for i, b in enumerate(bars):
+            if not isinstance(b, Bar) or type(b.date) is not datetime.date:
+                raise BarError(f"Bar {i} must be a market.Bar with a datetime.date.")
+            if not all(type(getattr(b, f)) is Decimal for f in FIELDS[:4]) or type(b.volume) is not int:
+                raise BarError(f"Bar {i} ({b.date}) prices must be Decimal and volume an int.")
+            try:
+                check_bar("bar", b)  # the one place bar numbers are checked
+            except BadDataError:
+                raise BarError(f"Bar {i} ({b.date}) has bad or inconsistent numbers.") from None
+            if self.dates and b.date <= self.dates[-1]:
+                raise BarError(f"Bar {i} ({b.date}) is not after the previous bar. Bars must be in date order with no duplicates.")
+            self.dates.append(b.date)
+        self.index = {d: i for i, d in enumerate(self.dates)}
+        self.cols = {f: [Fraction(getattr(b, f)) for b in bars] for f in FIELDS}
+        self._cache = {}
+
+    def indicator(self, name: str, period: int) -> list:
+        key = (name, period)
+        if key not in self._cache:
+            self._cache[key] = BY_NAME[name](self.cols["close"], period)
+        return self._cache[key]
+
+    def at(self, operand, t: int) -> Fraction | None:
+        if t < 0:
+            return None
+        if isinstance(operand, Value):
+            return operand.fraction
+        if isinstance(operand, FieldRef):
+            return self.cols[operand.field][t]
+        assert isinstance(operand, Indicator)
+        return self.indicator(operand.indicator, operand.period)[t]
+
+
+def _lt(a, b) -> bool:
+    return a is not None and b is not None and a < b
+
+
+def _holds(cond, c: Columns, t: int, held: int | None, entry_price: Fraction | None) -> bool:
+    if isinstance(cond, MaxHoldingDays):
+        return held is not None and held >= cond.value
+    if isinstance(cond, StopLossPct):
+        # Equality triggers: close exactly at the stop level sells.
+        return held is not None and c.cols["close"][t] <= entry_price * (1 - Fraction(str(cond.value)) / 100)
+    assert isinstance(cond, Comparison)
+    a, b = c.at(cond.left, t), c.at(cond.right, t)
+    if cond.op == "<":
+        return _lt(a, b)
+    if cond.op == ">":
+        return _lt(b, a)
+    a0, b0 = c.at(cond.left, t - 1), c.at(cond.right, t - 1)
+    if a0 is None or b0 is None:
+        return False
+    if cond.op == "crosses_above":
+        return a0 <= b0 and _lt(b, a)
+    return a0 >= b0 and _lt(a, b)
+
+
+def _group_reason(g: Group, c: Columns, t: int, held=None, entry_price=None) -> tuple | None:
+    """The conditions that make the group hold on day t, or None when it does not hold."""
+    if g.all is not None:
+        return g.all if all(_holds(x, c, t, held, entry_price) for x in g.all) else None
+    return next(((x,) for x in g.any if _holds(x, c, t, held, entry_price)), None)
+
+
+class Signals:
+    """One ticker's bars, checked once. Every indicator is computed once and shared by all days
+    and trades, so a backtest asks for signals day by day without recomputing anything."""
+
+    def __init__(self, spec: StrategySpec, bars: Sequence[Bar]):
+        self.spec = spec
+        self.c = Columns(bars)
+        self.dates, self.index = self.c.dates, self.c.index
+
+    def entry(self, t: int) -> bool:
+        return _group_reason(self.spec.entry, self.c, t) is not None
+
+    def exit_reason(self, t: int, held: int, entry_price: Fraction) -> tuple | None:
+        """The exit conditions that hold on day t for a position held `held` bars, or None."""
+        return _group_reason(self.spec.exit, self.c, t, held, entry_price)
+
+    def rank(self, t: int) -> Fraction | None:
+        r = self.spec.rank_by
+        return None if r is None else self.c.indicator(r.indicator, r.period)[t]
+
+
+def entry_signals(spec: StrategySpec, bars: Sequence[Bar]) -> list[bool]:
+    """True on day t when the entry conditions hold at t's close (fill would be t+1's open)."""
+    s = Signals(spec, bars)
+    return [s.entry(t) for t in range(len(bars))]
+
+
+def exit_signals(spec: StrategySpec, bars: Sequence[Bar], entry_date: datetime.date,
+                 entry_price: Number) -> list[bool]:
+    """For a position bought at entry_price on entry_date's open: True on day t when the exit
+    conditions hold at t's close. Days before entry_date are False. Holding days count bars,
+    so held = 0 on the entry day itself."""
+    s = Signals(spec, bars)
+    price = _exact(entry_price, "entry_price")
+    if entry_date not in s.index:
+        raise BarError("entry_date is not one of the bar dates.")
+    e = s.index[entry_date]
+    return [t >= e and s.exit_reason(t, t - e, price) is not None for t in range(len(bars))]
+
+
+def rank_values(spec: StrategySpec, bars: Sequence[Bar]) -> list[Fraction | None]:
+    """The rank_by indicator on each day, or all None when the spec has no rank_by."""
+    s = Signals(spec, bars)
+    return [s.rank(t) for t in range(len(bars))]
+
+
+def rank_tickers(spec: StrategySpec, values: Mapping[str, Fraction | None]) -> list[str]:
+    """Order candidate tickers for buying. rank_by first (missing values last), then universe order."""
+    order = {t: i for i, t in enumerate(spec.universe)}
+    unknown = [t for t in values if t not in order]
+    if unknown:
+        raise ValueError(f"{len(unknown)} candidate ticker(s) are not in the universe.")
+    if spec.rank_by is None:
+        return sorted(values, key=order.__getitem__)
+    sign = 1 if spec.rank_by.order == "lowest_first" else -1
+    return sorted(values, key=lambda t: (values[t] is None, sign * (values[t] or 0), order[t]))
