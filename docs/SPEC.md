@@ -62,7 +62,7 @@ You ──▶ Orchestrator (Claude Code, interactive)
 ## 3. Product scope
 
 ### 3.1 What a user does
-1. **Signs up** with email and confirms it.
+1. Signs in with Google, Apple or a code sent by email. There are no passwords.
 2. **Describes an idea:** "Buy S&P 500 stocks when they drop hard but are still in an uptrend."
 3. **The Strategist agent works out how to build it.** It asks at most 2 questions if something important is unclear, then writes a **StrategySpec** (section 5).
 4. **Checks the rules in plain English:** "Buy when RSI(14) is below 30 and the price is above its 200-day average." The user can edit them or ask for a change.
