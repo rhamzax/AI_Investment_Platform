@@ -6,6 +6,7 @@ by code from the spec. Nothing an exception says is stored or returned: it goes 
 import logging
 import os
 from decimal import Decimal
+from time import monotonic
 from typing import Annotated
 from uuid import UUID
 
@@ -15,8 +16,8 @@ from postgrest.exceptions import APIError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from agents.llm import _setting, price_for  # _setting: the same model name get_strategist_llm uses
-from agents.strategist import (Answer, Built, Failed, Questions, Unsupported, get_strategist_llm,
-                               run_strategist)
+from agents.strategist import (WORST_CALL_SECONDS, Answer, Built, Failed, Questions, Unsupported,
+                               get_strategist_llm, run_strategist)
 from auth import CurrentUser, get_current_user
 from db.client import get_client
 from limits import quota
@@ -30,6 +31,11 @@ MAX_SAVED_STRATEGIES = 25
 PAUSED_MESSAGE = "New ideas are paused until tomorrow"
 CRASH_MESSAGE = "Something went wrong, try again"
 STALE_RULES_MESSAGE = "The rules changed while we worked. Try the change again."
+FULL_MESSAGE = f"You have {MAX_SAVED_STRATEGIES} saved strategies. Delete one to add another."
+SLOW_MESSAGE = "That took too long, try again"
+# The whole job must end before the 5-minute stale rule (limits/quota.py), so it stops starting model calls
+# once one more call, at its slowest, could pass this. 3 tries x 60 s = 180 s, so the deadline is a second guard.
+RUN_SECONDS = 240
 
 
 class IdeaIn(BaseModel):
@@ -44,6 +50,10 @@ class AnswersIn(BaseModel):
 
 
 class _Paused(Exception):
+    """A quota or the deadline said no. The text is what the user sees (empty means the daily pause)."""
+
+
+class _Full(Exception):
     pass
 
 
@@ -58,8 +68,11 @@ def reserve_cents() -> Decimal:
     return Decimal(5)
 
 
-def _update(run_id: str, user_id: str, fields: dict) -> None:
-    get_client().table("agent_runs").update(fields).eq("id", run_id).eq("user_id", user_id).execute()
+def _update(run_id: str, user_id: str, fields: dict) -> bool:
+    """Writes only while the row is `running`: a row the stale rule or the restart sweep closed stays closed.
+    False means nothing was written."""
+    return bool(get_client().table("agent_runs").update(fields).eq("id", run_id).eq("user_id", user_id)
+                .eq("status", "running").execute().data)
 
 
 def start_run(user_id: str, kind: str, idea: str, tasks: BackgroundTasks,
@@ -125,8 +138,9 @@ def submit_answers(run_id: UUID, body: AnswersIn, tasks: BackgroundTasks,
 
 def _in_sample(m: dict) -> dict:
     """Stored fractions (0.184) back to the percent numbers the Strategist takes."""
-    pct = lambda x: Decimal(str(x)) * 100
-    return {"return_pct": pct(m["total_return"]), "max_drawdown_pct": pct(m["max_drawdown"]),
+    pct = lambda x: None if x is None else Decimal(str(x)) * 100
+    # Drawdown is stored negative, the Strategist takes it positive like the backtester returns it.
+    return {"return_pct": pct(m["total_return"]), "max_drawdown_pct": abs(pct(m["max_drawdown"])),
             "trades": m["trades"], "win_rate_pct": pct(m["win_rate"]), "sharpe": m["sharpe"]}
 
 
@@ -143,7 +157,7 @@ def _change_context(user_id: str, strategy_id: str, base_version: int):
 def _settle(user_id: str, usage) -> Decimal:
     """One reservation was held per model call. Give back what each call did not use; return the real cost."""
     reserve, price = reserve_cents(), price_for(_setting("strategist")[1])
-    cost = back = Decimal(0)
+    cost = back = over = Decimal(0)
     for u in usage:
         if u.input_tokens is None or u.output_tokens is None:
             actual = reserve  # unknown tokens: keep the whole reservation
@@ -151,8 +165,11 @@ def _settle(user_id: str, usage) -> Decimal:
             actual = (u.input_tokens * price.input_per_mtok + u.output_tokens * price.output_per_mtok) / 10_000
         cost += actual
         back += max(reserve - actual, Decimal(0))
+        over += max(actual - reserve, Decimal(0))
     if back > 0:
         quota.refund(user_id, None, back)
+    if over > 0:
+        quota.charge(over)  # the money is already spent, so it counts even past the daily cap
     return cost
 
 
@@ -168,6 +185,9 @@ def _save(run: dict, user_id: str, built: Built) -> str | None:
             return None
         number, source = rows[0]["version"] + 1, "change"
     else:
+        # The cap is checked again here: the check at the start was minutes ago.
+        if len(db.table("strategies").select("id").eq("user_id", user_id).execute().data) >= MAX_SAVED_STRATEGIES:
+            raise _Full()
         strategy_id = created = db.table("strategies").insert({"user_id": user_id, "name": built.spec.name}) \
             .execute().data[0]["id"]
     try:
@@ -186,6 +206,14 @@ def _save(run: dict, user_id: str, built: Built) -> str | None:
         raise
 
 
+def _unsave(run: dict, user_id: str, version_id: str) -> None:
+    db = get_client()
+    rows = db.table("strategy_versions").select("strategy_id").eq("id", version_id).eq("user_id", user_id).execute().data
+    db.table("strategy_versions").delete().eq("id", version_id).eq("user_id", user_id).execute()
+    if rows and not run["strategy_id"]:  # this run made the strategy, so it goes too
+        db.table("strategies").delete().eq("id", rows[0]["strategy_id"]).eq("user_id", user_id).execute()
+
+
 def _run(run_id: str, user_id: str) -> None:
     run = get_client().table("agent_runs").select("*").eq("id", run_id).eq("user_id", user_id).execute().data[0]
     answers = None
@@ -196,8 +224,11 @@ def _run(run_id: str, user_id: str) -> None:
         current, in_sample = _change_context(user_id, run["strategy_id"], run["base_version"])
 
     held = [answers is None]  # the first call of a new run was reserved by the POST
+    deadline = monotonic() + RUN_SECONDS
 
     def before_call():
+        if monotonic() + WORST_CALL_SECONDS > deadline:
+            raise _Paused(SLOW_MESSAGE)
         if held[0]:
             held[0] = False
         elif quota.take(user_id, None, 0, reserve_cents()) != "ok":
@@ -208,19 +239,27 @@ def _run(run_id: str, user_id: str) -> None:
                                 in_sample=in_sample, before_call=before_call)
         usage, tries, outcome = result.usage, result.tries, result.outcome
     except _Paused as e:
-        usage, tries, outcome = getattr(e, "usage", ()), len(getattr(e, "usage", ())), Failed("model_error", PAUSED_MESSAGE)
+        usage, tries, outcome = getattr(e, "usage", ()), len(getattr(e, "usage", ())), \
+            Failed("model_error", str(e) or PAUSED_MESSAGE)
     cost = Decimal(str(run["cost_cents"])) + _settle(user_id, usage)
     fields = {"tries": run["tries"] + tries, "cost_cents": str(cost), "step": None}
     if isinstance(outcome, Questions):
         fields |= {"status": "needs_answer", "questions": list(outcome.questions)}
     elif isinstance(outcome, Built):
-        _update(run_id, user_id, {"step": "checking"})
-        version_id = _save(run, user_id, outcome)
+        if not _update(run_id, user_id, {"step": "checking"}):
+            return  # the row was closed meanwhile (stale rule, restart): save nothing, write nothing
+        error = STALE_RULES_MESSAGE
+        try:
+            version_id = _save(run, user_id, outcome)
+        except _Full:
+            version_id, error = None, FULL_MESSAGE
         if version_id:
             fields |= {"status": "done", "strategy_version_id": version_id}
-        else:
-            quota.refund(user_id, "strategist")
-            fields |= {"status": "failed", "error": STALE_RULES_MESSAGE}
+            if not _update(run_id, user_id, fields):  # closed between the check and now: take the strategy back
+                _unsave(run, user_id, version_id)
+            return
+        quota.refund(user_id, "strategist")
+        fields |= {"status": "failed", "error": error}
     elif isinstance(outcome, Unsupported):
         fields |= {"status": "failed", "error": f"We can't test that yet: {outcome.missing}"}
     else:

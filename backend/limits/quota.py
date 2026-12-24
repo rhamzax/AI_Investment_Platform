@@ -38,6 +38,11 @@ def refund(user_id: str, kind: str | None, cents: Decimal = Decimal(0)) -> None:
     get_client().rpc("refund_quota", {"p_user": user_id, "p_kind": kind, "p_cents": str(cents)}).execute()
 
 
+def charge(cents: Decimal) -> None:
+    """Add spend that already happened, even past the daily cap."""
+    get_client().rpc("charge_quota", {"p_cents": str(cents)}).execute()
+
+
 def insert_running(table: str, row: dict, user_id: str, stale_update: dict) -> str:
     """Insert a running job. A second one raises JobRunning(id of the first), unless the first is older
     than 5 minutes: that one is marked failed with `stale_update` and the insert is tried again."""

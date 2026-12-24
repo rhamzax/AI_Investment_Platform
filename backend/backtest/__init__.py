@@ -47,6 +47,7 @@ class Trade:
     sell_price: Decimal
     profit: Decimal
     condition: str
+    return_pct: Decimal  # sell price over buy price (slippage included), in percent
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,7 @@ class BacktestResult:
     trades: tuple[Trade, ...]
     warnings: tuple[str, ...]
     vs_spy_points: Decimal  # whole run, start to end
+    spy_return_pct: Decimal  # SPY over the whole run, start to end
 
 
 def _round(x: Fraction, places: int) -> Decimal:
@@ -125,7 +127,8 @@ def _describe(cond) -> str:
 
 def _trade(c: ClosedPosition) -> Trade:
     return Trade(c.ticker, c.buy_date, c.shares, _round(c.buy_price, 4), c.sell_date, _round(c.sell_price, 4),
-                 _round(c.shares * (c.sell_price - c.buy_price), 2), " and ".join(map(_describe, c.reason)))
+                 _round(c.shares * (c.sell_price - c.buy_price), 2), " and ".join(map(_describe, c.reason)),
+                 _round((c.sell_price / c.buy_price - 1) * 100, 2))
 
 
 def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Sequence[Bar],
@@ -171,4 +174,4 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
     warnings = (("too_few_trades",) if len(closed) < MIN_TRADES else ()) + \
                (("open_positions",) if account.positions else ())
     return BacktestResult(in_sample, held_out, split, curve, tuple(map(_trade, closed)), warnings,
-                          _vs_spy(START_CASH, values, START_CASH, spy_values))
+                          _vs_spy(START_CASH, values, START_CASH, spy_values), _return_pct(START_CASH, spy_values))

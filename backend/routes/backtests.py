@@ -104,29 +104,28 @@ def _get_bars(ticker: str, start: date, end: date):
     return bars
 
 
-def _frac(pct: Decimal | None) -> float:
-    return float(pct / 100) if pct is not None else 0.0
+def _frac(pct: Decimal) -> float:
+    return float(pct / 100)
 
 
 def _metrics(p: PeriodResult) -> dict:
-    # Fractions (0.184 = 18.4%), vs_spy_points in points. None (no trades, flat curve) is stored as 0.
+    # Fractions (0.184 = 18.4%), vs_spy_points in points. No trades or a flat curve gives None, stored as null, never 0.
     return {"total_return": _frac(p.return_pct), "spy_return": _frac(p.spy.return_pct),
             "vs_spy_points": float(p.vs_spy_points), "max_drawdown": -abs(_frac(p.max_drawdown_pct)),
-            "trades": p.trades, "win_rate": _frac(p.win_rate_pct),
-            "sharpe": float(p.sharpe) if p.sharpe is not None else 0.0}
+            "trades": p.trades, "win_rate": None if p.win_rate_pct is None else _frac(p.win_rate_pct),
+            "sharpe": None if p.sharpe is None else float(p.sharpe)}
 
 
 def results_row(r: BacktestResult) -> dict:
-    spy_total = (1 + r.in_sample.spy.return_pct / 100) * (1 + r.held_out.spy.return_pct / 100) - 1
     return {
         "status": "done", "error": None,
         "start_date": r.in_sample.start.isoformat(), "split_date": r.split_date.isoformat(),
         "end_date": r.held_out.end.isoformat(),
         "in_sample": _metrics(r.in_sample), "held_out": _metrics(r.held_out),
-        "spy": {"total_return": float(spy_total)},
+        "spy": {"total_return": _frac(r.spy_return_pct)},
         "curve": [{"date": d.isoformat(), "strategy": float(s), "spy": float(y)} for d, s, y in r.curve],
         "trades": [{"ticker": t.ticker, "entry_date": t.buy_date.isoformat(), "exit_date": t.sell_date.isoformat(),
-                    "return": float(t.sell_price / t.buy_price - 1), "reason": t.condition} for t in r.trades],
+                    "return": _frac(t.return_pct), "reason": t.condition} for t in r.trades],
         "warnings": [WARNING_TEXT.get(w, "Check this result carefully.") for w in r.warnings],
         "finished_at": quota.now_utc().isoformat(),
     }
