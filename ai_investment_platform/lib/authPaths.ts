@@ -12,27 +12,16 @@ export function isAuthPath(pathname: string): boolean {
   );
 }
 
-// Only a path on this site. Rejects "//host", backslashes, control characters
-// (browsers strip tabs and newlines, so "/\t/host" would become "//host") and
-// full URLs.
-// Also "/" for auth pages and removed pages, however written: query strings,
-// "/login/", "/%6cogin", "/a/../login".
-const SAFE = /^\/(?![/\\])[^\\\u0000-\u001f\u007f]*$/;
+// Where to go after sign-in: a path on this site that is not a sign-in page.
+// The path is resolved first, then checked, and the checked value is what is
+// returned, so the browser can never read it differently. Plain characters only:
+// any % in the path is refused, which rules out every encoded trick.
 export function safeNext(next: string | null, fallback = "/"): string {
-  if (!next || !SAFE.test(next)) return fallback;
-  let p = next;
-  try {
-    for (let i = 0; i < 4; i++) {
-      const d = decodeURIComponent(p);
-      if (d === p) break;
-      p = d;
-    }
-  } catch {
-    return fallback;
-  }
-  if (!SAFE.test(p)) return fallback;
-  const path = new URL(p, "http://x").pathname.replace(/\/+$/, "") || "/";
-  // "/a/..//host" resolves to "//host", which leaves the site as a relative redirect.
-  if (!SAFE.test(path)) return fallback;
-  return isAuthPath(path) || LEGACY_AUTH_PAGES.includes(path) ? fallback : next;
+  const base = "http://site.invalid";
+  if (!next?.startsWith("/") || !URL.canParse(next, base)) return fallback;
+  const url = new URL(next, base);
+  const path = url.pathname.replace(/\/$/, "");
+  if (url.origin !== base || !/^(\/[\w.~-]+)*$/.test(path)) return fallback;
+  if (isAuthPath(path) || LEGACY_AUTH_PAGES.includes(path)) return fallback;
+  return url.pathname + url.search + url.hash;
 }

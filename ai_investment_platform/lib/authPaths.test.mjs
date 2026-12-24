@@ -12,12 +12,13 @@ test("safeNext sends anything off-site or on a sign-in page to /", () => {
     "/a/..//evil.com", "/.//evil.com", "/a/%2e%2e//evil.com",
     "/login", "/login/", "/login#x", "/login?next=%2Flogin", "/%6cogin", "/%256cogin",
     "/a/../login", "/%2e%2e/login", "/auth", "/auth/confirm?code=x",
+    "/x%3F/..//evil.com", "/x%23/..//evil.com", "/x%3F/../login", "/a//evil.com", "/login//",
     "/signup?x=1", "/reset-password", "/update-password/",
   ]) assert.equal(safeNext(next), "/", String(next));
 });
 
 test("safeNext keeps ordinary paths unchanged", () => {
-  for (const next of ["/", "/explore", "/ticker/ABC?tab=1&x=a%20b", "/loginhelp", "/a?u=/login"])
+  for (const next of ["/", "/explore", "/ticker/ABC?tab=1&x=a%20b", "/loginhelp", "/a?u=/login", "/ticker/BRK.B", "/strategies/1f0c-22/v/3"])
     assert.equal(safeNext(next), next);
 });
 
