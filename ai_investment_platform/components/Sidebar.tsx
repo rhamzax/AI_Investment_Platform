@@ -15,7 +15,7 @@ export function Sidebar() {
     <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-line px-4 py-6">
       <Link href="/" className="flex items-center gap-2 px-2">
         <span className="h-2 w-2 rounded-full bg-accent" />
-        <span className="text-sm font-semibold tracking-tight">Thesis Arena</span>
+        <span className="text-sm font-semibold tracking-tight">Agentum</span>
       </Link>
 
       <nav className="mt-8 flex flex-col gap-1">

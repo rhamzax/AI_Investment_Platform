@@ -13,7 +13,7 @@ from ingestion.validate import resolve_ticker
 
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="Thesis Arena")
+app = FastAPI(title="Agentum")
 
 # Single-user demo — tighten this before onboarding real users.
 app.add_middleware(

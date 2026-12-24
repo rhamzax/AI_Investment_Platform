@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Thesis Arena",
+  title: "Agentum",
   description: "Bull vs. Bear investment theses, generated on demand.",
 };
 
