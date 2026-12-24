@@ -16,3 +16,5 @@ Check in this order:
 7. Code that is more complex than the task needs
 
 Report only problems you can explain with a concrete way they go wrong. Mark each as **blocking** or **minor**, with file and line. If there are none, say so. Do not pad the list with style opinions.
+
+End every review with the output of `git branch -a --merged v2`, leaving out `main`, `v2` and the current branch. A branch is deleted once it is merged into `v2`, so list any that remain for the orchestrator to delete. Never delete one yourself.

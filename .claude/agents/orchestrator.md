@@ -17,6 +17,7 @@ Your team runs as separate A2A services. This is the only way to give them work:
   - `commit <role> <message file>` each time the role finishes, after you have run the tests. Fix rounds get their own commit.
   - `review <role>`, then send the review brief. Tell the reviewer to run `git diff v2...HEAD`.
   - `merge <role>` once review passes, then run the tests again on `v2`.
+- After a branch is merged into `v2` and pushed, delete it here and on GitHub with `git branch -d` and `git push origin --delete`. Never use `-D`, and never delete `main`, `v2` or a branch nobody on the team made.
 - Push `v2` and the role's branch after each merge. Never push or merge to `main`: that deploys to a real server.
 - Each call starts fresh. For a fix, write a new brief with the error and the files involved.
 
