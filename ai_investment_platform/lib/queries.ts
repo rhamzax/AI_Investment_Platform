@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { ImproveRoundRow, ImproveRunRow } from "@/lib/improve";
 import type {
   AgentRunRow,
   BacktestRow,
@@ -165,6 +166,43 @@ export async function fetchResult(
     versionCount: detail.versions.length,
     backtest: byId ?? found.backtest,
   };
+}
+
+// ---- The improving agent (M1-28). The tables may not exist yet: callers wrap these in read().
+export async function fetchImproveRun(db: SupabaseClient, strategyId: string, runId: string) {
+  const { data, error } = await db.from("improve_runs").select("*").eq("id", runId).eq("strategy_id", strategyId).maybeSingle();
+  if (error && error.code !== "22P02") fail(error); // 22P02: a bad uuid in the address is just not found
+  return (data as ImproveRunRow | null) ?? null;
+}
+
+export async function fetchImproveRounds(db: SupabaseClient, runId: string) {
+  const { data, error } = await db.from("improve_rounds").select("*").eq("run_id", runId).order("n");
+  if (error) fail(error);
+  return (data ?? []) as ImproveRoundRow[];
+}
+
+// Everything the "Improve this strategy" section needs for one strategy.
+export async function fetchImproveOverview(db: SupabaseClient, strategyId: string) {
+  const [runs, keep] = await Promise.all([
+    db.from("improve_runs").select("*").eq("strategy_id", strategyId).order("created_at", { ascending: false }).limit(10),
+    db.from("improve_keep").select("id").eq("strategy_id", strategyId).eq("enabled", true).maybeSingle(),
+  ]);
+  if (runs.error) fail(runs.error);
+  if (keep.error) fail(keep.error);
+  const list = (runs.data ?? []) as ImproveRunRow[];
+  return {
+    runs: list,
+    keepId: (keep.data?.id as string | undefined) ?? null,
+    // The newest run counted every version tried across all loops on this strategy.
+    tried: list.find((r) => r.tried_total != null)?.tried_total ?? 0,
+  };
+}
+
+// One run in progress, for the line on Home and Strategies.
+export async function fetchRunningImprove(db: SupabaseClient) {
+  const { data, error } = await db.from("improve_runs").select("id, strategy_id").eq("status", "running").maybeSingle();
+  if (error) fail(error);
+  return (data as { id: string; strategy_id: string } | null) ?? null;
 }
 
 export async function fetchDailyPrices(

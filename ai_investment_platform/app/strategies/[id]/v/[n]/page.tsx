@@ -7,6 +7,7 @@ import { RunningChart } from "@/components/RunningChart";
 import { ResultBody } from "@/components/ResultBody";
 import { RunTestButton } from "@/components/RunTestButton";
 import { Disclaimer } from "@/components/Disclaimer";
+import { ImproveSection } from "@/components/ImproveSection";
 import { NotSetUp } from "@/components/NotSetUp";
 import { Chip, StatusChip } from "@/components/StrategyBits";
 import { isCore } from "@/lib/coreSpec";
@@ -79,8 +80,10 @@ export default async function ResultPage({
           <RunTestButton versionId={v.id} strategyId={strategy.id} version={v.version} label="Run the test again" />
         </section>
       ) : (
-        <div className="fade-in">
+        <div className="fade-in grid gap-12">
           <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} strategyId={strategy.id} core={isCore(v.spec)} />
+          {/* Core Position has no rules to change, so only rules versions can be improved. */}
+          {isCore(v.spec) ? null : <ImproveSection strategyId={strategy.id} version={v.version} />}
         </div>
       )}
     </div>

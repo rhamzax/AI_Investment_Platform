@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { APP_PRIMARY } from "@/components/AuthCard";
+import { ImproveBanner } from "@/components/ImproveSection";
 import { NotSetUp } from "@/components/NotSetUp";
 import { StrategiesSection } from "@/components/StrategiesSection";
 import { fetchStrategies, read } from "@/lib/queries";
@@ -20,6 +21,7 @@ export default async function StrategiesPage() {
           New test
         </Link>
       </div>
+      <ImproveBanner />
       {loaded.ready ? <StrategiesSection rows={loaded.data} headingId="list" hideHeading /> : <NotSetUp />}
     </div>
   );
