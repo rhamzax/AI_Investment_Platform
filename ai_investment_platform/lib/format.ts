@@ -26,5 +26,9 @@ export function tone(fraction: number): string {
 
 export const plainPct = (fraction: number) => `${(fraction * 100).toFixed(0)}%`;
 
+// Null means the backtester did not give a number: show a dash, never 0.
+export const NONE = "–";
+export const orNone = (value: number | null | undefined, f: (n: number) => string) => (value == null ? NONE : f(value));
+
 const DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-export const day = (iso: string) => DATE.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+export const day = (iso: string | null) => (iso ? DATE.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : NONE);

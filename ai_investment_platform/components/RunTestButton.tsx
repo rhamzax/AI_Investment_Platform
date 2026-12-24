@@ -11,13 +11,11 @@ export function RunTestButton({
   versionId,
   strategyId,
   version,
-  sample,
   label = "Run the test",
 }: {
   versionId: string;
   strategyId: string;
   version: number;
-  sample: boolean;
   label?: string;
 }) {
   const router = useRouter();
@@ -28,10 +26,6 @@ export function RunTestButton({
     setError("");
     setSending(true);
     const open = (id: string) => router.push(`/strategies/${strategyId}/v/${version}?test=${encodeURIComponent(id)}`);
-    if (sample) {
-      router.push(`/strategies/${strategyId}/v/${version}`);
-      return;
-    }
     try {
       const { status, data } = await postJson("/backtests", { strategy_version_id: versionId });
       // A double click or a second tab gets 409 plus the running test's id: open that one.

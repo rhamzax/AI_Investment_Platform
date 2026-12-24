@@ -1,7 +1,5 @@
 import Link from "next/link";
 
-import { Chip } from "@/components/StrategyBits";
-
 export const metadata = { title: "What Verified means · Agentum" };
 
 const H2 = "text-sm font-semibold uppercase tracking-wide text-ink-secondary";
@@ -18,7 +16,10 @@ export default function VerifiedPage() {
       <div className="grid justify-items-start gap-3">
         <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">What Verified means</h1>
         <p className="rounded-2xl bg-warning px-4 py-3 font-semibold text-warning-ink" role="note">
-          Nothing is verified yet. No strategy has the Verified badge today.
+          No strategy has been verified yet.
+        </p>
+        <p className="max-w-xl text-ink-secondary">
+          Below is what the check covers, so you know what the badge will mean when a result has it.
         </p>
       </div>
 
@@ -27,10 +28,6 @@ export default function VerifiedPage() {
           <h2 id="means" className="sr-only">
             The meaning
           </h2>
-          <p className="flex flex-wrap items-center gap-2">
-            <Chip>✓ Verified</Chip>
-            <span className="text-sm text-ink-secondary">Example only. This badge is shown here to explain it.</span>
-          </p>
           <p className="text-2xl font-semibold leading-snug">
             Verified means this test followed the rules and could not see the future. It never means the strategy will make money.
           </p>
@@ -61,25 +58,14 @@ export default function VerifiedPage() {
           </ul>
         </section>
 
-        <section className="grid gap-3" aria-labelledby="unverified">
+        <section className="grid gap-2" aria-labelledby="unverified">
           <h2 id="unverified" className={H2}>
             Results without the badge
           </h2>
-          <div className="grid gap-2 rounded-2xl bg-card p-5">
-            <Chip>Not checked yet</Chip>
-            <p>
-              The checker doesn’t cover everything a strategy can use yet. Such a result has no badge. Its numbers still come from the
-              same backtester as every other result.
-            </p>
-          </div>
-          <div className="grid gap-2 rounded-2xl bg-critical-surface p-5">
-            <p className="font-semibold">Not verified: our two checks disagreed</p>
-            <p>
-              That would be a bug on our side, not a problem with your idea. The page would say how many orders differed, and the
-              numbers should be treated with care.
-            </p>
-          </div>
-          <p className="text-sm text-ink-secondary">These two boxes are examples of wording. They show no results.</p>
+          <p className="text-ink-secondary">
+            The checker doesn’t cover everything a strategy can use yet. A result it can’t check has no badge. Its numbers still
+            come from the same backtester as every other result.
+          </p>
         </section>
 
         <section className="grid gap-2" aria-labelledby="how">

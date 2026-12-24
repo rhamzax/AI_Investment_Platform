@@ -3,55 +3,58 @@ import { notFound } from "next/navigation";
 
 import { AnswersForm } from "@/components/AnswersForm";
 import { PRIMARY_BTN, SECONDARY_BTN } from "@/components/AuthCard";
-import { SampleBuild, StepList, WorkingOnIt } from "@/components/BuildProgress";
-import { IdeaForm, type Blocked } from "@/components/IdeaForm";
+import { StepList, stepNumber, WorkingOnIt } from "@/components/BuildProgress";
+import { Disclaimer } from "@/components/Disclaimer";
+import { IdeaForm } from "@/components/IdeaForm";
+import { NextSteps } from "@/components/NextSteps";
+import { NotSetUp } from "@/components/NotSetUp";
 import { Poller, SlowNotice } from "@/components/Poller";
 import { Rules } from "@/components/Rules";
 import { RunTestButton } from "@/components/RunTestButton";
-import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
-import { fetchAgentRun, fetchVersionById, SAMPLES_ON } from "@/lib/queries";
+import { fetchAgentRun, fetchVersionById, read } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const H1 ="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-6xl";
+const H1 = "text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-6xl";
 
 export default async function NewPage({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  if (!SAMPLES_ON) notFound(); // until the backend is ready
-  const { run: runId, sample } = await searchParams;
+  const { run: runId } = await searchParams;
   const supabase = await createClient();
 
   // The run id is in the address, so a reload comes back to the same state.
-  const run = typeof runId === "string" ? await fetchAgentRun(supabase, runId) : null;
-  if (typeof runId === "string" && !run) notFound();
-  const version = run?.status === "done" && run.strategy_version_id ? await fetchVersionById(supabase, run.strategy_version_id) : null;
-  // ?sample=limit and ?sample=paused show the two banners that really come from a failed POST.
-  const blocked: Blocked = sample === "limit" || sample === "paused" ? sample : null;
+  const loaded = await read(async () => {
+    const run = typeof runId === "string" ? await fetchAgentRun(supabase, runId) : null;
+    const version =
+      run?.status === "done" && run.strategy_version_id ? await fetchVersionById(supabase, run.strategy_version_id) : null;
+    return { run, version };
+  });
+  if (loaded.ready && typeof runId === "string" && !loaded.data.run) notFound();
+  const run = loaded.ready ? loaded.data.run : null;
+  const version = loaded.ready ? loaded.data.version : null;
 
   let body: React.ReactNode;
   let title = "What do you want to test?";
+  let aside: React.ReactNode = null;
+  let wide = false;
 
-  if (!run) {
-    body = <IdeaForm blocked={blocked} sample={SAMPLES_ON} />;
+  if (!loaded.ready) {
+    body = <NotSetUp />;
+  } else if (!run) {
+    body = <IdeaForm />;
+    aside = <NextSteps />;
   } else if (run.status === "running") {
     title = "The Strategist is working";
-    // The sample run plays through the steps on a timer, so the animation can be watched. Real rows follow `step` only.
-    const demo = run.id === "sample-working" && SAMPLES_ON;
-    const demoRules = demo ? (await fetchVersionById(supabase, "sample-a-v3"))?.rules_text : null;
-    body = demo && demoRules ? (
-      <SampleBuild rulesText={demoRules} />
-    ) : (
+    // Only the row's own step is shown. A run that has not said which step it is on shows no step as done.
+    const step = stepNumber(run.step);
+    body = (
       <section className="grid gap-5">
         <Poller active />
-        {run.step ? (
-          <StepList step={run.step} />
-        ) : (
-          <WorkingOnIt>Turning your idea into rules.</WorkingOnIt>
-        )}
+        {step ? <StepList step={step} /> : <WorkingOnIt>Turning your idea into rules.</WorkingOnIt>}
         <p className="text-ink-secondary">
           This is try {run.tries} of 3. You can leave this page and it keeps going.
         </p>
@@ -60,9 +63,7 @@ export default async function NewPage({
     );
   } else if (run.status === "needs_answer") {
     title = "A question first";
-    body = (
-      <AnswersForm runId={run.id} questions={(run.questions ?? []).slice(0, 2)} options={run.options ?? []} sample={SAMPLES_ON} />
-    );
+    body = <AnswersForm runId={run.id} questions={(run.questions ?? []).slice(0, 2)} options={run.options ?? []} />;
   } else if (run.status === "failed") {
     title = "We couldn’t build this one";
     body = (
@@ -86,7 +87,6 @@ export default async function NewPage({
     );
   } else if (run.unsupported) {
     title = "Part of this we can’t do yet";
-    // The feature request from section 5 is left out on purpose.
     body = (
       <section className="grid gap-5">
         <div className="rounded-2xl bg-card p-5">
@@ -108,14 +108,17 @@ export default async function NewPage({
     );
   } else if (version) {
     title = "Here are the rules";
+    wide = true;
     body = (
-      <section className="grid gap-6">
-        <p className="text-ink-secondary">Check they match what you meant. You can change any of them.</p>
-        <div className="rounded-2xl bg-card p-5 min-[900px]:p-8">
-          <Rules text={version.rules_text} reveal />
+      <section className="grid items-start gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] min-[1100px]:gap-12">
+        <div className="grid gap-4">
+          <p className="text-ink-secondary">Check they match what you meant. You can change any of them.</p>
+          <div className="rounded-2xl bg-card p-5 min-[900px]:p-8">
+            <Rules text={version.rules_text} reveal wide />
+          </div>
         </div>
         <div className="grid gap-3">
-          <RunTestButton versionId={version.id} strategyId={version.strategy_id} version={version.version} sample={SAMPLES_ON} label="Run backtest" />
+          <RunTestButton versionId={version.id} strategyId={version.strategy_id} version={version.version} label="Run backtest" />
           <p className="text-sm text-ink-secondary">
             Runs exactly these rules on past prices and compares them with SPY, holding back the last part of the dates.
           </p>
@@ -138,20 +141,20 @@ export default async function NewPage({
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-6 px-5 py-6 min-[900px]:px-10">
-      <div className="grid justify-items-start gap-3">
-        {SAMPLES_ON ? <SampleLabel /> : null}
-        <h1 className={H1}>{title}</h1>
-      </div>
-      <div className="grid max-w-xl gap-6">
-        {run ? (
-          <blockquote className="border-s-4 border-line ps-4 text-lg">
-            {/* the idea is user text: plain text only */}
-            {run.idea}
-          </blockquote>
-        ) : null}
-        {body}
-        <Disclaimer />
+    <div className="mx-auto grid w-full max-w-[2200px] gap-6 px-5 py-6 min-[900px]:px-10">
+      <h1 className={H1}>{title}</h1>
+      <div className={`grid items-start gap-8 ${aside ? "min-[1200px]:grid-cols-2 min-[1200px]:gap-16" : ""}`}>
+        <div className={`grid gap-6 ${wide ? "" : "max-w-xl"}`}>
+          {run ? (
+            <blockquote className="border-s-4 border-line ps-4 text-lg">
+              {/* the idea is user text: plain text only */}
+              {run.idea}
+            </blockquote>
+          ) : null}
+          {body}
+          <Disclaimer />
+        </div>
+        {aside}
       </div>
     </div>
   );

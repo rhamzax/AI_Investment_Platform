@@ -3,74 +3,137 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AgentRunRow,
   BacktestRow,
-  PaperRow,
   ResultData,
   UsageRow,
   StrategyDetail,
+  StrategyRow,
   StrategySummary,
   StrategyVersionRow,
 } from "@/lib/m1Types";
 import type { DailyPrice, Memo, Position, Thesis } from "@/lib/types";
 
-// ---- M1 reads. The tables and routes do not exist yet, so these return SAMPLE rows in development
-// and nothing in production (the pages then show Not found). To make them real, replace the body of
-// each function below with a Supabase read, then delete `samples` and SAMPLES_ON. Nothing else changes.
-export const SAMPLES_ON = process.env.NODE_ENV !== "production";
+// ---- M1 reads: the signed-in user's own rows. The database (RLS) returns only those rows.
+// PostgREST says PGRST205 and Postgres says 42P01 when a table is not there yet.
+class NotSetUpError extends Error {}
+type DbError = { code?: string; message: string };
+const unset = (e: DbError) => e.code === "PGRST205" || e.code === "42P01";
 
-async function samples(db: SupabaseClient) {
-  void db; // the real reads use it
-  // The literal check lets the build drop the dynamic import, so sample rows never ship to production.
-  if (process.env.NODE_ENV === "production") return null;
-  return import("@/lib/sampleRows");
+function fail(e: DbError): never {
+  throw unset(e) ? new NotSetUpError() : new Error(e.message);
 }
 
-const newest = (rows: BacktestRow[]) =>
-  [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+export type Setup<T> = { ready: true; data: T } | { ready: false };
 
+// Pages wrap each read in this. A missing table gives `ready: false`, which they show as one plain message.
+export async function read<T>(load: () => Promise<T>): Promise<Setup<T>> {
+  try {
+    return { ready: true, data: await load() };
+  } catch (e) {
+    if (e instanceof NotSetUpError) return { ready: false };
+    throw e;
+  }
+}
+
+export const NOT_SET_UP_MESSAGE = "Saving strategies isn't set up yet";
+
+// Rows come back newest first, so the first match is the newest test of that version.
+function newestByVersion(tests: BacktestRow[]) {
+  const map = new Map<string, BacktestRow>();
+  for (const t of tests) if (!map.has(t.strategy_version_id)) map.set(t.strategy_version_id, t);
+  return map;
+}
+
+// A bad id in the address is not a server error: it is just not found.
 export async function fetchAgentRun(db: SupabaseClient, id: string): Promise<AgentRunRow | null> {
-  const s = await samples(db);
-  return s?.sampleRuns().find((r) => r.id === id) ?? null;
+  const { data, error } = await db.from("agent_runs").select("*").eq("id", id).maybeSingle();
+  if (error && unset(error)) fail(error);
+  return (data as AgentRunRow | null) ?? null;
 }
 
 export async function fetchVersionById(db: SupabaseClient, id: string): Promise<StrategyVersionRow | null> {
-  const s = await samples(db);
-  return s?.SAMPLE_VERSIONS.find((v) => v.id === id) ?? null;
+  const { data, error } = await db.from("strategy_versions").select("*").eq("id", id).maybeSingle();
+  if (error && unset(error)) fail(error);
+  return (data as StrategyVersionRow | null) ?? null;
 }
 
-// Usage and paper accounts have no tables yet: sample rows in development, null in production.
-export async function fetchUsage(db: SupabaseClient): Promise<UsageRow | null> {
-  return (await samples(db))?.SAMPLE_USAGE ?? null;
-}
-
-export async function fetchPaper(db: SupabaseClient, id: string): Promise<PaperRow | null> {
-  return (await samples(db))?.SAMPLE_PAPER.find((p) => p.id === id) ?? null;
+// Today is the UTC day, as in the `usage` table. Limits are the ones in M1-4 (10 ideas, 50 tests, 25 strategies).
+export async function fetchUsage(db: SupabaseClient): Promise<UsageRow> {
+  const today = new Date().toISOString().slice(0, 10);
+  const [used, saved] = await Promise.all([
+    db.from("usage").select("kind, n").eq("day", today),
+    db.from("strategies").select("id", { count: "exact", head: true }),
+  ]);
+  if (used.error) fail(used.error);
+  if (saved.error) fail(saved.error);
+  const n = (kind: string) => (used.data ?? []).filter((r) => r.kind === kind).reduce((sum, r) => sum + Number(r.n), 0);
+  return {
+    ideas: { used: n("strategist"), limit: 10 },
+    backtests: { used: n("backtest"), limit: 50 },
+    saved: { used: saved.count ?? 0, limit: 25 },
+    idea_chars: 1000,
+  };
 }
 
 export async function fetchStrategies(db: SupabaseClient): Promise<StrategySummary[]> {
-  const s = await samples(db);
-  if (!s) return [];
-  const tests = s.sampleBacktests();
-  return s.SAMPLE_STRATEGIES.map((strategy) => {
-    const versions = s.SAMPLE_VERSIONS.filter((v) => v.strategy_id === strategy.id);
-    const last = versions[versions.length - 1];
-    return {
+  const { data: strategies, error } = await db
+    .from("strategies")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (error) fail(error);
+  if (!strategies?.length) return [];
+
+  const { data: versions, error: vErr } = await db
+    .from("strategy_versions")
+    .select("id, strategy_id, version, created_at")
+    .in("strategy_id", strategies.map((s) => s.id));
+  if (vErr) fail(vErr);
+  const mine = (id: string) => (versions ?? []).filter((v) => v.strategy_id === id);
+  const latestOf = (id: string) => mine(id).reduce((a, b) => (b.version > a.version ? b : a), mine(id)[0]);
+
+  const latestIds = strategies.map((s) => latestOf(s.id)?.id).filter((x): x is string => !!x);
+  const { data: tests, error: tErr } = await db
+    .from("backtests")
+    .select("*")
+    .in("strategy_version_id", latestIds)
+    .order("created_at", { ascending: false });
+  if (tErr) fail(tErr);
+  const byVersion = newestByVersion((tests ?? []) as BacktestRow[]);
+
+  return (strategies as StrategyRow[]).flatMap((strategy) => {
+    const last = latestOf(strategy.id);
+    if (!last) return []; // a strategy is saved with its first version, so this is only a half-written row
+    return [{
       strategy,
-      versions: versions.length,
+      versions: mine(strategy.id).length,
       changed: last.created_at,
-      latest: { version: last.version, backtest: newest(tests.filter((t) => t.strategy_version_id === last.id)) },
-    };
+      latest: { version: last.version, backtest: byVersion.get(last.id) ?? null },
+    }];
   });
 }
 
 export async function fetchStrategyDetail(db: SupabaseClient, id: string): Promise<StrategyDetail | null> {
-  const s = await samples(db);
-  const strategy = s?.SAMPLE_STRATEGIES.find((x) => x.id === id);
-  if (!s || !strategy) return null;
-  const tests = s.sampleBacktests();
-  const versions = s.SAMPLE_VERSIONS.filter((v) => v.strategy_id === id)
-    .sort((a, b) => b.version - a.version)
-    .map((version) => ({ version, backtest: newest(tests.filter((t) => t.strategy_version_id === version.id)) }));
-  return { strategy, versions };
+  const { data: strategy, error } = await db.from("strategies").select("*").eq("id", id).maybeSingle();
+  if (error && unset(error)) fail(error);
+  if (!strategy) return null;
+  const { data: versions, error: vErr } = await db
+    .from("strategy_versions")
+    .select("*")
+    .eq("strategy_id", id)
+    .order("version", { ascending: false });
+  if (vErr) fail(vErr);
+  if (!versions?.length) return null;
+  const { data: tests, error: tErr } = await db
+    .from("backtests")
+    .select("*")
+    .in("strategy_version_id", versions.map((v) => v.id))
+    .order("created_at", { ascending: false });
+  if (tErr) fail(tErr);
+  const byVersion = newestByVersion((tests ?? []) as BacktestRow[]);
+  return {
+    strategy: strategy as StrategyRow,
+    versions: (versions as StrategyVersionRow[]).map((version) => ({ version, backtest: byVersion.get(version.id) ?? null })),
+  };
 }
 
 // `testId` is the ?test= address part: when it is given, that test is the one shown.
@@ -83,8 +146,16 @@ export async function fetchResult(
   const detail = await fetchStrategyDetail(db, id);
   const found = detail?.versions.find((v) => v.version.version === n);
   if (!detail || !found) return null;
-  const s = await samples(db);
-  const byId = testId ? s?.sampleBacktests().find((t) => t.id === testId && t.strategy_version_id === found.version.id) : null;
+  let byId: BacktestRow | null = null;
+  if (testId) {
+    const { data } = await db
+      .from("backtests")
+      .select("*")
+      .eq("id", testId)
+      .eq("strategy_version_id", found.version.id)
+      .maybeSingle();
+    byId = (data as BacktestRow | null) ?? null;
+  }
   return {
     strategy: detail.strategy,
     version: found.version,

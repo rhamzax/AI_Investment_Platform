@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { SignOutButton } from "@/components/SignOutButton";
-import { fetchUsage } from "@/lib/queries";
+import { fetchUsage, read } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +13,12 @@ const LINK_ROW = "flex min-h-14 items-center justify-between gap-4 py-3";
 export default async function AccountPage() {
   const db = await createClient();
   const { data } = await db.auth.getUser();
-  const usage = await fetchUsage(db); // sample rows in development only
+  const loaded = await read(() => fetchUsage(db));
+  const usage = loaded.ready ? loaded.data : null; // without the table the Today block is left out
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-8 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-[2200px] gap-8 px-5 py-6 min-[900px]:px-10">
       <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Account</h1>
-      <div className="grid max-w-xl gap-8">
+      <div className="grid max-w-xl gap-8 min-[1200px]:max-w-5xl min-[1200px]:grid-cols-2 min-[1200px]:gap-x-16">
         <div className="grid gap-1">
           <p className="text-sm text-ink-secondary">Signed in as</p>
           {/* An email address: shown as plain text. */}
@@ -27,7 +28,7 @@ export default async function AccountPage() {
         {usage ? (
           <section aria-labelledby="usage" className="grid gap-2">
             <h2 id="usage" className="text-sm font-semibold uppercase tracking-wide text-ink-secondary">
-              Today (sample data)
+              Today
             </h2>
             <ul className="divide-y divide-line">
               {[
