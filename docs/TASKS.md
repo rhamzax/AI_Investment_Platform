@@ -26,6 +26,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-17 | Redesign sign-up and login as a short step-by-step flow, in the Wealthsimple style | product-designer | M0-15 | doing |
 | M0-18 | Phone-first pass over every mock-up, plus the landing page people reach from a shared link | product-designer | M0-17 | doing |
 | M0-19 | Link previews for LinkedIn and X, home screen icon and full-screen mode, and a check inside both apps' browsers | frontend-engineer | M0-16 | todo |
+| M0-20 | Sign in with Google and Apple in place of passwords: design and mock-ups first, then build | system-architect, product-designer, then frontend-engineer | M0-5 | doing |
 
 **M0 acceptance checks**
 - With no login, every table read returns nothing and every write fails, using the publishable key
