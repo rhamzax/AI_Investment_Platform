@@ -23,13 +23,16 @@ from strategy.spec import SpecError, StrategySpec, parse_spec
 log = logging.getLogger(__name__)
 
 MAX_TRIES = 3
+CALL_TIMEOUT = 30  # seconds for one attempt
+CALL_ATTEMPTS = 2  # one try plus one retry, so one model call takes at most 60 s
+WORST_CALL_SECONDS = CALL_TIMEOUT * CALL_ATTEMPTS
 INVALID_MESSAGE = "We couldn't build that idea. Try describing it more simply."
 MODEL_ERROR_MESSAGE = "The assistant is unavailable right now. Try again in a few minutes."
 
 
 def get_strategist_llm():
     # Model name and timeout are settings, not code. Nothing is bound to the model, so it has no tools.
-    return get_configured_llm("strategist", timeout=60, max_retries=2)  # Gemini is often briefly overloaded (503)
+    return get_configured_llm("strategist", timeout=CALL_TIMEOUT, max_retries=CALL_ATTEMPTS - 1)  # Gemini is often briefly overloaded (503)
 
 
 class _Strict(BaseModel):
