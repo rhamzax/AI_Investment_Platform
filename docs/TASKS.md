@@ -58,10 +58,11 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-11 | Change the AI model in one setting: Opus while building, a cheaper one at release | backend-engineer | M1-6 | done |
 | M1-12 | Connect the real idea flow: tables, login check on the new routes, saving ideas and running tests | backend-engineer | M1-2, M1-6 | done |
 | M1-13 | Remove all sample data. Every page reads real rows and calls the real routes | frontend-engineer | M1-12 | done |
-| M1-14 | Every page on the Holdings scale, plus the screen review findings | frontend-engineer | M1-13 | review |
-| M1-15 | Show positions that were never sold in a result | quant-engineer, frontend-engineer | M1-12 | review |
-| M1-16 | A second AI model and a busy screen for outages, and saved prices | backend-engineer, frontend-engineer | M1-12 | review |
+| M1-14 | Every page on the Holdings scale, plus the screen review findings | frontend-engineer | M1-13 | done |
+| M1-15 | Show positions that were never sold in a result | quant-engineer, frontend-engineer | M1-12 | done |
+| M1-16 | A second AI model and a busy screen for outages, and saved prices | backend-engineer, frontend-engineer | M1-12 | done |
 | M1-17 | A permanent browser test from idea to result | qa-engineer | M1-13 | done |
+| M1-18 | Final review of M1-14 to M1-16, and its two backend fixes | code-reviewer, backend-engineer | M1-16 | done |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
