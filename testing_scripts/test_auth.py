@@ -25,6 +25,7 @@ from conftest import (
     EMAIL_INPUT,
     GOOGLE_BUTTON,
     OTP_TYPES,
+    PASSKEY_LOGIN_BUTTON,
     SIGN_OUT_BUTTON,
     collect_severe,
     frontend_env,
@@ -156,9 +157,11 @@ def test_login_controls_at_phone_width(driver, base_url):
     driver.get(base_url + "/login")
     assert driver.execute_script("return window.innerWidth") <= 400
     assert shown(driver, EMAIL_INPUT) and shown(driver, EMAIL_CODE_BUTTON)
-    # Positive control for the in-app tests below: a normal browser has the Google button.
-    assert shown(driver, GOOGLE_BUTTON), "Google button missing in a normal browser"
-    for name, locator in [("Google", GOOGLE_BUTTON), ("Email me a code", EMAIL_CODE_BUTTON)]:
+    controls = [("Email me a code", EMAIL_CODE_BUTTON)]
+    if frontend_env("NEXT_PUBLIC_GOOGLE_SIGN_IN") == "1":
+        assert shown(driver, GOOGLE_BUTTON), "Google button missing in a normal browser"
+        controls.append(("Google", GOOGLE_BUTTON))
+    for name, locator in controls:
         height = driver.find_element(*locator).size["height"]
         assert height >= 44, f"{name} button is {height} px high, touch targets need 44"
 
@@ -183,23 +186,26 @@ def test_email_code_request_goes_to_supabase_and_shows_code_field(driver, wait, 
     assert not shown(driver, SIGN_OUT_BUTTON)
 
 
-def test_empty_email_form_sends_nothing(driver, base_url):
-    driver.get(base_url + "/login")
-    before = len(requests_since(driver, 0))
-    driver.find_element(*EMAIL_CODE_BUTTON).click()
-    time.sleep(1.5)  # a request would start within this time
-    assert requests_since(driver, before) == []
-    assert path_of(driver) == "/login"
-    assert not driver.find_elements(*CODE_INPUT)
+def shown_message(driver) -> str:
+    """A message beside the field: a role=alert, or the field's own validation message."""
+    return shown_alert_text(driver) or driver.execute_script(
+        "const i = document.querySelector(\"input[type='email']\");"
+        "return (i && !i.validity.valid ? i.validationMessage : '') || '';"
+    )
 
 
-def test_malformed_email_sends_nothing(driver, base_url):
+@pytest.mark.parametrize("typed", ["", "not-an-email", "a@", "  ", "a b@c.d"], ids=["empty", "no-at", "no-domain", "spaces", "inner-space"])
+def test_empty_or_malformed_email_shows_message_and_sends_nothing(driver, wait, base_url, typed):
+    install_otp_stub(driver)  # second lock: no email can leave even if the page is wrong
     driver.get(base_url + "/login")
     before = len(requests_since(driver, 0))
-    driver.find_element(*EMAIL_INPUT).send_keys("not-an-email")
+    if typed:
+        driver.find_element(*EMAIL_INPUT).send_keys(typed)
     driver.find_element(*EMAIL_CODE_BUTTON).click()
-    time.sleep(1.5)
+    wait.until(lambda d: shown_message(d))  # a message is shown beside the field
+    time.sleep(1)  # a request would start within this time
     assert requests_since(driver, before) == []
+    assert driver.execute_script("return (window.__otpCalls || []).length") == 0
     assert path_of(driver) == "/login"
     assert not driver.find_elements(*CODE_INPUT)
 
@@ -311,11 +317,29 @@ def test_in_app_browser_gets_email_form_and_hint_but_no_oauth_buttons(driver, ba
     assert not driver.find_elements(*APPLE_BUTTON), "Apple button shown in an in-app browser"
     text = driver.find_element(By.TAG_NAME, "body").text.lower()
     assert "browser" in text, "no hint about opening the page in a browser"
+    if frontend_env("NEXT_PUBLIC_GOOGLE_SIGN_IN") != "1" and frontend_env("NEXT_PUBLIC_APPLE_SIGN_IN") != "1":
+        assert "google" not in text and "apple" not in text, "the in-app hint names a provider that is off"
+    assert not driver.find_elements(*PASSKEY_LOGIN_BUTTON), "passkey button shown in an in-app browser"
 
 
 # --- Apple, and the Google button ------------------------------------------
 
+def test_google_and_apple_absent_when_flags_off(driver, base_url):
+    if frontend_env("NEXT_PUBLIC_GOOGLE_SIGN_IN") == "1" or frontend_env("NEXT_PUBLIC_APPLE_SIGN_IN") == "1":
+        pytest.skip("a sign-in flag is 1 here; the flags-off check needs both off")
+    driver.get(base_url + "/login")
+    assert not driver.find_elements(*GOOGLE_BUTTON) and not driver.find_elements(*APPLE_BUTTON)
+    # Visible text plus names a reader or screen reader gets (not script text).
+    words = driver.execute_script(
+        "return [document.body.innerText, ...[...document.querySelectorAll('[aria-label],[alt],[title],[value],[placeholder]')]"
+        ".flatMap(e => ['aria-label','alt','title','value','placeholder'].map(a => e.getAttribute(a) || ''))].join(' ').toLowerCase()"
+    )
+    assert "google" not in words and "apple" not in words, "a provider name is on the page while its flag is off"
+
+
 def test_email_button_works_after_back_from_google(driver, wait, base_url, db):  # db loads SUPABASE_URL
+    if frontend_env("NEXT_PUBLIC_GOOGLE_SIGN_IN") != "1":
+        pytest.skip("NEXT_PUBLIC_GOOGLE_SIGN_IN is not 1: Google is off by default")
     supabase_host = urlparse(frontend_env("SUPABASE_URL") or frontend_env("NEXT_PUBLIC_SUPABASE_URL")).netloc
     install_otp_stub(driver)
     driver.get(base_url + "/login")
@@ -352,6 +376,8 @@ def test_apple_button_shown_when_switched_on(driver, base_url):
 
 
 def test_google_button_leaves_for_google(driver, wait, base_url, db):  # db loads SUPABASE_URL
+    if frontend_env("NEXT_PUBLIC_GOOGLE_SIGN_IN") != "1":
+        pytest.skip("NEXT_PUBLIC_GOOGLE_SIGN_IN is not 1: Google is off by default")
     supabase_host = urlparse(frontend_env("SUPABASE_URL") or frontend_env("NEXT_PUBLIC_SUPABASE_URL")).netloc
     driver.get(base_url + "/login")
     collect_severe(driver)  # keep our page's errors; Google's page is not ours to judge

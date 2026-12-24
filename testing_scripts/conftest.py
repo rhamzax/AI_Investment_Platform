@@ -211,9 +211,22 @@ def _use_other_type(refused: str) -> None:
 
 def sign_in(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -> None:
     """
-    Signs the browser in through the real code form. The admin-made code is
-    typed in; the "send a code" request is stubbed (see STUB_OTP_JS), so no
-    email is sent. Never prints the code.
+    Signs the browser in through the real code form, then answers the "Log in
+    faster next time" step with "Not now" (M0-16). Ends away from /login.
+    """
+    enter_code(driver, wait, base_url, db, user, next_path)
+    wait.until(lambda d: path_of(d) != "/login" or d.find_elements(*NOT_NOW_BUTTON))
+    if path_of(driver) == "/login":
+        wait.until(lambda d: any(e.is_displayed() for e in d.find_elements(*NOT_NOW_BUTTON)))
+        driver.find_element(*NOT_NOW_BUTTON).click()
+    wait.until(lambda d: path_of(d) != "/login")
+
+
+def enter_code(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -> None:
+    """
+    Types an admin-made 6-digit code into the real form and stops there (the
+    page may show the save-a-passkey step). The "send a code" request is
+    stubbed (see STUB_OTP_JS), so no email is sent. Never prints the code.
     """
     install_otp_stub(driver)
     code = make_link(db, user["email"]).email_otp
@@ -225,12 +238,15 @@ def sign_in(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -
     wait.until(lambda d: d.find_elements(*CODE_INPUT))
     assert driver.execute_script("return (window.__otpCalls || []).length") >= 1, "the code request was not stubbed"
     driver.find_element(*CODE_INPUT).send_keys(code)
+    def moved_on(d) -> bool:
+        return path_of(d) != "/login" or any(e.is_displayed() for e in d.find_elements(*NOT_NOW_BUTTON))
+
     try:
-        WebDriverWait(driver, 4).until(lambda d: path_of(d) != "/login")
-    except Exception:  # the form may need Enter; if it auto-submitted we already left
-        if path_of(driver) == "/login":
+        WebDriverWait(driver, 4).until(moved_on)
+    except Exception:  # the form may need Enter; if it auto-submitted we already moved on
+        if not moved_on(driver):
             driver.find_element(*CODE_INPUT).send_keys(Keys.ENTER)
-    wait.until(lambda d: path_of(d) != "/login")
+    wait.until(moved_on)
 
 
 def access_token(db, user: dict) -> str:
@@ -270,6 +286,9 @@ def button_with_text(text: str):
 GOOGLE_BUTTON = button_with_text("Continue with Google")
 APPLE_BUTTON = button_with_text("Continue with Apple")
 EMAIL_CODE_BUTTON = button_with_text("Email me a code")
+PASSKEY_LOGIN_BUTTON = button_with_text("Log in with a passkey")
+SAVE_PASSKEY_BUTTON = button_with_text("Save a passkey")
+NOT_NOW_BUTTON = button_with_text("Not now")
 # Matches "Sign out", "sign-out", "SIGNOUT" ... in the text or the aria-label.
 SIGN_OUT_BUTTON = (
     By.XPATH,
