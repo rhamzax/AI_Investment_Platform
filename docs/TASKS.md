@@ -29,6 +29,8 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-20 | Sign in with Google and Apple in place of passwords: design and mock-ups first, then build | system-architect, product-designer, then frontend-engineer | M0-5 | doing |
 | M0-21 | Six colour schemes on the same screens, for Hamza to compare | colour-designer | | doing |
 | M0-22 | Mock-ups of the supporting pages: strategies, comparison, account, limits, errors | app-designer | | doing |
+| M0-23 | Stop the hydration warning caused by browser extensions | frontend-engineer | | done |
+| M0-24 | Fail the Selenium tests on any browser console error, on every page, phone and desktop | qa-engineer | M0-12 | doing |
 
 **M0 acceptance checks**
 - With no login, every table read returns nothing and every write fails, using the publishable key
