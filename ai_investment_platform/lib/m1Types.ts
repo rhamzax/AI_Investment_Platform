@@ -1,0 +1,96 @@
+// Row types for the M1 tables (docs/design/M1-4.md section 1). Dates are ISO strings.
+// Shapes of the jsonb columns are ASSUMED until the backtester (task B) and the
+// Strategist (task F) are built: check them against the real rows. Returns are fractions (0.184 = 18.4%).
+
+export type StrategyRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  created_at: string;
+};
+
+export type StrategyVersionRow = {
+  id: string;
+  strategy_id: string;
+  user_id: string;
+  version: number;
+  spec: Record<string, unknown>;
+  rules_text: string;
+  source: "strategist" | "edit" | "change";
+  created_at: string;
+};
+
+// One period (in_sample or held_out), as the backtester wrote it.
+export type PeriodMetrics = {
+  total_return: number;
+  spy_return: number;
+  max_drawdown: number; // zero or negative
+  trades: number;
+  win_rate: number; // 0 to 1
+  sharpe: number;
+};
+
+export type CurvePoint = { date: string; strategy: number; spy: number }; // both normalised to 100,000
+
+export type TradeRow = {
+  ticker: string;
+  entry_date: string;
+  exit_date: string;
+  return: number;
+  reason: string;
+};
+
+export type BacktestRow = {
+  id: string;
+  user_id: string;
+  strategy_version_id: string;
+  status: "running" | "done" | "failed";
+  error: string | null;
+  start_date: string;
+  split_date: string;
+  end_date: string;
+  in_sample: PeriodMetrics | null;
+  held_out: PeriodMetrics | null;
+  spy: { total_return: number } | null;
+  curve: CurvePoint[] | null;
+  trades: TradeRow[] | null;
+  warnings: string[] | null;
+  created_at: string;
+  finished_at: string | null;
+};
+
+export type AgentRunRow = {
+  id: string;
+  user_id: string;
+  kind: "idea" | "change";
+  status: "running" | "needs_answer" | "done" | "failed";
+  idea: string;
+  answers: string[] | null;
+  questions: string[] | null;
+  error: string | null;
+  strategy_version_id: string | null;
+  tries: number;
+  cost_cents: number;
+  created_at: string;
+  // NOT in M1-4: how an "idea not supported" outcome is stored is undecided. Assumed here.
+  unsupported?: { missing: string } | null;
+};
+
+// What the pages need, joined from the rows above.
+export type StrategySummary = {
+  strategy: StrategyRow;
+  versions: number;
+  latest: { version: number; backtest: BacktestRow | null };
+};
+
+export type StrategyDetail = {
+  strategy: StrategyRow;
+  versions: { version: StrategyVersionRow; backtest: BacktestRow | null }[]; // newest first
+};
+
+export type ResultData = {
+  strategy: StrategyRow;
+  version: StrategyVersionRow;
+  versionCount: number;
+  backtest: BacktestRow | null;
+};
