@@ -68,7 +68,8 @@ You ──▶ Orchestrator (Claude Code, interactive)
 4. **Checks the rules in plain English:** "Buy when RSI(14) is below 30 and the price is above its 200-day average." The user can edit them or ask for a change.
 5. **Runs a backtest** and sees it against buying and holding SPY.
 6. **Sees whether it is verified** (section 6): Lean has checked the rules, and its results match.
-7. **Starts paper trading it** with $100,000 of pretend money, and gets a daily summary.
+7. **Starts paper trading it** with $50,000 of pretend money, and gets a daily summary.
+   Users can also buy and sell stocks themselves in the same kind of pretend account.
 8. **Saves, changes and compares** versions.
 
 The app explains results. It never says a strategy is good to use with real money.
@@ -98,7 +99,7 @@ The app explains results. It never says a strategy is good to use with real mone
 | Strategist | LLM, new | Idea to StrategySpec, and answers "what do these results mean?" |
 | Validator, backtester and paper trader | **Code, not an LLM** | Checks the spec, calculates every number and places every pretend order |
 | Verifier | **Lean, not an LLM** | Checks the rules cannot see the future, and recalculates the orders |
-| Bull, Bear, Judge | LLM, exists | Owner only for now. Their buy or sell verdicts could look like investment advice if shown to the public |
+| Review team (analysts, bull, bear, trader, risk, fund manager) | LLM, being built | Reviews a strategy. Open to every signed-in user while Hamza is the only user. Decide again before anyone else signs up: buy or sell verdicts could look like investment advice |
 
 **Core rule: agents propose, code decides.** The LLM never calculates a result or writes code that runs. Numbers in its explanations must come from the backtest output.
 
@@ -127,11 +128,15 @@ Every idea costs you model fees, so limits exist from the first sign-up.
 A page only you can open: the 14 agents, who is working, a timeline of A2A messages, and cost, read from `.company/messages.jsonl`.
 
 ### 3.7 Not in v1
-Real trading, options, crypto, short selling, margin, intraday data, sharing or copying strategies, payments, mobile app, letting users run their own code. Testing across every S&P 500 company comes after launch. Until then, users can test on SPY, which tracks the S&P 500, and on up to 25 tickers.
+Real trading, options, crypto, short selling, margin, backtests on intraday data, sharing or copying strategies, payments, mobile app, letting users run their own code. Testing across every S&P 500 company comes after launch. Until then, users can test on SPY, which tracks the S&P 500, and on up to 25 tickers.
 
 ## 4. Paper trading rules
 
-Each user has their own pretend account, stored in our database. No outside broker is involved.
+Each user has their own pretend account, stored in our database. It starts with $50,000. No outside broker is involved.
+
+**Orders people place themselves:** a market order fills at the latest price while the US market is open, with 0.05% slippage, and otherwise at the next open. The screen shows the time of the price, which can be delayed. Limit orders wait for their price. Cash is the only limit on size.
+
+**Orders a strategy places:**
 
 - After each US trading day, the scheduler checks every running strategy using that day's close
 - Orders fill at the **next day's open**, the same as in a backtest, with 0.05% slippage [default]
@@ -142,7 +147,7 @@ Each user has their own pretend account, stored in our database. No outside brok
 | Rule | Limit [default] |
 |---|---|
 | Direction | Long only, no borrowing |
-| Largest position | 10% of account value. Single-ticker strategies such as SPY may use 100% |
+| Largest position, strategies only | 10% of account value. Single-ticker strategies such as SPY may use 100% |
 | Loss stop | Strategy down 20% from its high: pause it and tell the user |
 | Stop button | Users can pause their own strategy. You can pause everything |
 
@@ -244,7 +249,7 @@ yfinance, which the app uses today, says Yahoo's data is for personal use only. 
 - Use the current source while you are the only user
 - Before other people sign up, get a source whose terms allow it, **in writing**. Ask providers directly and say it is a free student project
 - If none agrees at a price you can pay, launch the public version with made-up sample data, clearly labeled, and show real data in your own demo video
-- Never let users download raw prices. The day-by-day view of a backtest shows daily prices, so it is open to the owner's account only until the price source allows more
+- Never let users download raw prices. The day-by-day view of a backtest shows daily prices. It is open to every signed-in user while Hamza is the only user, and must close or change source before anyone else signs up
 
 ## 8. Milestones
 
