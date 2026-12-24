@@ -10,9 +10,9 @@ import {
   latestPriceByTicker,
 } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
-import type { Memo, Position } from "@/lib/types";
+import type { Position } from "@/lib/types";
 
-// Positions/memos/prices change on every action — never serve a
+// Positions/prices change on every action — never serve a
 // build-time-cached snapshot.
 export const dynamic = "force-dynamic";
 
@@ -27,28 +27,11 @@ async function getPositions(supabase: Client): Promise<Position[]> {
   return data ?? [];
 }
 
-async function getLatestMemos(supabase: Client, tickers: string[]): Promise<Record<string, Memo>> {
-  if (tickers.length === 0) return {};
-  const { data, error } = await supabase
-    .from("memos")
-    .select("*")
-    .in("ticker", tickers)
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-
-  const latest: Record<string, Memo> = {};
-  for (const memo of data ?? []) {
-    if (!latest[memo.ticker]) latest[memo.ticker] = memo;
-  }
-  return latest;
-}
-
 export default async function HoldingsPage() {
   const supabase = await createClient();
   const positions = await getPositions(supabase);
   const tickers = positions.map((p) => p.ticker);
-  const [memos, prices, companyNames] = await Promise.all([
-    getLatestMemos(supabase, tickers),
+  const [prices, companyNames] = await Promise.all([
     fetchDailyPrices(supabase, tickers),
     fetchCompanyNames(supabase, tickers),
   ]);
@@ -64,7 +47,6 @@ export default async function HoldingsPage() {
   const priced = positions.filter((p) => latestPrices[p.ticker]);
   const unpriced = positions.length - priced.length;
   const totalMarketValue = priced.reduce((sum, p) => sum + p.shares * latestPrices[p.ticker].close, 0);
-  const withThesis = Object.keys(memos).length;
   const lastSynced = Object.values(latestPrices).sort((a, b) =>
     b.date.localeCompare(a.date),
   )[0]?.date ?? null;
@@ -75,7 +57,7 @@ export default async function HoldingsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Holdings</h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Bull vs. Bear investment theses, generated on demand.
+            The stocks you hold, what they are worth, and how they have done.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -85,21 +67,20 @@ export default async function HoldingsPage() {
       </div>
 
       {positions.length > 0 ? (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatTile
-            label="Market value"
-            value={priced.length ? `$${totalMarketValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "–"}
-            hint={unpriced ? `${unpriced} of ${positions.length} holdings have no price and are left out` : undefined}
-          />
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {/* On a phone the first tile takes the full row and the other two share the next one. */}
+          <div className="col-span-2 sm:col-span-1">
+            <StatTile
+              label="Market value"
+              value={priced.length ? `$${totalMarketValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "–"}
+              hint={unpriced ? `${unpriced} of ${positions.length} holdings have no price and are left out` : undefined}
+            />
+          </div>
           <StatTile
             label="Total cost basis"
             value={`$${totalCostBasis.toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
           />
           <StatTile label="Positions" value={String(positions.length)} />
-          <StatTile
-            label="Theses generated"
-            value={`${withThesis} / ${positions.length}`}
-          />
         </div>
       ) : null}
 
@@ -117,7 +98,6 @@ export default async function HoldingsPage() {
         ) : (
           <PortfolioTable
             positions={positions}
-            initialMemos={memos}
             latestPrices={latestPrices}
             companyNames={companyNames}
           />

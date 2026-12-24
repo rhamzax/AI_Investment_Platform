@@ -10,7 +10,7 @@ import type {
   StrategySummary,
   StrategyVersionRow,
 } from "@/lib/m1Types";
-import type { DailyPrice, Memo, Position, Thesis } from "@/lib/types";
+import type { DailyPrice, Position } from "@/lib/types";
 
 // ---- M1 reads: the signed-in user's own rows. The database (RLS) returns only those rows.
 // PostgREST says PGRST205 and Postgres says 42P01 when a table is not there yet.
@@ -167,37 +167,6 @@ export async function fetchResult(
   };
 }
 
-export type MemoWithTheses = {
-  memo: Memo;
-  bull: Thesis | null;
-  bear: Thesis | null;
-};
-
-export async function fetchMemoWithTheses(
-  supabase: SupabaseClient,
-  ticker: string,
-): Promise<MemoWithTheses | null> {
-  const { data: memo } = await supabase
-    .from("memos")
-    .select("*")
-    .eq("ticker", ticker)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (!memo) return null;
-
-  const ids = [memo.bull_thesis_id, memo.bear_thesis_id].filter(
-    (id): id is string => Boolean(id),
-  );
-  const { data: theses } = await supabase.from("theses").select("*").in("id", ids);
-
-  return {
-    memo,
-    bull: theses?.find((t) => t.stance === "bull") ?? null,
-    bear: theses?.find((t) => t.stance === "bear") ?? null,
-  };
-}
-
 export async function fetchDailyPrices(
   supabase: SupabaseClient,
   tickers: string[],
@@ -243,25 +212,6 @@ export async function fetchCompanyNames(
   const names: Record<string, string> = {};
   for (const row of data ?? []) names[row.ticker] = row.company_name;
   return names;
-}
-
-// Fallback for the realtime subscription: check whether a memo newer than
-// `sinceISO` has landed for `ticker` yet. Used to poll after triggering
-// "Generate Thesis" so the UI updates even if the websocket event is missed.
-export async function fetchLatestMemoSince(
-  supabase: SupabaseClient,
-  ticker: string,
-  sinceISO: string,
-): Promise<Memo | null> {
-  const { data } = await supabase
-    .from("memos")
-    .select("*")
-    .eq("ticker", ticker)
-    .gt("created_at", sinceISO)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data ?? null;
 }
 
 export type PortfolioPoint = { date: string; value: number };

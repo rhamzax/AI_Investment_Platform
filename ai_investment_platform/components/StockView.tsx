@@ -8,7 +8,7 @@ import { APP_PRIMARY, APP_SECONDARY } from "@/components/AuthCard";
 import { Disclaimer } from "@/components/Disclaimer";
 import { LineChart } from "@/components/LineChart";
 import { LoadError, Loading } from "@/components/Notices";
-import { OrderForm } from "@/components/OrderForm";
+import { OrderForm, type OrderDraft } from "@/components/OrderForm";
 import { Badge } from "@/components/StockRow";
 import { RANGES, type PaperAccount, type Range, type StockChart, type StockDetail } from "@/lib/brokerTypes";
 import { compact, day, NONE, plainNumber, signedPercent, signedUsd, tonePercent, toneUsd, usd2 } from "@/lib/format";
@@ -166,11 +166,11 @@ function KeyNumbers({ s }: { s: StockDetail }) {
 }
 
 // The order box. It needs the account (cash and shares) before it can say what is available.
-function OrderPanel({ s, account, side, onClose }: { s: StockDetail; account: ReturnType<typeof useApi<PaperAccount>>; side: "buy" | "sell"; onClose?: () => void }) {
+function OrderPanel({ s, account, side, draft, onDraft, onClose }: { s: StockDetail; account: ReturnType<typeof useApi<PaperAccount>>; side: "buy" | "sell"; draft: OrderDraft | null; onDraft: (d: OrderDraft) => void; onClose?: () => void }) {
   if (account.loading) return <Loading rows={3} />;
   if (account.error || !account.data) return <LoadError message={account.error ?? "We couldn't load your account."} onRetry={account.reload} />;
   return (
-    <OrderForm ticker={s.ticker} name={s.company_name} price={s.price} account={account.data} initialSide={side} onPlaced={account.refresh} onClose={onClose} />
+    <OrderForm ticker={s.ticker} name={s.company_name} price={s.price} account={account.data} initialSide={side} draft={draft} onDraft={onDraft} onPlaced={account.refresh} onClose={onClose} />
   );
 }
 
@@ -184,6 +184,8 @@ export function StockView({ ticker }: { ticker: string }) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [sheetKey, setSheetKey] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The order form is rebuilt when the width crosses 900 px: this keeps what was typed.
+  const [draft, setDraft] = useState<OrderDraft | null>(null);
 
   // The dialog is native: it traps focus and closes on Escape.
   useEffect(() => {
@@ -194,12 +196,14 @@ export function StockView({ ticker }: { ticker: string }) {
   const s = stock.data;
   const open = (v: "buy" | "sell") => {
     setSide(v);
+    setDraft((d) => d && { ...d, side: v });
     setSheetKey((k) => k + 1);
     setSheetOpen(true);
   };
   const close = () => {
     sheet.current?.close();
     setSheetOpen(false);
+    setDraft(null);
   };
 
   return (
@@ -258,7 +262,7 @@ export function StockView({ ticker }: { ticker: string }) {
 
           {desktop ? (
             <aside aria-label="Place an order" className={`${CARD} sticky top-6`}>
-              <OrderPanel s={s} account={account} side="buy" />
+              <OrderPanel s={s} account={account} side="buy" draft={draft} onDraft={setDraft} />
             </aside>
           ) : (
             <>
@@ -276,7 +280,10 @@ export function StockView({ ticker }: { ticker: string }) {
                 <dialog
                   ref={sheet}
                   aria-label={`Order ${s.ticker}`}
-                  onClose={() => setSheetOpen(false)}
+                  onClose={() => {
+                    setSheetOpen(false);
+                    setDraft(null);
+                  }}
                   className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-page p-5 text-ink backdrop:bg-black/60"
                 >
                   <div className="mb-3 flex items-center justify-between">
@@ -285,7 +292,7 @@ export function StockView({ ticker }: { ticker: string }) {
                       <X size={20} aria-hidden="true" />
                     </button>
                   </div>
-                  <OrderPanel key={sheetKey} s={s} account={account} side={side} onClose={close} />
+                  <OrderPanel key={sheetKey} s={s} account={account} side={side} draft={draft} onDraft={setDraft} onClose={close} />
                 </dialog>
               ) : null}
             </>
