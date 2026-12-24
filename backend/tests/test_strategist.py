@@ -223,7 +223,7 @@ def test_injection_that_obeys_the_text_is_only_a_failure():
 
 
 def test_injection_that_builds_a_valid_spec_gives_a_checked_spec():
-    res = run(FakeLLM(GOOD), INJECTION)
+    res = run(FakeLLM(GOOD), INJECTION + " Sell when it recovers.")
     assert res.outcome.spec == parse_spec(SPEC)
 
 

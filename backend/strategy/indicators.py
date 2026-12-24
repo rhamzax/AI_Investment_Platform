@@ -11,6 +11,7 @@ the first `period` gains and losses, then Wilder: avg = (prev*(period-1) + now) 
 rsi is 100 when prices never fall in the averaging window, 50 when they never move.
 """
 from fractions import Fraction
+from math import lcm
 from typing import Sequence
 
 Series = list[Fraction | None]
@@ -54,17 +55,24 @@ def rsi(xs: Sequence[Fraction], period: int) -> Series:
     if len(xs) <= period:
         return out
     changes = [Fraction(xs[i]) - xs[i - 1] for i in range(1, len(xs))]
-    gain = sum((max(c, 0) for c in changes[:period]), Fraction(0)) / period
-    loss = sum((max(-c, 0) for c in changes[:period]), Fraction(0)) / period
+    # Same exact numbers as Fraction arithmetic, without its gcd on every step: on day i,
+    # avg gain = g / (q * p^(i-period+1)) with g a whole number (avg loss likewise), so
+    # 100 - 100 / (1 + gain/loss) = 100 * g / (g + l), reduced once.
+    q = lcm(*(c.denominator for c in changes))
+    ints = [c.numerator * (q // c.denominator) for c in changes]
+    g = sum(max(c, 0) for c in ints[:period])
+    l = sum(max(-c, 0) for c in ints[:period])
+    pw = period
     for i in range(period, len(xs)):
         if i > period:
-            c = changes[i - 1]
-            gain = (gain * (period - 1) + max(c, 0)) / period
-            loss = (loss * (period - 1) + max(-c, 0)) / period
-        if loss == 0:
-            out.append(Fraction(50) if gain == 0 else Fraction(100))
+            c = ints[i - 1]
+            g = g * (period - 1) + max(c, 0) * pw
+            l = l * (period - 1) + max(-c, 0) * pw
+            pw *= period
+        if l == 0:
+            out.append(Fraction(50) if g == 0 else Fraction(100))
         else:
-            out.append(100 - Fraction(100) / (1 + gain / loss))
+            out.append(Fraction(100 * g, g + l))
     return out
 
 

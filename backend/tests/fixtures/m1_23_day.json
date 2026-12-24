@@ -1,0 +1,118 @@
+{
+ "date": "2024-01-08",
+ "period": "in_sample",
+ "strategy_value": 99866.41,
+ "spy_value": 98041.96,
+ "cash": 89739.17,
+ "holdings": [
+  {
+   "ticker": "BBB",
+   "shares": 106,
+   "close": 95.54,
+   "value": 10127.24,
+   "buy_date": "2024-01-08",
+   "buy_price": 93.5367,
+   "days_held": 0
+  }
+ ],
+ "fills": [
+  {
+   "ticker": "AAA",
+   "side": "sell",
+   "at": "open",
+   "shares": 98,
+   "raw_price": 98.21,
+   "price": 98.1609,
+   "slippage": 4.81,
+   "decided": "2024-01-07",
+   "reason": "close crosses_above 1.01*sma(5)"
+  },
+  {
+   "ticker": "BBB",
+   "side": "buy",
+   "at": "open",
+   "shares": 106,
+   "raw_price": 93.49,
+   "price": 93.5367,
+   "slippage": 4.95,
+   "decided": "2024-01-07",
+   "reason": "rsi(3) < 50"
+  }
+ ],
+ "decisions": [
+  {
+   "ticker": "AAA",
+   "side": "buy",
+   "outcome": "no_room",
+   "rank": 1,
+   "fills_on": null
+  }
+ ],
+ "entry_rule": "all",
+ "exit_rule": "any",
+ "conditions": [
+  {
+   "ticker": "AAA",
+   "group": "entry",
+   "held": true,
+   "left": "rsi(3)",
+   "left_value": 33.3968,
+   "op": "<",
+   "right": 50.0,
+   "right_value": 50.0,
+   "prev_left": null,
+   "prev_right": null
+  },
+  {
+   "ticker": "BBB",
+   "group": "entry",
+   "held": true,
+   "left": "rsi(3)",
+   "left_value": 36.412,
+   "op": "<",
+   "right": 50.0,
+   "right_value": 50.0,
+   "prev_left": null,
+   "prev_right": null
+  },
+  {
+   "ticker": "BBB",
+   "group": "exit",
+   "held": false,
+   "rule": "stop_loss_pct",
+   "limit": 3.0,
+   "close": 95.54,
+   "level": 90.7306
+  },
+  {
+   "ticker": "BBB",
+   "group": "exit",
+   "held": false,
+   "rule": "gain_target_pct",
+   "limit": 4.0,
+   "close": 95.54,
+   "level": 97.2782
+  },
+  {
+   "ticker": "BBB",
+   "group": "exit",
+   "held": false,
+   "rule": "max_holding_days",
+   "limit": 4,
+   "days_held": 0
+  },
+  {
+   "ticker": "BBB",
+   "group": "exit",
+   "held": false,
+   "left": "close",
+   "left_value": 95.54,
+   "op": "crosses_above",
+   "right": "1.01*sma(5)",
+   "right_value": 96.251,
+   "prev_left": 96.73,
+   "prev_right": 96.8327
+  }
+ ],
+ "summary": "Bought BBB at the open. Sold AAA at the open. AAA met the entry rule, but no slot was free (1 at most)."
+}
