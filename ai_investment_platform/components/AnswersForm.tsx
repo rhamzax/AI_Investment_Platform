@@ -14,8 +14,8 @@ export function AnswersForm({ runId, questions, sample }: { runId: string; quest
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  // `skip` sends "You choose for me" for every question.
+  async function send(skip: boolean) {
     setError("");
     setSending(true);
     if (sample) {
@@ -24,7 +24,7 @@ export function AnswersForm({ runId, questions, sample }: { runId: string; quest
     }
     try {
       const { status, data } = await postJson(`/strategist/runs/${encodeURIComponent(runId)}/answers`, {
-        answers: answers.map((a) => a.trim() || "You choose for me"),
+        answers: answers.map((a) => (skip ? "" : a.trim()) || "You choose for me"),
       });
       if (status === 202) {
         router.refresh();
@@ -38,12 +38,18 @@ export function AnswersForm({ runId, questions, sample }: { runId: string; quest
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        send(false);
+      }}
+      className="grid gap-5"
+    >
       {questions.map((q, i) => (
         <div key={i} className="grid gap-2">
           <label htmlFor={`q${i}`} className="text-xl font-semibold">
             <span className="block text-sm font-normal text-ink-secondary">
-              Question {i + 1} of {questions.length}
+              Question {i + 1} of up to 2
             </span>
             {q}
           </label>
@@ -63,6 +69,14 @@ export function AnswersForm({ runId, questions, sample }: { runId: string; quest
       </p>
       <button type="submit" disabled={sending} className={`${PRIMARY_BTN} sm:max-w-xs`}>
         {sending ? "Sending…" : "Continue"}
+      </button>
+      <button
+        type="button"
+        disabled={sending}
+        onClick={() => send(true)}
+        className="min-h-11 justify-self-start px-2 font-semibold underline underline-offset-4 disabled:opacity-50 sm:justify-self-auto sm:max-w-xs"
+      >
+        Skip questions
       </button>
     </form>
   );

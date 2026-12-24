@@ -10,6 +10,14 @@ export function signedPct(fraction: number): string {
   return "0.0%";
 }
 
+// Percentage points, as the backtester wrote them (5.5 -> "▲ +5.5 points"). Not worked out here.
+export function signedPoints(points: number): string {
+  const r = Math.round(points * 10) / 10;
+  if (r > 0) return `▲ +${r.toFixed(1)} points`;
+  if (r < 0) return `▼ ${MINUS}${Math.abs(r).toFixed(1)} points`;
+  return "0.0 points";
+}
+
 // Colour is only a second signal on top of signedPct.
 export function tone(fraction: number): string {
   const r = Math.round(fraction * 1000);

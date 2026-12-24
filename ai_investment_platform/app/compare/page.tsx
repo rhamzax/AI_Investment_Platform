@@ -1,0 +1,197 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { SECONDARY_BTN } from "@/components/AuthCard";
+import { CompareChart } from "@/components/CompareChart";
+import { FIELD } from "@/components/IdeaForm";
+import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
+import { day, plainPct, signedPct, tone } from "@/lib/format";
+import type { PeriodMetrics, ResultData } from "@/lib/m1Types";
+import { fetchResult, fetchStrategies, fetchStrategyDetail, SAMPLES_ON } from "@/lib/queries";
+import { lineDiff } from "@/lib/strategyRows";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+type Params = { [key: string]: string | string[] | undefined };
+type Option = { value: string; label: string; group: string };
+
+// "id:n" -> the result for version n of that strategy, or null.
+async function load(db: Awaited<ReturnType<typeof createClient>>, ref: string | string[] | undefined) {
+  if (typeof ref !== "string") return null;
+  const [id, n] = ref.split(":");
+  const version = Number(n);
+  if (!id || !Number.isInteger(version)) return null;
+  return fetchResult(db, id, version);
+}
+
+const NA = <span className="text-ink-secondary">–</span>;
+
+export default async function ComparePage({ searchParams }: { searchParams: Promise<Params> }) {
+  if (!SAMPLES_ON) notFound(); // until the backend is ready
+  const { a: aRef, b: bRef } = await searchParams;
+  const db = await createClient();
+
+  // Drafts and unfinished tests are not listed: they have no results yet.
+  const options: Option[] = [];
+  for (const { strategy } of await fetchStrategies(db)) {
+    const detail = await fetchStrategyDetail(db, strategy.id);
+    for (const { version, backtest } of detail?.versions ?? []) {
+      if (backtest?.status !== "done") continue;
+      options.push({
+        value: `${strategy.id}:${version.version}`,
+        label: `Version ${version.version}${backtest.in_sample ? ` · ${signedPct(backtest.in_sample.total_return)}` : ""}`,
+        group: strategy.name,
+      });
+    }
+  }
+
+  const [a, b] = await Promise.all([load(db, aRef), load(db, bRef)]);
+  const ready = (r: ResultData | null) => (r?.backtest?.status === "done" ? r : null);
+  const A = ready(a);
+  const B = ready(b);
+
+  const groups = [...new Set(options.map((o) => o.group))];
+  const select = (name: "a" | "b", label: string, current: string | string[] | undefined) => (
+    <div className="grid gap-1.5">
+      <label htmlFor={name} className="text-sm font-semibold">
+        {label}
+      </label>
+      <select id={name} name={name} defaultValue={typeof current === "string" ? current : ""} className={`${FIELD} min-h-12`}>
+        <option value="" disabled>
+          Choose a version
+        </option>
+        {groups.map((g) => (
+          <optgroup key={g} label={g}>
+            {options.filter((o) => o.group === g).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+  );
+
+  const name = (r: ResultData) => `${r.strategy.name}, version ${r.version.version}`;
+  const rows: [string, (m: PeriodMetrics) => React.ReactNode, "seen" | "held"][] = [
+    ["Return", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "seen"],
+    ["Held-out period", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>, "held"],
+    ["Biggest fall", (m) => signedPct(m.max_drawdown), "seen"],
+    ["Trades", (m) => String(m.trades), "seen"],
+    ["Win rate", (m) => plainPct(m.win_rate), "seen"],
+    ["Sharpe ratio", (m) => m.sharpe.toFixed(2), "seen"],
+  ];
+  const cell = (r: ResultData, which: "seen" | "held", f: (m: PeriodMetrics) => React.ReactNode) => {
+    const m = which === "seen" ? r.backtest?.in_sample : r.backtest?.held_out;
+    return m ? f(m) : NA;
+  };
+
+  const ca = A?.backtest?.curve;
+  const cb = B?.backtest?.curve;
+  const sameDates = !!ca && !!cb && ca.length > 1 && ca.length === cb.length && ca[0].date === cb[0].date && ca[ca.length - 1].date === cb[cb.length - 1].date;
+  const diff = A && B ? lineDiff(A.version.rules_text, B.version.rules_text) : null;
+  const diffB = A && B ? lineDiff(B.version.rules_text, A.version.rules_text) : null;
+
+  return (
+    <div className="mx-auto grid w-full max-w-[1160px] gap-8 px-5 py-6 min-[900px]:px-10">
+      <div className="grid justify-items-start gap-3">
+        <SampleLabel />
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Compare</h1>
+        <Disclaimer />
+      </div>
+
+      {options.length < 2 ? (
+        <section className="grid max-w-md gap-3">
+          <h2 className="text-2xl font-semibold">Nothing to compare yet</h2>
+          <p className="text-ink-secondary">
+            You need two tested versions. Drafts are not listed: they have no results yet.
+          </p>
+          <Link href="/strategies" className={`${SECONDARY_BTN} sm:max-w-xs`}>
+            My strategies
+          </Link>
+        </section>
+      ) : (
+        <form method="get" className="grid items-end gap-4 min-[900px]:grid-cols-[1fr_1fr_auto]">
+          {select("a", "A · solid line", aRef)}
+          {select("b", "B · dashed line", bRef)}
+          <button type="submit" className={`${SECONDARY_BTN} min-[900px]:w-auto`}>
+            Compare
+          </button>
+        </form>
+      )}
+      {options.length >= 2 && !(A && B) ? (
+        <p className="text-ink-secondary" role="status">
+          Choose two tested versions, then press Compare. Drafts are not listed.
+        </p>
+      ) : null}
+
+      {A && B && diff && diffB ? (
+        <>
+          <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] min-[900px]:gap-12">
+            {sameDates && ca && cb ? (
+              <CompareChart a={ca} b={cb} />
+            ) : (
+              <p className="rounded-2xl bg-card p-5 text-ink-secondary">
+                These two tests cover different dates, so there is no shared chart. The table still compares them.
+              </p>
+            )}
+            <div className="grid gap-3">
+              <table className="w-full border-collapse text-start">
+                <caption className="sr-only">Key numbers for A and B</caption>
+                <thead>
+                  <tr className="border-b border-line text-sm text-ink-secondary">
+                    <td className="py-2">
+                      {day(A.backtest!.start_date)} to {day(A.backtest!.end_date)}
+                    </td>
+                    <th scope="col" className="py-2 text-end font-semibold">A</th>
+                    <th scope="col" className="py-2 text-end font-semibold">B</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map(([label, f, which]) => (
+                    <tr key={label}>
+                      <th scope="row" className="py-3 pe-3 text-start font-normal text-ink-secondary">{label}</th>
+                      <td className="py-3 text-end tabular-nums">{cell(A, which, f)}</td>
+                      <td className="py-3 text-end tabular-nums">{cell(B, which, f)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {A.backtest?.in_sample ? (
+                <p className="text-sm text-ink-secondary">
+                  SPY on A&rsquo;s dates: <span className="font-semibold tabular-nums">{signedPct(A.backtest.in_sample.spy_return)}</span>
+                </p>
+              ) : null}
+              <p className="text-sm text-ink-secondary">
+                A is {name(A)}. B is {name(B)}.
+              </p>
+            </div>
+          </div>
+
+          <section aria-labelledby="differ" className="grid gap-3">
+            <h2 id="differ" className="text-2xl font-semibold tracking-tight">
+              Rules that differ
+            </h2>
+            <div className="grid gap-4 min-[900px]:grid-cols-2">
+              {([["A", diffB.added], ["B", diff.added]] as const).map(([side, lines]) => (
+                <div key={side} className="grid content-start gap-2 rounded-2xl bg-card p-5">
+                  <span className="justify-self-start rounded-full bg-neutral-surface px-2.5 py-0.5 text-xs font-semibold">{side}</span>
+                  {lines.length ? lines.map((l) => <p key={l}>{l}</p>) : <p className="text-ink-secondary">Nothing the other side lacks.</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <p className="text-ink-secondary">
+            Picking the best of many versions makes a lucky result more likely. Neither side is marked as better.
+          </p>
+          <Link href={`/strategies/${B.strategy.id}/v/${B.version.version}`} className={`${SECONDARY_BTN} sm:max-w-xs`}>
+            Open {B.strategy.name}, version {B.version.version}
+          </Link>
+        </>
+      ) : null}
+    </div>
+  );
+}

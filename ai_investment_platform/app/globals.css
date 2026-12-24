@@ -80,7 +80,7 @@
   --color-warning-ink: var(--warning-ink);
   --color-chart-line: var(--chart-line);
   --color-field-edge: var(--field-edge);
-  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+  --font-sans: var(--font-app), system-ui, sans-serif;
 }
 
 body {

@@ -12,8 +12,18 @@ export function PageSkeleton() {
         Loading
       </p>
       <div className="h-10 w-3/4 max-w-md animate-pulse rounded bg-neutral-surface" />
-      <div className="mt-6 h-40 animate-pulse rounded-2xl bg-neutral-surface" />
-      <div className="mt-4 h-24 animate-pulse rounded-2xl bg-neutral-surface" />
+      {/* The shape of a strategies list: three rows with a name, a chip and a small chart. */}
+      <div className="mt-6 grid gap-5">
+        {[60, 50, 65].map((w) => (
+          <div key={w} className="flex items-center gap-3">
+            <div className="grid flex-1 gap-2">
+              <div className="h-4 animate-pulse rounded bg-neutral-surface" style={{ width: `${w}%` }} />
+              <div className="h-3 w-1/4 animate-pulse rounded bg-neutral-surface" />
+            </div>
+            <div className="h-7 w-[72px] animate-pulse rounded bg-neutral-surface" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -25,7 +35,7 @@ export function PageError({ error, unstable_retry }: { error: Error & { digest?:
   return (
     <div className="mx-auto grid w-full max-w-[1160px] gap-4 px-5 py-12 min-[900px]:px-10">
       <h1 className="text-3xl font-semibold tracking-tight">We couldn&rsquo;t load this page</h1>
-      <p className="text-ink-secondary">The data is safe. Check your connection, then try again.</p>
+      <p className="max-w-md text-ink-secondary">Our server didn&rsquo;t answer, or your connection dropped. Your data is safe. Try again.</p>
       <button type="button" onClick={() => unstable_retry()} className={`${PRIMARY_BTN} sm:max-w-xs`}>
         Try again
       </button>

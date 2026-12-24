@@ -45,6 +45,7 @@ export async function fetchStrategies(db: SupabaseClient): Promise<StrategySumma
     return {
       strategy,
       versions: versions.length,
+      changed: last.created_at,
       latest: { version: last.version, backtest: newest(tests.filter((t) => t.strategy_version_id === last.id)) },
     };
   });

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Schibsted_Grotesk } from "next/font/google";
+import { Jost } from "next/font/google";
 import "./globals.css";
 
 import { BottomTabs, Sidebar, TopBar } from "@/components/AppNav";
+import { OfflineBanner } from "@/components/OfflineBanner";
 
-const schibsted = Schibsted_Grotesk({
-  variable: "--font-schibsted",
+// The one place the app font is chosen. Change this line (and nothing else) to change it.
+const appFont = Jost({
+  variable: "--font-app",
   subsets: ["latin"],
 });
 
@@ -27,7 +29,7 @@ export default function RootLayout({
       lang="en"
       data-theme="dark"
       data-sidebar="expanded"
-      className={`${schibsted.variable} h-full antialiased`}
+      className={`${appFont.variable} h-full antialiased`}
       // The theme script and browser extensions change attributes on this tag before React loads.
       suppressHydrationWarning
     >
@@ -45,6 +47,7 @@ export default function RootLayout({
           <TopBar />
           <Sidebar />
           <main id="content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+            <OfflineBanner />
             {children}
           </main>
         </div>

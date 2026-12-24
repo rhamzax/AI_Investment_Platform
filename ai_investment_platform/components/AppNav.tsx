@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Briefcase,
   FlaskConical,
   House,
   ListChecks,
@@ -10,6 +11,7 @@ import {
   PanelLeftOpen,
   Search,
   Sun,
+  User,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -19,20 +21,25 @@ import { useState, useSyncExternalStore } from "react";
 import { isAuthPath } from "@/lib/authPaths";
 import { createClient } from "@/lib/supabase/client";
 
-type NavLink = { href: string; label: string; icon: LucideIcon };
+// `tab` is the label on the phone tab bar; links without one are not tabs (Account leads to them).
+type NavLink = { href: string; label: string; icon: LucideIcon; tab?: string; also?: string };
 
-const LINKS: NavLink[] = [
-  { href: "/", label: "Holdings", icon: House },
+// The strategy screens read sample rows, so they exist in development only. In production Home shows Holdings.
+const DEV = process.env.NODE_ENV !== "production";
+const MAIN: NavLink[] = [
+  { href: "/", label: "Home", icon: House, tab: "Home" },
+  ...(DEV
+    ? [
+        { href: "/new", label: "New test", icon: FlaskConical, tab: "New" },
+        { href: "/strategies", label: "Strategies", icon: ListChecks, tab: "Strategies", also: "/compare" },
+      ]
+    : []),
+  { href: "/account", label: "Account", icon: User, tab: "Account" },
+];
+const RESEARCH: NavLink[] = [
+  { href: "/holdings", label: "Holdings", icon: Briefcase },
   { href: "/explore", label: "Explore", icon: Search },
 ];
-// Sample-data screens: development only, never in a production build.
-const SAMPLE_LINKS: NavLink[] =
-  process.env.NODE_ENV !== "production"
-    ? [
-        { href: "/new", label: "New test", icon: FlaskConical },
-        { href: "/strategies", label: "Tests", icon: ListChecks },
-      ]
-    : [];
 
 // One size and stroke for navigation icons.
 const ICON = { size: 20, strokeWidth: 2, "aria-hidden": true, className: "shrink-0" } as const;
@@ -45,8 +52,8 @@ function useHidden() {
   return { pathname, hidden: isAuthPath(pathname) || pathname.startsWith("/login") };
 }
 
-const isActive = (pathname: string, href: string) =>
-  href === "/" ? pathname === "/" : pathname.startsWith(href);
+const isActive = (pathname: string, l: NavLink) =>
+  l.href === "/" ? pathname === "/" : pathname.startsWith(l.href) || (!!l.also && pathname.startsWith(l.also));
 
 function attrStore(cb: () => void) {
   const o = new MutationObserver(cb);
@@ -74,7 +81,7 @@ function useTheme() {
   return { light, toggle: () => remember("theme", light ? "dark" : "light") };
 }
 
-function useSignOut() {
+export function useSignOut() {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
@@ -173,7 +180,7 @@ export function Sidebar() {
     "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink hover:bg-card-hover disabled:cursor-not-allowed disabled:opacity-50";
   const label = HIDE_WHEN_COLLAPSED;
   const item = (l: NavLink) => {
-    const active = isActive(pathname, l.href);
+    const active = isActive(pathname, l);
     return (
       <li key={l.href}>
         <Link
@@ -197,13 +204,11 @@ export function Sidebar() {
         <Logo labelClass={label} />
       </div>
       <nav aria-label="Main" className="grid gap-4">
-        <ul className="grid gap-1">{LINKS.map(item)}</ul>
-        {SAMPLE_LINKS.length ? (
-          <div>
-            <p className={`px-3 pb-1 text-xs font-medium text-ink-secondary [[data-sidebar=collapsed]_&]:sr-only`}>Sample data</p>
-            <ul className="grid gap-1">{SAMPLE_LINKS.map(item)}</ul>
-          </div>
-        ) : null}
+        <ul className="grid gap-1">{MAIN.map(item)}</ul>
+        <div>
+          <p className="px-3 pb-1 text-xs font-medium text-ink-secondary [[data-sidebar=collapsed]_&]:sr-only">Research</p>
+          <ul className="grid gap-1">{RESEARCH.map(item)}</ul>
+        </div>
       </nav>
       <div className="mt-auto grid gap-1 pt-4">
         <button
@@ -260,8 +265,8 @@ export function BottomTabs() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col bg-page px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--border)] min-[900px]:hidden"
       >
-        {[...LINKS, ...SAMPLE_LINKS].map((l) => {
-          const active = isActive(pathname, l.href);
+        {MAIN.map((l) => {
+          const active = isActive(pathname, l);
           return (
             <Link
               key={l.href}
@@ -270,7 +275,7 @@ export function BottomTabs() {
               className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-ink-secondary aria-[current]:bg-card-hover aria-[current]:font-bold aria-[current]:text-ink"
             >
               <l.icon {...ICON} size={24} />
-              {l.label}
+              {l.tab}
             </Link>
           );
         })}

@@ -31,8 +31,8 @@ function curve(): CurvePoint[] {
   return out;
 }
 
-const SEEN: PeriodMetrics = { total_return: 0.184, spy_return: 0.129, max_drawdown: -0.123, trades: 142, win_rate: 0.58, sharpe: 1.12 };
-const HELD: PeriodMetrics = { total_return: 0.021, spy_return: 0.043, max_drawdown: -0.081, trades: 24, win_rate: 0.46, sharpe: 0.31 };
+const SEEN: PeriodMetrics = { total_return: 0.184, spy_return: 0.129, vs_spy_points: 5.5, max_drawdown: -0.123, trades: 142, win_rate: 0.58, sharpe: 1.12 };
+const HELD: PeriodMetrics = { total_return: 0.021, spy_return: 0.043, vs_spy_points: -2.2, max_drawdown: -0.081, trades: 24, win_rate: 0.46, sharpe: 0.31 };
 
 const TRADES: TradeRow[] = Array.from({ length: 30 }, (_, i) => ({
   ticker: ["ACME", "BOLT", "CRUX", "DYNA"][i % 4],
@@ -65,7 +65,9 @@ const spec = {
 const RULES = "Buy when RSI(14) drops below 30 and the price is above its 200-day average.\nSell when RSI(14) rises above 55, after 20 trading days, or if it falls 8% from the buy price.\nBuy ACME, BOLT, CRUX and DYNA, 5% of the account each, at most 20 at once.";
 
 const ver = (strategy: string, n: number): StrategyVersionRow => ({
-  id: `${strategy}-v${n}`, strategy_id: strategy, user_id: USER, version: n, spec, rules_text: RULES,
+  // Earlier versions of the first sample sold at 10%, so "what changed" has something to show.
+  id: `${strategy}-v${n}`, strategy_id: strategy, user_id: USER, version: n, spec,
+  rules_text: strategy === "sample-a" && n < 3 ? RULES.replace("falls 8%", "falls 10%") : RULES,
   source: n === 1 ? "strategist" : "edit", created_at: AT,
 });
 
@@ -83,8 +85,8 @@ const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 const none = { in_sample: null, held_out: null, spy: null, curve: null, trades: null, warnings: null, finished_at: null };
 
 export const sampleBacktests = (): BacktestRow[] => [
-  test({ id: "t-a1", strategy_version_id: "sample-a-v1", in_sample: { ...SEEN, total_return: -0.023 }, held_out: { ...HELD, total_return: -0.04 } }),
-  test({ id: "t-a2", strategy_version_id: "sample-a-v2", in_sample: { ...SEEN, total_return: 0.11 } }),
+  test({ id: "t-a1", strategy_version_id: "sample-a-v1", in_sample: { ...SEEN, total_return: -0.023, vs_spy_points: -15.2 }, held_out: { ...HELD, total_return: -0.04, vs_spy_points: -8.3 } }),
+  test({ id: "t-a2", strategy_version_id: "sample-a-v2", in_sample: { ...SEEN, total_return: 0.11, vs_spy_points: -1.9 } }),
   test({ id: "t-a3", strategy_version_id: "sample-a-v3" }),
   test({ id: "t-b1", strategy_version_id: "sample-b-v1" }),
   test({ id: "t-b2", strategy_version_id: "sample-b-v2", status: "running", created_at: ago(5), ...none }),
@@ -99,7 +101,7 @@ const run = (id: string, over: Partial<AgentRunRow>): AgentRunRow => ({
 });
 
 export const sampleRuns = (): AgentRunRow[] => [
-  run("sample-working", {}),
+  run("sample-working", { step: 2 }),
   run("sample-questions", { status: "needs_answer", questions: ["How big a drop counts as “hard”?", "Which stocks should it trade?"] }),
   run("sample-rules", { status: "done", strategy_version_id: "sample-a-v3" }),
   run("sample-unsupported", { status: "done", idea: "Buy ACME when the news about it turns positive and sell a week later.", unsupported: { missing: "News signals. For now, rules can only use daily prices and trading volume." } }),

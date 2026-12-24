@@ -5,7 +5,9 @@ import { Poller, SlowNotice } from "@/components/Poller";
 import { ResultBody } from "@/components/ResultBody";
 import { RunTestButton } from "@/components/RunTestButton";
 import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
+import { Chip, StatusChip } from "@/components/StrategyBits";
 import { fetchResult, SAMPLES_ON } from "@/lib/queries";
+import { statusOf } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -33,21 +35,20 @@ export default async function ResultPage({
         <Link href={`/strategies/${strategy.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
           Back to {strategy.name}
         </Link>
-        {SAMPLES_ON ? <SampleLabel /> : null}
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-6xl">{strategy.name}</h1>
-        <p className="flex flex-wrap gap-2">
-          <span className="rounded-full bg-neutral-surface px-3 py-1 font-semibold">Version {v.version}</span>
-          {test?.status === "done" ? (
-            <span className="rounded-full bg-neutral-surface px-3 py-1 font-semibold">Tested</span>
-          ) : null}
+        <SampleLabel />
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">{strategy.name}</h1>
+        <p className="flex flex-wrap items-center gap-2">
+          <Chip>Version {v.version}</Chip>
+          <StatusChip status={statusOf(test)} />
         </p>
+        <Disclaimer />
       </div>
 
       {!test ? (
         <section className="grid gap-4">
           <h2 className="text-2xl font-semibold">Not tested yet</h2>
           <p className="text-ink-secondary">Run the test to see how these rules did on past prices.</p>
-          <RunTestButton versionId={v.id} strategyId={strategy.id} version={v.version} sample={SAMPLES_ON} label="Run the test" />
+          <RunTestButton versionId={v.id} strategyId={strategy.id} version={v.version} sample={SAMPLES_ON} label="Run backtest" />
         </section>
       ) : test.status === "running" ? (
         <section className="grid gap-4" aria-labelledby="running">
@@ -65,10 +66,8 @@ export default async function ResultPage({
           <RunTestButton versionId={v.id} strategyId={strategy.id} version={v.version} sample={SAMPLES_ON} label="Run the test again" />
         </section>
       ) : (
-        <ResultBody test={test} versionCount={data.versionCount} />
+        <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} />
       )}
-
-      <Disclaimer />
     </div>
   );
 }

@@ -24,6 +24,9 @@ export type StrategyVersionRow = {
 export type PeriodMetrics = {
   total_return: number;
   spy_return: number;
+  // Strategy return minus SPY return, in percentage points, worked out by the backtester. ASSUMED column name.
+  // The app never subtracts the two returns itself.
+  vs_spy_points?: number;
   max_drawdown: number; // zero or negative
   trades: number;
   win_rate: number; // 0 to 1
@@ -70,6 +73,7 @@ export type AgentRunRow = {
   error: string | null;
   strategy_version_id: string | null;
   tries: number;
+  step?: 1 | 2 | 3 | 4; // NOT in M1-4: which working step the Strategist is on. Assumed; without it no steps are shown.
   cost_cents: number;
   created_at: string;
   // NOT in M1-4: how an "idea not supported" outcome is stored is undecided. Assumed here.
@@ -80,6 +84,7 @@ export type AgentRunRow = {
 export type StrategySummary = {
   strategy: StrategyRow;
   versions: number;
+  changed: string; // when the latest version was saved
   latest: { version: number; backtest: BacktestRow | null };
 };
 

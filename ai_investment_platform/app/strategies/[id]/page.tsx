@@ -1,22 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PRIMARY_BTN } from "@/components/AuthCard";
+import { PRIMARY_BTN, SECONDARY_BTN } from "@/components/AuthCard";
 import { ChangeNumber } from "@/components/ChangeNumber";
 import { Rules } from "@/components/Rules";
 import { RunTestButton } from "@/components/RunTestButton";
 import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
-import { day, signedPct } from "@/lib/format";
-import type { BacktestRow } from "@/lib/m1Types";
+import { Chip, Return, StatusChip } from "@/components/StrategyBits";
+import { day, signedPct, signedPoints, tone } from "@/lib/format";
 import { fetchStrategyDetail, SAMPLES_ON } from "@/lib/queries";
+import { lineDiff, statusOf, STATUS_LABEL } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-function status(t: BacktestRow | null) {
-  if (!t) return "Not tested yet";
-  return t.status === "done" ? "Tested" : t.status === "running" ? "Test running" : "Test failed";
-}
+const H2 = "text-2xl font-semibold tracking-tight";
 
 export default async function StrategyPage({ params }: { params: Promise<{ id: string }> }) {
   if (!SAMPLES_ON) notFound(); // until the backend is ready
@@ -25,93 +23,176 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   if (!detail) notFound();
   const { strategy, versions } = detail;
   const latest = versions[0];
+  const previous = versions[1];
   const test = latest.backtest;
+  const done = test?.status === "done" ? test : null;
+  const diff = previous ? lineDiff(previous.version.rules_text, latest.version.rules_text) : null;
+  const next = latest.version.version + 1;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1160px] gap-12 px-5 py-6 min-[900px]:px-10">
+    <div className="mx-auto grid w-full max-w-[1160px] gap-8 px-5 py-6 min-[900px]:px-10">
       <div className="grid justify-items-start gap-3">
         <Link href="/strategies" className="inline-flex min-h-11 items-center underline underline-offset-4">
-          Back to your strategies
+          Back to my strategies
         </Link>
-        {SAMPLES_ON ? <SampleLabel /> : null}
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-6xl">{strategy.name}</h1>
-        <p className="flex flex-wrap gap-2">
-          <span className="rounded-full bg-neutral-surface px-3 py-1 font-semibold">Version {latest.version.version}, latest</span>
-          {test?.status === "done" ? (
-            <span className="rounded-full bg-neutral-surface px-3 py-1 font-semibold">Tested</span>
-          ) : (
-            <span className="px-1 py-1 text-ink-secondary">{status(test)}</span>
-          )}
+        <SampleLabel />
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">{strategy.name}</h1>
+        <p className="flex flex-wrap items-center gap-2">
+          <Chip>Version {latest.version.version} · latest</Chip>
+          <StatusChip status={statusOf(test)} />
         </p>
-        <div className="mt-2 w-full">
-          {test?.status === "done" || test?.status === "running" ? (
-            <Link
-              href={`/strategies/${strategy.id}/v/${latest.version.version}`}
-              className={`${PRIMARY_BTN} sm:max-w-xs`}
-            >
-              {test.status === "done" ? "See the results" : "See the running test"}
-            </Link>
-          ) : (
-            <RunTestButton
-              versionId={latest.version.id}
-              strategyId={strategy.id}
-              version={latest.version.version}
-              sample={SAMPLES_ON}
-              label={test ? "Run the test again" : "Run the test"}
-            />
-          )}
-        </div>
       </div>
 
-      <section aria-labelledby="rules" className="grid gap-4">
-        <h2 id="rules" className="text-2xl font-semibold tracking-tight min-[900px]:text-4xl">
-          The rules
-        </h2>
-        <Rules text={latest.version.rules_text} />
-      </section>
+      <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] min-[900px]:gap-12">
+        {/* Phone order: result, rules, edit, what changed, versions. Desktop: rules on the left, result and versions on the right. */}
+        <div className="grid gap-8 min-[900px]:contents">
+          <section aria-labelledby="result" className="grid gap-3 min-[900px]:col-start-2 min-[900px]:row-start-1">
+            <h2 id="result" className={H2}>
+              {done ? "Backtest return" : "Not tested yet"}
+            </h2>
+            {done?.in_sample ? (
+              <>
+                <p className="text-sm text-ink-secondary">
+                  {day(done.start_date)} to {day(done.split_date)}, the dates the rules were built on
+                </p>
+                <p className={`text-5xl font-bold leading-tight tracking-tight tabular-nums ${tone(done.in_sample.total_return)}`}>
+                  {signedPct(done.in_sample.total_return)}
+                </p>
+                <p className="text-ink-secondary">
+                  SPY on the same dates: <span className="font-semibold tabular-nums">{signedPct(done.in_sample.spy_return)}</span>
+                  {done.in_sample.vs_spy_points !== undefined ? (
+                    <>
+                      {" "}
+                      · <span className="tabular-nums">{signedPoints(done.in_sample.vs_spy_points)}</span> against SPY
+                    </>
+                  ) : null}
+                </p>
+                {done.held_out ? (
+                  <p>
+                    Held-out dates: <Return value={done.held_out.total_return} />
+                  </p>
+                ) : null}
+                <Disclaimer />
+                <Link
+                  href={`/strategies/${strategy.id}/v/${latest.version.version}`}
+                  className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                >
+                  See full results
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="text-ink-secondary">
+                  {test?.status === "running"
+                    ? "The test is running."
+                    : previous
+                      ? `Version ${previous.version.version} stays as it is. This version needs its own test.`
+                      : "Run the test to see how these rules did on past prices."}
+                </p>
+                {test?.status === "running" ? (
+                  <Link href={`/strategies/${strategy.id}/v/${latest.version.version}`} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+                    See the running test
+                  </Link>
+                ) : (
+                  <RunTestButton
+                    versionId={latest.version.id}
+                    strategyId={strategy.id}
+                    version={latest.version.version}
+                    sample={SAMPLES_ON}
+                    label={test ? "Run backtest again" : "Run backtest"}
+                  />
+                )}
+              </>
+            )}
+          </section>
 
-      <section aria-labelledby="change" className="grid max-w-xl gap-4">
-        <h2 id="change" className="text-2xl font-semibold tracking-tight">
-          Change one number
-        </h2>
-        <ChangeNumber
-          key={latest.version.version}
-          strategyId={strategy.id}
-          baseVersion={latest.version.version}
-          spec={latest.version.spec}
-          sample={SAMPLES_ON}
-        />
-      </section>
+          <section aria-labelledby="rules" className="grid content-start gap-4 min-[900px]:col-start-1 min-[900px]:row-start-1">
+            <h2 id="rules" className={H2}>
+              Rules
+            </h2>
+            <Rules text={latest.version.rules_text} />
+          </section>
 
-      <section aria-labelledby="versions" className="grid gap-3">
-        <h2 id="versions" className="text-2xl font-semibold tracking-tight">
-          Versions
-        </h2>
-        <ul className="divide-y divide-line">
-          {versions.map(({ version, backtest }) => (
-            <li key={version.id}>
+          <section aria-labelledby="edit" className="grid max-w-xl content-start gap-4 min-[900px]:col-start-1 min-[900px]:row-start-3">
+            <h2 id="edit" className={H2}>
+              Edit rules
+            </h2>
+            <ChangeNumber
+              key={latest.version.version}
+              strategyId={strategy.id}
+              baseVersion={latest.version.version}
+              spec={latest.version.spec}
+              sample={SAMPLES_ON}
+            />
+          </section>
+
+          {diff ? (
+            <section aria-labelledby="changed" className="grid content-start gap-3 min-[900px]:col-start-1 min-[900px]:row-start-2">
+              <h2 id="changed" className={H2}>
+                What changed from version {previous.version.version}
+              </h2>
+              {diff.added.length + diff.removed.length === 0 ? (
+                <p className="text-ink-secondary">The rules read the same. Only the numbers behind them may differ.</p>
+              ) : (
+                <ul className="grid gap-3">
+                  {[
+                    ...diff.added.map((l) => ({ l, tag: "Added" })),
+                    ...diff.removed.map((l) => ({ l, tag: "Removed" })),
+                  ].map(({ l, tag }) => (
+                    <li key={tag + l} className="flex items-baseline gap-3">
+                      <span className="w-20 shrink-0">
+                        <Chip>{tag}</Chip>
+                      </span>
+                      <span>{l}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+
+          <section aria-labelledby="versions" className="grid content-start gap-3 min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-2">
+            <h2 id="versions" className={H2}>
+              Versions
+            </h2>
+            <ul className="divide-y divide-line">
+              {versions.map(({ version, backtest }) => {
+                const here = version.version === latest.version.version;
+                const ok = backtest?.status === "done" ? backtest : null;
+                return (
+                  <li key={version.id}>
+                    <Link
+                      href={`/strategies/${strategy.id}/v/${version.version}`}
+                      className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3"
+                    >
+                      <span className="font-semibold">Version {version.version}{here ? " · latest" : ""}</span>
+                      <span className="text-end">{ok?.in_sample ? <Return value={ok.in_sample.total_return} /> : null}</span>
+                      <span className="text-sm text-ink-secondary">{day(version.created_at)}</span>
+                      <span className="text-end text-sm text-ink-secondary">{STATUS_LABEL[statusOf(backtest)]}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            {previous ? (
               <Link
-                href={`/strategies/${strategy.id}/v/${version.version}`}
-                className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3"
+                href={`/compare?a=${strategy.id}:${previous.version.version}&b=${strategy.id}:${latest.version.version}`}
+                className={`${SECONDARY_BTN} sm:max-w-xs`}
               >
-                <span className="font-semibold">Version {version.version}</span>
-                <span className="text-end font-semibold tabular-nums">
-                  {backtest?.status === "done" && backtest.in_sample ? signedPct(backtest.in_sample.total_return) : ""}
-                </span>
-                <span className="text-sm text-ink-secondary">{day(version.created_at)}</span>
-                <span className="text-end text-sm text-ink-secondary">{status(backtest)}</span>
+                Compare version {previous.version.version} and {latest.version.version}
               </Link>
-            </li>
-          ))}
-        </ul>
-        {versions.length > 1 ? (
-          <p className="text-ink-secondary">
-            You have tried {versions.length} versions. The more versions you try, the more likely a good result is luck.
-          </p>
-        ) : null}
-        <p className="text-sm text-ink-secondary">The return shown is for the dates the rules were built on.</p>
-        <Disclaimer />
-      </section>
+            ) : null}
+            {versions.length > 1 ? (
+              <p className="text-ink-secondary">
+                You have tried {versions.length} versions. The more versions you try, the more likely a good result is luck.
+              </p>
+            ) : null}
+            <p className="text-sm text-ink-secondary">
+              Saving an edit makes version {next}. Saved versions never change.
+            </p>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

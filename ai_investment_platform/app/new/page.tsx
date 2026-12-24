@@ -13,7 +13,9 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const H1 = "text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-6xl";
+const STEPS = ["Read your idea", "Choosing the stocks", "Writing the rules", "Checking the rules"];
+
+const H1 ="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-6xl";
 
 export default async function NewPage({
   searchParams,
@@ -39,11 +41,34 @@ export default async function NewPage({
   } else if (run.status === "running") {
     title = "The Strategist is working";
     body = (
-      <section className="grid gap-4">
+      <section className="grid gap-5">
         <Poller active />
+        {run.step ? (
+          <ol className="grid gap-4" aria-label="Progress">
+            {STEPS.map((label, i) => {
+              const state = i + 1 < run.step! ? "done" : i + 1 === run.step ? "now" : "later";
+              return (
+                <li key={label} aria-current={state === "now" ? "step" : undefined} className={`flex items-center gap-3 ${state === "later" ? "text-ink-secondary" : ""} ${state === "now" ? "font-semibold" : ""}`}>
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm ${
+                      state === "done" ? "bg-ink text-page" : state === "now" ? "border-2 border-accent" : "bg-neutral-surface"
+                    }`}
+                  >
+                    {state === "done" ? "✓" : state === "now" ? "●" : i + 1}
+                  </span>
+                  <span>
+                    {label}
+                    {state !== "later" ? <span className="font-normal text-ink-secondary"> · {state === "done" ? "done" : "working"}</span> : null}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : null}
         <p role="status">
-          Turning your idea into rules. This is try {run.tries} of 3. It usually takes under a minute. You can leave this
-          page and it keeps going.
+          Turning your idea into rules. This is try {run.tries} of 3. Usually under a minute. You can leave this page and
+          it keeps going.
         </p>
         <SlowNotice since={run.created_at} />
       </section>
@@ -60,7 +85,13 @@ export default async function NewPage({
           <h2 className="text-xl font-semibold">What went wrong</h2>
           <p className="mt-2">{run.error ?? "The Strategist stopped before it finished."}</p>
         </div>
-        <p className="text-ink-secondary">Try the idea again with fewer conditions, or describe it more simply.</p>
+        <div className="grid gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-secondary">Try</h2>
+          <ul className="grid list-disc gap-1 ps-5">
+            <li>Keep the 2 or 3 conditions that matter most</li>
+            <li>Or describe it more simply</li>
+          </ul>
+        </div>
         <Link href="/new" className={`${PRIMARY_BTN} sm:max-w-xs`}>
           Edit my idea
         </Link>
@@ -68,6 +99,7 @@ export default async function NewPage({
     );
   } else if (run.unsupported) {
     title = "Part of this we can’t do yet";
+    // Section 5 also shows a closest version and a feature request. Neither has a backend row yet, so they are left out.
     body = (
       <section className="grid gap-5">
         <div className="rounded-2xl bg-card p-5">
@@ -83,17 +115,17 @@ export default async function NewPage({
     title = "Here are the rules";
     body = (
       <section className="grid gap-6">
-        <p className="text-ink-secondary">Check they match what you meant. The test below uses exactly these rules.</p>
+        <p className="text-ink-secondary">Check they match what you meant. You can change any of them.</p>
         <div className="rounded-2xl bg-card p-5 min-[900px]:p-8">
           <Rules text={version.rules_text} />
         </div>
         <div className="grid gap-3">
-          <RunTestButton versionId={version.id} strategyId={version.strategy_id} version={version.version} sample={SAMPLES_ON} />
+          <RunTestButton versionId={version.id} strategyId={version.strategy_id} version={version.version} sample={SAMPLES_ON} label="Run backtest" />
           <p className="text-sm text-ink-secondary">
-            Runs the rules on past prices and compares them with SPY, holding back the last part of the dates.
+            Runs exactly these rules on past prices and compares them with SPY, holding back the last part of the dates.
           </p>
           <Link href={`/strategies/${version.strategy_id}`} className={`${SECONDARY_BTN} sm:max-w-xs`}>
-            Change a number first
+            Edit rules
           </Link>
         </div>
       </section>

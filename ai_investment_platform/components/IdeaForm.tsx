@@ -1,6 +1,7 @@
 "use client";
 
 import { FlaskConical } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -20,15 +21,24 @@ export type Blocked = "limit" | "paused" | null;
 export function BlockedBanner({ blocked }: { blocked: Blocked }) {
   if (!blocked) return null;
   return (
-    <div role="status" className="rounded-2xl bg-warning px-4 py-3 text-warning-ink">
+    <div role="status" className="grid gap-1 rounded-2xl bg-warning px-4 py-3 text-warning-ink">
       {blocked === "limit" ? (
         <>
           <p className="font-semibold">You&rsquo;ve used today&rsquo;s ideas</p>
-          <p>More tomorrow (the count resets at midnight UTC). You can still run tests and change a number in your strategies.</p>
+          <p>More after midnight UTC, when the count resets. Until then you can still run backtests and edit rules by number.</p>
         </>
       ) : (
-        <p className="font-semibold">New ideas are paused until tomorrow</p>
+        <>
+          <p className="font-semibold">New ideas are paused until tomorrow</p>
+          <p>
+            The app has reached its daily budget for the AI, across all users. Backtests and editing keep working. This
+            doesn&rsquo;t use any of your own ideas.
+          </p>
+        </>
       )}
+      <Link href="/strategies" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+        Go to my strategies
+      </Link>
     </div>
   );
 }
@@ -86,7 +96,7 @@ export function IdeaForm({ blocked: initialBlocked, sample }: { blocked: Blocked
         disabled={!!blocked}
         aria-invalid={!!error}
         aria-describedby="idea-help idea-error"
-        placeholder="Buy big companies after a sharp drop, sell when they recover"
+        placeholder={blocked ? "Ideas are back after midnight UTC" : "Buy big companies after a sharp drop, sell when they recover"}
         className={FIELD}
       />
       <p id="idea-help" className="text-sm text-ink-secondary">

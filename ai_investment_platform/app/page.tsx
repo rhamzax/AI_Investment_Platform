@@ -1,127 +1,30 @@
-import { AddPositionModal } from "@/components/AddPositionModal";
-import { PortfolioChart } from "@/components/PortfolioChart";
-import { PortfolioTable } from "@/components/PortfolioTable";
-import { RefreshPricesButton } from "@/components/RefreshPricesButton";
-import { StatTile } from "@/components/StatTile";
-import {
-  buildPortfolioSeries,
-  fetchCompanyNames,
-  fetchDailyPrices,
-  latestPriceByTicker,
-} from "@/lib/queries";
+import { IdeaForm } from "@/components/IdeaForm";
+import { SampleLabel } from "@/components/SampleLabel";
+import { StrategiesSection } from "@/components/StrategiesSection";
+import { fetchStrategies, SAMPLES_ON } from "@/lib/queries";
+import { toListRow } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
-import type { Memo, Position } from "@/lib/types";
 
-// Positions/memos/prices change on every action — never serve a
-// build-time-cached snapshot.
+import HoldingsPage from "./holdings/page";
+
 export const dynamic = "force-dynamic";
 
-type Client = Awaited<ReturnType<typeof createClient>>;
+// Home: the idea box, then the strategies list. Plain, made only of the approved parts.
+export default async function HomePage() {
+  // Production keeps showing Holdings until the strategy backend is ready.
+  if (!SAMPLES_ON) return HoldingsPage();
 
-async function getPositions(supabase: Client): Promise<Position[]> {
-  const { data, error } = await supabase
-    .from("positions")
-    .select("*")
-    .order("ticker");
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
-
-async function getLatestMemos(supabase: Client, tickers: string[]): Promise<Record<string, Memo>> {
-  if (tickers.length === 0) return {};
-  const { data, error } = await supabase
-    .from("memos")
-    .select("*")
-    .in("ticker", tickers)
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-
-  const latest: Record<string, Memo> = {};
-  for (const memo of data ?? []) {
-    if (!latest[memo.ticker]) latest[memo.ticker] = memo;
-  }
-  return latest;
-}
-
-export default async function PortfolioPage() {
-  const supabase = await createClient();
-  const positions = await getPositions(supabase);
-  const tickers = positions.map((p) => p.ticker);
-  const [memos, prices, companyNames] = await Promise.all([
-    getLatestMemos(supabase, tickers),
-    fetchDailyPrices(supabase, tickers),
-    fetchCompanyNames(supabase, tickers),
-  ]);
-
-  const latestPrices = latestPriceByTicker(prices);
-  const series = buildPortfolioSeries(positions, prices);
-
-  const totalCostBasis = positions.reduce(
-    (sum, p) => sum + p.shares * p.cost_basis,
-    0,
-  );
-  const totalMarketValue = positions.reduce((sum, p) => {
-    const price = latestPrices[p.ticker];
-    return sum + p.shares * (price ? price.close : p.cost_basis);
-  }, 0);
-  const withThesis = Object.keys(memos).length;
-  const lastSynced = Object.values(latestPrices).sort((a, b) =>
-    b.date.localeCompare(a.date),
-  )[0]?.date ?? null;
-
+  const rows = (await fetchStrategies(await createClient())).map(toListRow);
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-12">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Holdings</h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Bull vs. Bear investment theses, generated on demand.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <RefreshPricesButton lastSynced={lastSynced} />
-          <AddPositionModal />
-        </div>
+    <div className="mx-auto grid w-full max-w-[1160px] gap-10 px-5 py-6 min-[900px]:px-10">
+      <div className="grid justify-items-start gap-3">
+        <SampleLabel />
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight min-[900px]:text-5xl">Describe an idea</h1>
       </div>
-
-      {positions.length > 0 ? (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatTile
-            label="Market value"
-            value={`$${totalMarketValue.toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
-          />
-          <StatTile
-            label="Total cost basis"
-            value={`$${totalCostBasis.toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
-          />
-          <StatTile label="Positions" value={String(positions.length)} />
-          <StatTile
-            label="Theses generated"
-            value={`${withThesis} / ${positions.length}`}
-          />
-        </div>
-      ) : null}
-
-      {positions.length > 0 ? (
-        <div className="mt-6">
-          <PortfolioChart points={series} />
-        </div>
-      ) : null}
-
-      <div className="mt-6">
-        {positions.length === 0 ? (
-          <p className="text-sm text-ink-muted">
-            No positions yet — click &ldquo;Add Position&rdquo; to get started.
-          </p>
-        ) : (
-          <PortfolioTable
-            positions={positions}
-            initialMemos={memos}
-            latestPrices={latestPrices}
-            companyNames={companyNames}
-          />
-        )}
+      <div className="max-w-xl">
+        <IdeaForm blocked={null} sample />
       </div>
+      <StrategiesSection rows={rows} headingId="home-list" />
     </div>
   );
 }
