@@ -53,6 +53,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-6 | The Strategist (idea to checked rules) and plain-English rules written by code. No routes yet | backend-engineer | M1-1 | review |
 | M1-7 | Hand-worked backtest tests, written without seeing the backtester | qa-engineer | M1-1 | review |
 | M1-8 | A real sidebar on desktop, icon tabs on phones, and one icon set across the app | frontend-engineer | M1-5 | doing |
+| M1-9 | Match the approved designs: Home, results, strategies, Strategist steps, compare and account | frontend-engineer | M1-8 | todo |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
