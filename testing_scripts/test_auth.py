@@ -83,14 +83,20 @@ def test_signed_out_visit_reaches_login(driver, wait, base_url, path):
     assert driver.find_elements(*EMAIL_INPUT) and driver.find_elements(*PASSWORD_INPUT)
 
 
-def test_wrong_password_shows_error_and_stays(driver, wait, base_url, test_user):
+WRONG_LOGIN_400 = r"/auth/v1/token\?grant_type=password.*status of 400"
+WRONG_LOGIN_REASON = "Supabase answers 400 to a wrong email or password, and this test sends one on purpose"
+
+
+def test_wrong_password_shows_error_and_stays(driver, wait, base_url, test_user, allow_browser_error):
+    allow_browser_error(WRONG_LOGIN_400, WRONG_LOGIN_REASON)
     log_in(driver, wait, base_url, test_user["email"], "not-the-password-" + uuid.uuid4().hex)
     assert wait_for_alert(driver, wait)
     assert path_of(driver) == "/login"
     assert not sign_out_visible(driver)
 
 
-def test_unknown_email_error_matches_wrong_password(driver, wait, base_url, test_user):
+def test_unknown_email_error_matches_wrong_password(driver, wait, base_url, test_user, allow_browser_error):
+    allow_browser_error(WRONG_LOGIN_400, WRONG_LOGIN_REASON)
     log_in(driver, wait, base_url, test_user["email"], "not-the-password-" + uuid.uuid4().hex)
     wrong_password = wait_for_alert(driver, wait)
 
@@ -198,13 +204,36 @@ def test_session_survives_reload(driver, wait, base_url, signed_in):
 
 def test_sign_out_returns_to_login_and_back_asks_for_login(driver, wait, base_url, signed_in):
     wait.until(EC.visibility_of_element_located(HOLDINGS_MARKER))
+    # Build app history: / -> /explore -> /
+    driver.get(base_url + "/explore")
+    wait.until(lambda d: path_of(d) == "/explore")
+    driver.get(base_url + "/")
+    wait.until(EC.visibility_of_element_located(HOLDINGS_MARKER))
     sign_out(driver, wait)
     wait.until(lambda d: path_of(d) == "/login")
 
-    # The browser's back button must not show the holdings page again.
-    driver.back()
-    wait.until(lambda d: path_of(d) == "/login")
-    assert not driver.find_elements(*HOLDINGS_MARKER)
+    def assert_nothing_private():
+        if not driver.current_url.startswith(base_url):
+            return  # left the app: blank start page
+        assert path_of(driver) == "/login", driver.current_url
+        assert not driver.find_elements(*HOLDINGS_MARKER)
+        assert not sign_out_visible(driver)
+
+    assert_nothing_private()
+    # Press Back until the browser leaves the app (or stops moving).
+    for _ in range(10):
+        before = driver.current_url
+        driver.back()
+        try:
+            WebDriverWait(driver, 3).until(lambda d: d.current_url != before)
+        except TimeoutException:
+            break  # start of history
+        time.sleep(0.5)  # let a redirect or restored page settle before checking
+        assert_nothing_private()
+        if not driver.current_url.startswith(base_url):
+            break
+    else:
+        pytest.fail("Back never left the app after 10 presses")
 
     driver.get(base_url + "/")
     wait.until(lambda d: path_of(d) == "/login")

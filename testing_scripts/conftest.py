@@ -14,6 +14,7 @@ That needs SUPABASE_URL and SUPABASE_SECRET_KEY, read from the environment
 
 import json
 import os
+import re
 import secrets
 import urllib.request
 import uuid
@@ -33,6 +34,7 @@ from supabase import Client, create_client
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:3000").rstrip("/")
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://localhost:8000").rstrip("/")
+ALLOWED_KEY = pytest.StashKey[list]()
 
 
 @pytest.fixture
@@ -276,7 +278,12 @@ def driver():
         options.add_argument("--disable-gpu")
     options.add_argument("--window-size=1400,1000")
 
+    # Chrome keeps the console (console.error, uncaught exceptions, failed
+    # requests) so the browser_errors_check fixture below can read it.
+    options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+
     drv = webdriver.Chrome(options=options)
+    drv.severe_log = []
     # Fail a stuck page load after 30s instead of hanging ~5 min per test.
     drv.set_page_load_timeout(30)
 
@@ -301,7 +308,49 @@ return els.length > 0 && els.every(el => Object.keys(el).some(k => k.startsWith(
 """
 
 
-SCREENSHOT_DIR = Path(__file__).resolve().parent.parent / "logs"
+def collect_severe(drv) -> list[str]:
+    """Moves new SEVERE console entries (errors and uncaught exceptions) into drv.severe_log."""
+    drv.severe_log += [
+        f"{entry.get('source', '')}: {entry['message']}"
+        for entry in drv.get_log("browser")
+        if entry["level"] == "SEVERE"
+    ]
+    return drv.severe_log
+
+
+@pytest.fixture
+def allow_browser_error(request):
+    """
+    allow_browser_error(pattern, reason) lets ONE kind of console error through
+    in this test. pattern is a regex searched in the message: make it name the
+    URL and status. reason is required and says why the error is expected.
+    Never pass a pattern like ".*" or "status of 4".
+    """
+    allowed: list[re.Pattern] = request.node.stash.setdefault(ALLOWED_KEY, [])
+
+    def _allow(pattern: str, reason: str) -> None:
+        assert reason.strip(), "say why this browser error is expected"
+        assert len(pattern) >= 12 and pattern.strip(".*") , "pattern too broad"
+        allowed.append(re.compile(pattern))
+
+    return _allow
+
+
+@pytest.fixture(autouse=True)
+def browser_errors_check(request):
+    """After every Selenium test: any SEVERE console entry fails the test and is printed."""
+    if "driver" not in request.fixturenames:
+        yield
+        return
+    drv = request.getfixturevalue("driver")  # set up first, so quit last
+    yield
+    allowed = request.node.stash.get(ALLOWED_KEY, [])
+    unexpected = [m for m in collect_severe(drv) if not any(p.search(m) for p in allowed)]
+    if unexpected:
+        pytest.fail("Browser console errors:\n" + "\n".join(unexpected), pytrace=False)
+
+
+SCREENSHOT_DIR =Path(__file__).resolve().parent.parent / "logs"
 
 
 @pytest.hookimpl(hookwrapper=True)
