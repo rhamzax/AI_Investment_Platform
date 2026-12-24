@@ -15,19 +15,20 @@ That needs SUPABASE_URL and SUPABASE_SECRET_KEY, read from the environment
 import json
 import os
 import re
-import secrets
+import time
 import urllib.request
 import uuid
+import warnings
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import pytest
 from dotenv import load_dotenv
 from postgrest.exceptions import APIError
 from selenium import webdriver
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from supabase import Client, create_client
 
@@ -125,8 +126,8 @@ TEST_EMAIL = "selenium-owner@agentum.test"
 
 @pytest.fixture(scope="session")
 def test_user(db):
-    password = secrets.token_urlsafe(24)
-    attributes = {"password": password, "email_confirm": True, "app_metadata": {"is_owner": True}}
+    """The test account has no password: it signs in with an admin-made link (see sign_in)."""
+    attributes = {"email_confirm": True, "app_metadata": {"is_owner": True}}
 
     existing, page = None, 1
     while existing is None:
@@ -137,30 +138,138 @@ def test_user(db):
         page += 1
 
     if existing:
-        user = db.auth.admin.update_user_by_id(existing.id, attributes).user
-    else:
-        user = db.auth.admin.create_user({"email": TEST_EMAIL, **attributes}).user
+        # Left over from a crashed run (it may still have an old password): start clean.
+        db.auth.admin.delete_user(existing.id)
+    user = db.auth.admin.create_user({"email": TEST_EMAIL, **attributes}).user
     try:
-        yield {"id": user.id, "email": TEST_EMAIL, "password": password}
+        yield {"id": user.id, "email": TEST_EMAIL}
     finally:
         db.auth.admin.delete_user(user.id)
 
 
-def access_token(user: dict) -> str:
-    """Signs in on a separate client, never on `db`."""
+# Link types for /auth/confirm, best first. design/M0-20.md 6 says to check that
+# type=email accepts a magiclink hash; if it is refused, "magiclink" is used
+# for the rest of the run and a warning says so.
+OTP_TYPES = ["email", "magiclink"]
+
+
+def make_link(db, email: str):
+    """
+    An admin-generated sign-in token and 6-digit code. generate_link sends no
+    email. A user has one live magic-link token, so a new one replaces the last:
+    do not run two sign-ins for the same account at once (no pytest-xdist).
+    """
+    for attempt in range(3):
+        try:
+            return db.auth.admin.generate_link({"type": "magiclink", "email": email}).properties
+        except Exception as error:  # the auth library's error class is named differently across versions
+            if getattr(error, "status", None) != 429 or attempt == 2:
+                raise
+            time.sleep(21)  # Supabase's per-address limit on new links
+    raise AssertionError("unreachable")
+
+
+def make_link_hash(db, email: str) -> str:
+    return make_link(db, email).hashed_token
+
+
+# Runs before any page script. Only a POST to /auth/v1/otp (the request that
+# would send a real email) is answered here; everything else, above all
+# /auth/v1/verify, goes to Supabase.
+STUB_OTP_JS = """
+if (!window.__otpStub) {
+  window.__otpStub = true;
+  const realFetch = window.fetch;
+  window.__otpCalls = [];
+  window.fetch = function (input, init) {
+    const url = String(input && input.url ? input.url : input);
+    const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if (method === 'POST' && new URL(url, location.href).pathname.endsWith('/auth/v1/otp')) {
+      window.__otpCalls.push(url);
+      return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return realFetch.apply(this, arguments);
+  };
+}
+"""
+
+
+def install_otp_stub(driver) -> None:
+    """Call before the page loads. The blocked URL is the second lock: if the stub were missed, the browser refuses the request."""
+    if getattr(driver, "otp_stub_installed", False):
+        return
+    driver.execute_cdp_cmd("Network.enable", {})
+    driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["*/auth/v1/otp*"]})
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": STUB_OTP_JS})
+    driver.otp_stub_installed = True
+
+
+def _use_other_type(refused: str) -> None:
+    warnings.warn(f"/auth/confirm refused type={refused}; using type={OTP_TYPES[1]} for the rest of the run")
+    OTP_TYPES.reverse()
+
+
+def sign_in(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -> None:
+    """
+    Signs the browser in through the real code form. The admin-made code is
+    typed in; the "send a code" request is stubbed (see STUB_OTP_JS), so no
+    email is sent. Never prints the code.
+    """
+    install_otp_stub(driver)
+    code = make_link(db, user["email"]).email_otp
+    assert code, "generate_link returned no email_otp"
+    driver.get(f"{base_url}/login" + (f"?{urlencode({'next': next_path})}" if next_path != "/" else ""))
+    wait.until(lambda d: d.find_elements(*EMAIL_INPUT))
+    driver.find_element(*EMAIL_INPUT).send_keys(user["email"])
+    driver.find_element(*EMAIL_CODE_BUTTON).click()
+    wait.until(lambda d: d.find_elements(*CODE_INPUT))
+    assert driver.execute_script("return (window.__otpCalls || []).length") >= 1, "the code request was not stubbed"
+    driver.find_element(*CODE_INPUT).send_keys(code)
+    try:
+        WebDriverWait(driver, 4).until(lambda d: path_of(d) != "/login")
+    except Exception:  # the form may need Enter; if it auto-submitted we already left
+        if path_of(driver) == "/login":
+            driver.find_element(*CODE_INPUT).send_keys(Keys.ENTER)
+    wait.until(lambda d: path_of(d) != "/login")
+
+
+def access_token(db, user: dict) -> str:
+    """A fresh link, verified on a separate client. Never signs in on `db`."""
     key = os.environ.get("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
     if not key:
         raise RuntimeError("Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY or SUPABASE_PUBLISHABLE_KEY")
-    client = create_client(os.environ["SUPABASE_URL"], key)
-    return client.auth.sign_in_with_password(
-        {"email": user["email"], "password": user["password"]}
-    ).session.access_token
+    last = None
+    for _ in range(2):
+        otp_type = OTP_TYPES[0]
+        client = create_client(os.environ["SUPABASE_URL"], key)
+        try:
+            return client.auth.verify_otp(
+                {"token_hash": make_link_hash(db, user["email"]), "type": otp_type}
+            ).session.access_token
+        except Exception as error:  # a refused type; anything else fails again on the second round
+            last = error
+            _use_other_type(otp_type)
+    raise RuntimeError("Neither type=email nor type=magiclink verified the test account's link") from last
 
 
-# Login form fields: found by type and autocomplete, not by wording.
+def frontend_env(name: str) -> str:
+    """A frontend setting, from the environment or ai_investment_platform/.env.local. May differ from the running server's."""
+    load_dotenv(REPO_ROOT / "ai_investment_platform" / ".env.local")
+    return os.environ.get(name, "")
+
+
+# Login page controls: found by type, autocomplete and wording from the M0-20 interface.
 EMAIL_INPUT = (By.CSS_SELECTOR, "input[type='email']")
-PASSWORD_INPUT = (By.CSS_SELECTOR, "input[autocomplete='current-password']")
-SUBMIT_BUTTON = (By.CSS_SELECTOR, "form button[type='submit']")
+CODE_INPUT = (By.CSS_SELECTOR, "input[autocomplete='one-time-code']")
+
+
+def button_with_text(text: str):
+    return (By.XPATH, f"//*[self::button or self::a][contains(normalize-space(.), '{text}')]")
+
+
+GOOGLE_BUTTON = button_with_text("Continue with Google")
+APPLE_BUTTON = button_with_text("Continue with Apple")
+EMAIL_CODE_BUTTON = button_with_text("Email me a code")
 # Matches "Sign out", "sign-out", "SIGNOUT" ... in the text or the aria-label.
 SIGN_OUT_BUTTON = (
     By.XPATH,
@@ -173,19 +282,10 @@ def path_of(driver) -> str:
     return urlparse(driver.current_url).path.rstrip("/") or "/"
 
 
-def log_in(driver, wait, base_url: str, email: str, password: str) -> None:
-    """Fills in /login and clicks submit. Doesn't wait for the result."""
-    driver.get(f"{base_url}/login")
-    wait.until(EC.element_to_be_clickable(EMAIL_INPUT)).send_keys(email)
-    driver.find_element(*PASSWORD_INPUT).send_keys(password)
-    driver.find_element(*SUBMIT_BUTTON).click()
-
-
 @pytest.fixture
-def signed_in(driver, wait, base_url, test_user) -> dict:
-    """Signs the driver in as the test account through /login."""
-    log_in(driver, wait, base_url, test_user["email"], test_user["password"])
-    wait.until(lambda d: path_of(d) != "/login")
+def signed_in(driver, wait, base_url, db, test_user) -> dict:
+    """Signs the driver in as the test account (admin link through /auth/confirm)."""
+    sign_in(driver, wait, base_url, db, test_user)
     return test_user
 
 
@@ -207,7 +307,7 @@ def hold_position(db, test_user):
             data=json.dumps({"ticker": ticker, "shares": 1, "cost_basis": 100}).encode(),
             headers={
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {access_token(test_user)}",
+                "Authorization": f"Bearer {access_token(db, test_user)}",
             },
             method="POST",
         )
@@ -347,10 +447,21 @@ def browser_errors_check(request):
     allowed = request.node.stash.get(ALLOWED_KEY, [])
     unexpected = [m for m in collect_severe(drv) if not any(p.search(m) for p in allowed)]
     if unexpected:
+        save_screenshot(drv, request.node.name + "-console")
         pytest.fail("Browser console errors:\n" + "\n".join(unexpected), pytrace=False)
 
 
-SCREENSHOT_DIR =Path(__file__).resolve().parent.parent / "logs"
+SCREENSHOT_DIR = Path(__file__).resolve().parent.parent / "logs"
+
+
+def save_screenshot(drv, name: str) -> None:
+    # Test ids like test_x[phone-390-/ticker/<ticker>] hold characters Windows
+    # file names refuse, so keep only safe ones.
+    SCREENSHOT_DIR.mkdir(exist_ok=True)
+    try:
+        drv.save_screenshot(str(SCREENSHOT_DIR / (re.sub(r"[^\w.-]+", "_", name) + ".png")))
+    except Exception:
+        pass
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -360,11 +471,7 @@ def pytest_runtest_makereport(item, call):
     report = (yield).get_result()
     drv = item.funcargs.get("driver")
     if report.when == "call" and report.failed and drv is not None:
-        SCREENSHOT_DIR.mkdir(exist_ok=True)
-        try:
-            drv.save_screenshot(str(SCREENSHOT_DIR / f"{item.name}.png"))
-        except Exception:
-            pass
+        save_screenshot(drv, item.name)
 
 
 @pytest.fixture

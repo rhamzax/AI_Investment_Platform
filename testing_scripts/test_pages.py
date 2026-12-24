@@ -14,14 +14,15 @@ import time
 import uuid
 
 import pytest
-from conftest import collect_severe, held_tickers, log_in, path_of
+from conftest import collect_severe, held_tickers, path_of, sign_in
 from selenium.webdriver.support.ui import WebDriverWait
 
 VIEWPORTS = {  # phone first
     "phone-390": {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True},
     "desktop": {"width": 1400, "height": 1000, "deviceScaleFactor": 1, "mobile": False},
 }
-PAGES = ["/", "/explore", "/ticker/<ticker>", "/login", "/signup", "/reset-password", "/update-password"]
+# /signup, /reset-password and /update-password are gone: they send visitors to /login (test_auth.py).
+PAGES = ["/", "/explore", "/ticker/<ticker>", "/login"]
 MISSING = f"/no-such-page-{uuid.uuid4().hex[:8]}"
 
 # The dev overlay lives in a shadow root, and its corner badge is there even
@@ -69,27 +70,48 @@ def check_page(driver, where: str) -> None:
     assert len(h1s) == 1, f"{where}: {len(h1s)} h1 elements, expected 1"
 
 
-@pytest.mark.parametrize("path", PAGES)
-@pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_page_signed_out(driver, base_url, viewport, path, ticker):
-    set_viewport(driver, viewport)
-    open_page(driver, base_url + path.replace("<ticker>", ticker))
-    check_page(driver, f"signed out {viewport} {path} (at {path_of(driver)})")
+def resolve(request, path: str) -> tuple[str, str]:
+    """(real path, path to show in messages). The ticker fixture is only asked for by the ticker case."""
+    if "<ticker>" not in path:
+        return path, path
+    return path.replace("<ticker>", request.getfixturevalue("ticker")), path
+
+
+def masked(text: str, real: str, template: str) -> str:
+    """Keeps a real ticker out of failure messages: the real path becomes its template."""
+    return text.replace(real, template)
 
 
 @pytest.mark.parametrize("path", PAGES)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_page_signed_in(driver, wait, base_url, test_user, viewport, path, ticker):
+def test_page_signed_out(request, driver, base_url, viewport, path):
+    real, shown_path = resolve(request, path)
     set_viewport(driver, viewport)
-    log_in(driver, wait, base_url, test_user["email"], test_user["password"])
-    wait.until(lambda d: path_of(d) != "/login")
-    open_page(driver, base_url + path.replace("<ticker>", ticker))
-    check_page(driver, f"signed in {viewport} {path} (at {path_of(driver)})")
+    open_page(driver, base_url + real)
+    check_page(driver, masked(f"signed out {viewport} {shown_path} (at {path_of(driver)})", real, shown_path))
 
 
-@pytest.mark.parametrize("signed_in_user", [False, True], ids=["signed-out", "signed-in"])
+@pytest.mark.parametrize("path", PAGES)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_missing_page(driver, wait, base_url, test_user, allow_browser_error, viewport, signed_in_user):
+def test_page_signed_in(request, driver, wait, base_url, db, test_user, viewport, path):
+    real, shown_path = resolve(request, path)
+    set_viewport(driver, viewport)
+    sign_in(driver, wait, base_url, db, test_user)
+    open_page(driver, base_url + real)
+    check_page(driver, masked(f"signed in {viewport} {shown_path} (at {path_of(driver)})", real, shown_path))
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_missing_page_signed_out_goes_to_login(driver, base_url, viewport):
+    # By design the app sends every signed-out visitor to /login, whatever the address.
+    set_viewport(driver, viewport)
+    open_page(driver, base_url + MISSING)
+    assert path_of(driver) == "/login", f"signed out {viewport}: a missing page ended at {path_of(driver)}"
+    check_page(driver, f"signed out {viewport} missing page (at /login)")
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_missing_page_signed_in_shows_not_found(driver, wait, base_url, db, test_user, allow_browser_error, viewport):
     # Chrome logs the 404 of the page itself as a console error. Allowed for
     # this one address only.
     allow_browser_error(
@@ -97,12 +119,10 @@ def test_missing_page(driver, wait, base_url, test_user, allow_browser_error, vi
         "the address does not exist on purpose, so the server answers 404",
     )
     set_viewport(driver, viewport)
-    if signed_in_user:
-        log_in(driver, wait, base_url, test_user["email"], test_user["password"])
-        wait.until(lambda d: path_of(d) != "/login")
+    sign_in(driver, wait, base_url, db, test_user)
     open_page(driver, base_url + MISSING)
-    assert path_of(driver) == MISSING, "a missing page must not redirect"
-    check_page(driver, f"{'signed in' if signed_in_user else 'signed out'} {viewport} {MISSING}")
+    assert path_of(driver) == MISSING, "a missing page must not redirect when signed in"
+    check_page(driver, f"signed in {viewport} missing page")
 
 
 # --------------------------------------------------------------------------
@@ -124,7 +144,7 @@ if (!mark()) {
 HYDRATION_MESSAGE = re.compile(r"hydrat|server rendered HTML|didn't match|did not match", re.I)
 
 
-@pytest.mark.parametrize("path", ["/login", "/signup"])
+@pytest.mark.parametrize("path", ["/login"])
 def test_extension_attribute_on_html_causes_no_hydration_error(driver, base_url, path):
     """
     How we know this fails without the fix: React in dev mode compares the
@@ -137,6 +157,9 @@ def test_extension_attribute_on_html_causes_no_hydration_error(driver, base_url,
     prop locally to confirm it goes red. Needs `next dev`: a production build
     never logs this warning, so the test cannot fail there.
     """
+    driver.get(base_url + path)
+    if not driver.find_elements("css selector", "nextjs-portal"):
+        pytest.skip("production build (no Next.js dev overlay): React only logs this hydration warning in `next dev`, so this test cannot fail here")
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": EXTENSION_JS})
     driver.get(base_url + path)  # waits until React has hydrated
     time.sleep(1.5)
