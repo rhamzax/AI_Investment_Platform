@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, WithJsonSche
 from agents.llm import LLMConfigError, fallback_model, get_configured_llm
 from agents.prompts import STRATEGIST_SYSTEM_PROMPT
 from strategy.describe import describe
+from strategy.possible import problems
 from strategy.spec import SpecError, StrategySpec, parse_spec
 
 log = logging.getLogger(__name__)
@@ -275,6 +276,8 @@ def _judge(out, asked: bool) -> Questions | Built | Unsupported | list[str]:
             return [p[:200] for p in e.problems[:5]]
         spec = None  # a bad "closest" spec is dropped. The missing part is still true
     if reply.kind == "spec":
+        if dead := problems(spec):
+            return [p[:300] for p in dead[:5]]
         return Built(spec, describe(spec))
     return Unsupported(reply.missing, spec)
 

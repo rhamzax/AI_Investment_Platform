@@ -12,6 +12,7 @@ from db.client import get_client
 from limits import quota
 from routes.strategist import start_run
 from strategy.describe import describe
+from strategy.possible import problems
 from strategy.spec import SpecError, parse_spec
 
 router = APIRouter()
@@ -75,6 +76,8 @@ def create_version(strategy_id: UUID, body: VersionIn, user: Annotated[CurrentUs
         new = parse_spec(spec)
     except SpecError as e:
         raise HTTPException(422, " ".join(e.problems)) from None
+    if dead := problems(new):
+        raise HTTPException(422, " ".join(dead))
     stored = new.model_dump(mode="json", exclude_none=True)
     rules_text = describe(new)
     try:
