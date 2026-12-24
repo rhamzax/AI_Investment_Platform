@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Home · Agentum</title><script>document.documentElement.dataset.theme=localStorage.theme||"dark"</script><link rel="stylesheet" href="base.css">
+<style>
+.idea{background:var(--cobalt);color:#fff;margin:0 -20px;overflow:hidden;display:grid}
+.txt{padding:34px 20px 24px}.idea h1{font-size:2.875rem;margin-bottom:20px}
+textarea{display:block;width:100%;height:116px;border:0;border-radius:18px;padding:16px;resize:none;background:var(--field);color:var(--ink)}
+textarea::placeholder{color:var(--soft);opacity:1}.idea :focus-visible{outline-color:var(--sun)}
+.idea .btn{background:var(--sun);color:var(--on-sun);margin-top:12px}
+.idea p{margin-top:16px;font-size:0.9375rem}.idea .err{color:#fff;font-weight:600;margin:10px 0 0}
+.eg{display:block;background:none;border:0;color:#fff;text-align:left;padding:10px 0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.idea img{display:block;width:100%;height:210px;object-fit:cover;object-position:60% 55%}
+.list{padding:42px 0 12px}.list h2{font-size:2rem}.list>p{margin:6px 0 14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:16px 12px;margin:0 -12px;text-decoration:none;border-radius:18px;transition:background-color .15s}
+@media(hover:hover){.row:hover{background:var(--ice)}}
+.row b{font-weight:600;font-size:1.1875rem;line-height:1.25}.row strong{font-weight:600;font-size:1.875rem;line-height:1;text-align:right}
+.row span{color:var(--soft);font-size:0.9375rem}.row .vs{text-align:right}.row .up{color:var(--up)}.row .down{color:var(--down)}.row svg{display:none}
+@media(min-width:900px){.idea{margin:8px 0 0;border-radius:32px;grid-template-columns:1.15fr 1fr;min-height:560px}.txt{padding:52px 48px 40px;display:flex;flex-direction:column;justify-content:center}.idea h1{font-size:4.75rem;margin-bottom:28px}.idea img{height:100%;min-height:0;object-position:75% 60%}.idea picture,.pic{position:relative}.pic img{position:absolute;inset:0}.list{padding:72px 0 90px}.list h2{font-size:2.75rem}.row{grid-template-columns:minmax(0,1fr) 240px 190px;align-items:center;padding:20px 16px;margin:0 -16px}.row b{font-size:1.5rem}.row strong{font-size:2.75rem}.row svg{display:block;width:240px;height:60px;grid-column:2;grid-row:1/3}.row strong,.row .vs{grid-column:3}.row b,.row .un{grid-column:1}.row b{grid-row:1;align-self:end}.row .un{grid-row:2;align-self:start}}
+</style></head><body data-page="Home" class="has-tabs"><div class="wrap"><header class="top"></header><main id="content" tabindex="-1">
+<section class="idea" id="idea"><div class="txt rise"><h1 id="q">What do you want to test?</h1><form action="strategy.html" novalidate><textarea name="idea" aria-labelledby="q" aria-describedby="te" id="t" placeholder="Buy big companies after a sharp drop, sell when they recover"></textarea><p class="err" id="te"></p><button class="btn">Test this idea</button></form><div><p>Or start from one of these:</p><button class="eg" type="button">Buy when the price crosses its 200-day average</button><button class="eg" type="button">Hold the five strongest stocks each month</button></div></div><div class="pic"><img class="night" src="master-night.webp" alt=""><img class="day" src="master.webp" alt=""></div></section>
+<section class="list"><h2>Tests</h2><p class="note">Compared with the S&amp;P 500 (SPY), 2019 to 2025. Sample data. Simulated results, not investment advice.</p>
+<a class="row" href="strategy.html"><b>Buy the dip in an uptrend</b><strong class="num">+18.4%</strong><span class="un">Paper trading now. Fell behind on unseen dates</span><span class="vs up">▲ 6.3 points ahead</span><svg data-s="90210" data-e="18.4" data-v="5" aria-hidden="true"></svg></a>
+<a class="row" href="strategy.html"><b>Five strongest, monthly</b><strong class="num">+16.9%</strong><span class="un">Held up on unseen dates</span><span class="vs up">▲ 4.8 points ahead</span><svg data-s="5" data-e="16.9" data-v="6" aria-hidden="true"></svg></a>
+<a class="row" href="strategy.html"><b>Weekly trend follower</b><strong class="num">−3.2%</strong><span class="un">Fell behind on unseen dates</span><span class="vs down">▼ 15.3 points behind</span><svg data-s="77" data-e="-3.2" data-v="4" aria-hidden="true"></svg></a>
+</section></main></div><script src="nav.js"></script><script>
+document.querySelectorAll(".row svg").forEach(s=>draw(s,[{d:walk(+s.dataset.s,60,+s.dataset.e,+s.dataset.v),c:"var(--line)",w:2.5}],100));
+document.querySelectorAll(".eg").forEach(b=>b.onclick=()=>{t.value=b.textContent;t.focus()});
+document.querySelector("form").onsubmit=v=>{const ok=t.value.trim();t.setAttribute("aria-invalid",!ok);te.textContent=ok?"":"Describe an idea first, or pick one below";if(!ok){v.preventDefault();t.focus()}};
+</script><script src="pick.js"></script></body></html>
