@@ -1,11 +1,17 @@
 import logging
+import os
+import uuid
 from contextlib import asynccontextmanager
+from decimal import Decimal
+from typing import Annotated
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from agents.pipeline import generate_thesis
+from auth import CurrentUser, get_current_user, require_owner
 from db.client import get_client
 from ingestion.base import ensure_ticker
 from ingestion.daily_price import sync_daily_prices
@@ -32,12 +38,30 @@ app.include_router(strategist.router)
 app.include_router(paper.router)
 app.include_router(market.router)
 
-# Single-user demo — tighten this before onboarding real users.
+
+@app.middleware("http")
+async def plain_server_error(request: Request, call_next):
+    # Added before CORSMiddleware, so it sits inside it: the 500 still gets the CORS headers.
+    try:
+        return await call_next(request)
+    except Exception:
+        logging.exception("Unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse({"detail": "Something went wrong on our side. Please try again."}, status_code=500)
+
+
+def parse_cors_origins(raw: str) -> list[str]:
+    """Never "*": a star entry is dropped. Empty or unset means the local frontend."""
+    origins = [o.strip() for o in raw.split(",") if o.strip() and o.strip() != "*"]
+    return origins or ["http://localhost:3000"]
+
+
+CORS_ORIGINS = parse_cors_origins(os.environ.get("CORS_ORIGINS", ""))
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+    allow_credentials=False,  # the token is a Bearer header, not a cookie
 )
 
 
@@ -47,7 +71,9 @@ def health():
 
 
 @app.post("/generate/{ticker}", status_code=202)
-def trigger_generate(ticker: str, background_tasks: BackgroundTasks):
+def trigger_generate(
+    ticker: str, background_tasks: BackgroundTasks, _owner: Annotated[CurrentUser, Depends(require_owner)]
+):
     """Kick off the Bull/Bear/Judge pipeline for a ticker.
 
     Runs in the background (ingestion + 3 LLM calls take a while) — the
@@ -60,13 +86,13 @@ def trigger_generate(ticker: str, background_tasks: BackgroundTasks):
 
 
 class CreatePosition(BaseModel):
-    ticker: str
-    shares: float = Field(gt=0)
-    cost_basis: float = Field(gt=0)
+    ticker: str = Field(min_length=1, max_length=15)
+    shares: Decimal = Field(gt=0, max_digits=20, decimal_places=8)
+    cost_basis: Decimal = Field(gt=0, max_digits=20, decimal_places=8)
 
 
 @app.post("/positions", status_code=201)
-def create_position(body: CreatePosition):
+def create_position(body: CreatePosition, user: Annotated[CurrentUser, Depends(get_current_user)]):
     """Add a new position. Ticker is validated live via yfinance rather than
     a maintained exchange symbol list — works for any ticker yfinance covers
     (NASDAQ, NYSE, etc.), not NASDAQ-only.
@@ -80,7 +106,7 @@ def create_position(body: CreatePosition):
     row = (
         get_client()
         .table("positions")
-        .insert({"ticker": ticker, "shares": body.shares, "cost_basis": body.cost_basis})
+        .insert({"user_id": user.id, "ticker": ticker, "shares": str(body.shares), "cost_basis": str(body.cost_basis)})
         .execute()
     )
 
@@ -96,20 +122,22 @@ def create_position(body: CreatePosition):
 
 
 @app.delete("/positions/{position_id}", status_code=204)
-def delete_position(position_id: str):
-    """Remove a position. Its ticker, prices, theses and memos are kept —
-    they're shared research history, not owned by the position."""
-    deleted = get_client().table("positions").delete().eq("id", position_id).execute().data
+def delete_position(position_id: uuid.UUID, user: Annotated[CurrentUser, Depends(get_current_user)]):
+    """Remove the signed-in user's position (another user's id gives 404). Its ticker, prices,
+    theses and memos are kept — they're shared research history, not owned by the position."""
+    deleted = (
+        get_client().table("positions").delete().eq("id", str(position_id)).eq("user_id", user.id).execute().data
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="Position not found")
 
 
 @app.post("/prices/sync")
-def sync_prices():
-    """Sync daily closes for every ticker currently held in `positions`."""
+def sync_prices(user: Annotated[CurrentUser, Depends(get_current_user)]):
+    """Sync daily closes for every ticker the signed-in user holds."""
     tickers = {
         row["ticker"]
-        for row in get_client().table("positions").select("ticker").execute().data
+        for row in get_client().table("positions").select("ticker").eq("user_id", user.id).execute().data
     }
 
     synced: dict[str, int] = {}

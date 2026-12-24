@@ -1,7 +1,6 @@
 -- AI Investment Research Platform — Supabase schema
 -- Run in the Supabase SQL editor (or via `supabase db push`) against a fresh project.
--- Single-user demo: RLS is enabled everywhere but policies are permissive (allow all).
--- Tighten policies (scope to auth.uid()) before onboarding real users.
+-- RLS is on everywhere: users read only their own rows, writes go through FastAPI.
 
 create extension if not exists "pgcrypto";
 
@@ -23,6 +22,7 @@ create table if not exists tickers (
 -- ---------------------------------------------------------------------------
 create table if not exists positions (
     id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
     ticker text not null references tickers (ticker),
     shares numeric not null,
     cost_basis numeric not null,
@@ -32,6 +32,7 @@ create table if not exists positions (
 );
 
 create index if not exists positions_ticker_idx on positions (ticker);
+create index if not exists positions_user_id_idx on positions (user_id);
 
 -- ---------------------------------------------------------------------------
 -- raw_data_cache: normalized responses from each ingestion source, keyed by
@@ -126,9 +127,8 @@ create trigger positions_set_updated_at
     execute function set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- Row Level Security — enabled but permissive (single-user demo).
--- Anon/auth roles can do everything. Before real users: scope each policy to
--- `auth.uid() = user_id` after adding a user_id column to each table.
+-- Row Level Security (same end state as migrations/001_m0_auth.sql).
+-- Reads only through the publishable key; every write goes through FastAPI with the secret key.
 -- ---------------------------------------------------------------------------
 alter table tickers enable row level security;
 alter table positions enable row level security;
@@ -137,28 +137,38 @@ alter table theses enable row level security;
 alter table memos enable row level security;
 alter table daily_prices enable row level security;
 
-create policy "allow all - tickers" on tickers
-    for all using (true) with check (true);
+create or replace function public.is_owner() returns boolean language sql stable set search_path = public as $$
+  select coalesce((auth.jwt() -> 'app_metadata' ->> 'is_owner')::boolean, false) $$;
 
-create policy "allow all - positions" on positions
-    for all using (true) with check (true);
+drop policy if exists "read own - positions" on positions;
+create policy "read own - positions" on positions for select to authenticated
+  using (user_id = (select auth.uid()));
+drop policy if exists "read - tickers" on tickers;
+create policy "read - tickers" on tickers for select to authenticated using (true);
+drop policy if exists "owner read - theses" on theses;
+create policy "owner read - theses" on theses for select to authenticated using ((select public.is_owner()));
+drop policy if exists "owner read - memos" on memos;
+create policy "owner read - memos" on memos for select to authenticated using ((select public.is_owner()));
+-- Raw prices: any signed-in user, so Holdings values are right for non-owners.
+drop policy if exists "allow all - daily_prices" on daily_prices;
+drop policy if exists "owner read - daily_prices" on daily_prices;
+drop policy if exists "read - daily_prices" on daily_prices;
+create policy "read - daily_prices" on daily_prices for select to authenticated using (true);
+-- raw_data_cache: no policy, so only the secret key can reach it.
 
-create policy "allow all - raw_data_cache" on raw_data_cache
-    for all using (true) with check (true);
-
-create policy "allow all - theses" on theses
-    for all using (true) with check (true);
-
-create policy "allow all - memos" on memos
-    for all using (true) with check (true);
-
-create policy "allow all - daily_prices" on daily_prices
-    for all using (true) with check (true);
+revoke all on tickers, positions, raw_data_cache, theses, memos, daily_prices from anon;
+revoke insert, update, delete, truncate on tickers, positions, raw_data_cache, theses, memos, daily_prices from authenticated;
+revoke all on raw_data_cache from authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Realtime — dashboard subscribes to memos so new verdicts appear live
 -- ---------------------------------------------------------------------------
-alter publication supabase_realtime add table memos;
+do $$ begin
+    if not exists (select 1 from pg_publication_tables
+                   where pubname = 'supabase_realtime' and tablename = 'memos') then
+        alter publication supabase_realtime add table memos;
+    end if;
+end $$;
 
 -- ===========================================================================
 -- M1-4 (same end state as migrations/002_m1_strategies.sql)
