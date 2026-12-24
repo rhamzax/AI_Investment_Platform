@@ -57,6 +57,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-10 | The rest of the 11 approved pages (Verified, paper paused, terms, states), honest loading animations, and the Jost font | frontend-engineer | M1-9 | doing |
 | M1-11 | Change the AI model in one setting: Opus while building, a cheaper one at release | backend-engineer | M1-6 | doing |
 | M1-12 | Connect the real idea flow: tables, login check on the new routes, saving ideas and running tests | backend-engineer | M1-2, M1-6 | doing |
+| M1-13 | Remove all sample data. Every page reads real rows and calls the real routes | frontend-engineer | M1-12 | doing |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
