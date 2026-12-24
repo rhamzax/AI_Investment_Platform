@@ -68,7 +68,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-21 | The Strategist understands common trading words, and says plainly what it can't test | backend-engineer, frontend-engineer | M1-20 | doing |
 | M1-22 | Catch rules that can never trigger, and say when a test bought nothing | quant-engineer, backend-engineer, frontend-engineer | M1-20 | doing |
 | M1-23 | Inspect any date in a backtest: values, holdings, trades, the reason with real numbers, and how each figure is worked out | system-architect, product-designer | M1-20 | doing |
-| M1-24 | SOXL strategies based on the posted Core Position method, tested on real prices | quant-engineer | M1-23 | todo |
+| M1-24 | The Core Position method as a strategy users can test in the app, with each day's orders | system-architect, quant-engineer, backend-engineer, frontend-engineer | M1-23 | doing |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
