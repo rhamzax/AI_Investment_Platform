@@ -1,7 +1,8 @@
 <#
 Runs the Selenium suite against freshly started servers (the Jenkins "Test" stage).
 
-  1. Creates a Python venv (.ci-venv) with the backend + test dependencies.
+  1. Creates a Python venv (.ci-venv) with the backend + test dependencies, then runs the
+     backend unit tests (pytest in backend\). If they fail, the script stops here.
   2. Starts the FastAPI backend on :8000 and the built Next.js frontend on :3000.
   3. Waits until both respond, then runs pytest with headless Chrome.
   4. Always stops both servers. Server output is written to logs\.
@@ -58,6 +59,24 @@ try {
   }
   & $venvPy -m pip install --quiet --disable-pip-version-check -r backend\requirements.txt -r testing_scripts\requirements.txt
   if ($LASTEXITCODE) { throw "pip install failed" }
+
+  # 1b. Backend unit tests first, with the real keys removed from the environment (they must not need
+  # them). They are put back afterwards, even if the tests fail. A failure throws, so Selenium never starts.
+  & $venvPy -m pip install --quiet --disable-pip-version-check -r backend\requirements-dev.txt
+  if ($LASTEXITCODE) { throw "pip install of backend\requirements-dev.txt failed" }
+  $keyNames = "SUPABASE_URL", "SUPABASE_SECRET_KEY", "GEMINI_API_KEY", "FRED_API_KEY",
+              "FINNHUB_API_KEY", "ALPHA_VANTAGE_API_KEY", "SEC_EDGAR_USER_AGENT"
+  $savedKeys = @{}
+  foreach ($n in $keyNames) { $savedKeys[$n] = [Environment]::GetEnvironmentVariable($n, "Process") }
+  Push-Location (Join-Path $root "backend")
+  try {
+    foreach ($n in $keyNames) { [Environment]::SetEnvironmentVariable($n, $null, "Process") }
+    & $venvPy -m pytest -v; $unitExit = $LASTEXITCODE
+  } finally {
+    Pop-Location
+    foreach ($n in $keyNames) { [Environment]::SetEnvironmentVariable($n, $savedKeys[$n], "Process") }
+  }
+  if ($unitExit) { throw "Backend unit tests failed (pytest exit code $unitExit)" }
 
   # 2. Start servers (refuse if something else, e.g. your dev servers, already holds the ports)
   foreach ($port in 3000, 8000) {

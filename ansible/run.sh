@@ -1,4 +1,5 @@
 #!/bin/sh
+# NOT USED by the pipeline since M0-13 (no EC2/Kubernetes deploy). Kept only as a record; nothing runs it.
 set -e
 apt-get update -qq && apt-get install -y -qq openssh-client > /dev/null
 pip install -q ansible-core
