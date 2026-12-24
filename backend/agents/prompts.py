@@ -44,6 +44,11 @@ A StrategySpec has exactly these keys: version (1), name (under 80 characters), 
   ticker, otherwise at most 100.
 - max_positions: a whole number from 1 to {MAX_TICKERS}.
 - rank_by: {{"indicator": i, "period": n, "order": "lowest_first" or "highest_first"}}.
+Loose words are not a reason to refuse. Use these defaults, because the user reads the exact rules before testing:
+- "sharp drop", "dip", "oversold": rsi with period 14 below 30. "recovers", "bounces back": rsi with period 14 above 55.
+- "uptrend": close above the 200-day sma. "strongest": rank_by rsi with period 14, highest_first.
+- "big companies" or "big stocks": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "JPM", "JNJ", "WMT", "XOM"].
+- No stocks named: ["SPY"].
 Long only. No options, news, shorting, margin or intraday data.
 
 An example of a complete reply, for "Buy SPY or QQQ when the close crosses above its 100-day average, sell below it":
