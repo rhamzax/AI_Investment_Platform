@@ -129,7 +129,7 @@ def test_stored_spy_and_trade_returns_are_the_backtesters():
     # (14.9925 / 12.006 - 1) = 24.875%, (18.9905 / 16.008 - 1) = 18.631%
     assert [t.return_pct for t in r.trades] == [D("24.88"), D("18.63")]
     row = backtests.results_row(r)
-    assert row["spy"] == {"total_return": -0.0005}
+    assert row["spy"]["total_return"] == -0.0005  # M1-26: spy also carries "comparison"
     assert [t["return"] for t in row["trades"]] == [0.2488, 0.1863]
 
 

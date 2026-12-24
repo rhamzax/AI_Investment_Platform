@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 HISTORY_DAYS = 14  # price window for last close and day change: covers a long weekend plus a holiday
 PARALLEL = 4  # prices are loaded a few at a time, not all at once
 ORDER_LIMIT = 200
+PAGE = 1000  # the most rows Supabase returns in one call
 ZERO = Decimal(0)
 
 
@@ -56,7 +57,16 @@ def ensure_account(user_id: str) -> dict:
 
 
 def fetch_orders(user_id: str) -> list[dict]:
-    rows = get_client().table("paper_orders").select("*").eq("user_id", user_id).order("placed_at").execute().data
+    """Every order, oldest first. Supabase sends at most 1,000 rows a call, so read page by page."""
+    rows, start = [], 0
+    while True:
+        page = get_client().table("paper_orders").select("*").eq("user_id", user_id) \
+            .order("placed_at").range(start, start + PAGE - 1).execute().data
+        # shortcut: two orders with the same microsecond placed_at on a page edge could swap; add a sequence column if it matters
+        rows += page
+        if len(page) < PAGE:
+            break
+        start += PAGE
     return [_order(r) for r in rows]
 
 
@@ -235,14 +245,16 @@ def account_view(user_id: str) -> dict:
     names = _names(list(ledger.shares))
     for t, n in sorted(ledger.shares.items()):
         avg = ledger.average_cost[t]
-        q = _quote(bars, t) or (avg, avg, None)  # no price: valued at cost, shown as no change
-        price, prev, day = q
+        q = _quote(bars, t)
+        missing = q is None  # no price: valued at cost, and the day change is unknown (null), not zero
+        price, prev, day = q or (avg, avg, None)
         dates.append(day)
         v, d, cost = n * price, n * (price - prev), n * avg
         value, change = value + v, change + d
         holdings.append({"ticker": t, "company_name": names[t], "shares": _q4(n), "average_cost": money(avg),
-                         "price": money(price), "value": money(v), "day_change": money(d),
-                         "day_change_pct": _pct(d, v - d), "total_return": money(v - cost),
+                         "price": money(price), "price_missing": missing, "value": money(v),
+                         "day_change": None if missing else money(d),
+                         "day_change_pct": None if missing else _pct(d, v - d), "total_return": money(v - cost),
                          "total_return_pct": _pct(v - cost, cost)})
     prices = {t: b[-1].close for t, b in bars.items()}
     set_aside = sum((rules.reserve(o, prices.get(o["ticker"])) for o in waiting if o["side"] == "buy"), ZERO)

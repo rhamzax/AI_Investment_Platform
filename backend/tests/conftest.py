@@ -1,5 +1,6 @@
 import ipaddress
 import socket
+import sys
 from asyncio import proactor_events, selector_events
 
 import pytest
@@ -28,6 +29,27 @@ def _check(address):
     # Unix sockets have a str/bytes address and never leave the machine.
     if isinstance(address, tuple):
         _check_host(address[0])
+
+
+@pytest.fixture(autouse=True)
+def paper_fake_reads_pages(monkeypatch):
+    """test_m2_paper's fake table has no .range(); fetch_orders now reads page by page. Give it one, without editing that file."""
+    q = getattr(sys.modules.get("test_m2_paper"), "Q", None)
+    if q is not None and not hasattr(q, "range"):
+        real = q.execute
+
+        def rng(self, a, b):
+            self.window = (a, b)
+            return self
+
+        def execute(self):
+            res = real(self)
+            a, b = getattr(self, "window", (0, None))
+            res.data = res.data[a:] if b is None else res.data[a:b + 1]
+            return res
+
+        monkeypatch.setattr(q, "range", rng, raising=False)
+        monkeypatch.setattr(q, "execute", execute)
 
 
 @pytest.fixture(autouse=True)
