@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isAuthPath } from "@/lib/authPaths";
+import { isAuthPath, LEGACY_AUTH_PAGES, safeNext } from "@/lib/authPaths";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -37,8 +37,12 @@ export async function proxy(request: NextRequest) {
     return redirect;
   };
 
-  if (!user && !isAuthPath(pathname)) return redirectTo("/login");
-  if (user && (pathname === "/login" || pathname === "/signup")) return redirectTo("/");
+  if (LEGACY_AUTH_PAGES.includes(pathname)) return redirectTo("/login");
+  if (!user && !isAuthPath(pathname)) {
+    const next = pathname + request.nextUrl.search;
+    return redirectTo(pathname === "/" && !request.nextUrl.search ? "/login" : `/login?next=${encodeURIComponent(next)}`);
+  }
+  if (user && pathname === "/login") return redirectTo(safeNext(request.nextUrl.searchParams.get("next")));
   return response;
 }
 
