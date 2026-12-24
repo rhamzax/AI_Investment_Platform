@@ -99,7 +99,7 @@ def test_a_cheap_call_is_refunded_not_charged(db):
 
 
 def test_charge_function_is_in_schema_and_migration_with_the_same_grants():
-    for path in ("db/schema.sql", "db/migrations/003_charge_quota.sql"):
+    for path in ("db/schema.sql", "db/migrations/002_m1_strategies.sql"):
         text = (Path(__file__).parents[1] / path).read_text()
         assert "function public.charge_quota(p_cents numeric)" in text
         assert "do update set cents = spend_daily.cents + p_cents;" in text  # no cap in the conflict branch

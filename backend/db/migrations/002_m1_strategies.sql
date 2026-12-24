@@ -160,6 +160,22 @@ revoke execute on function public.refund_quota(uuid, text, numeric) from public,
 grant execute on function public.take_quota(uuid, text, int, numeric) to service_role;
 grant execute on function public.refund_quota(uuid, text, numeric) to service_role;
 
+-- Adds the cost of a call that went over its reservation, even past the daily cap.
+create or replace function public.charge_quota(p_cents numeric)
+returns void language plpgsql set search_path = public as $$
+declare d date := (now() at time zone 'utc')::date;
+begin
+    if p_cents < 0 then raise exception 'bad cents'; end if;
+    if p_cents > 0 then
+        insert into spend_daily (day, cents) values (d, p_cents)
+            on conflict (day) do update set cents = spend_daily.cents + p_cents;
+    end if;
+end;
+$$;
+
+revoke execute on function public.charge_quota(numeric) from public, anon, authenticated;
+grant execute on function public.charge_quota(numeric) to service_role;
+
 alter table strategies enable row level security;
 alter table strategy_versions enable row level security;
 alter table backtests enable row level security;

@@ -52,7 +52,7 @@ def test_add_position(driver, wait, base_url, db, signed_in):
     before = position_ids(db, TICKER, user_id)
 
     # Precondition check: the ticker isn't already held.
-    driver.get(base_url)
+    driver.get(f"{base_url}/holdings")
     wait.until(EC.element_to_be_clickable(OPEN_FORM_BUTTON))
     assert not driver.find_elements(*TICKER_LINK), f"{TICKER} is already on the holdings page"
 

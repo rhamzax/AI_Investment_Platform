@@ -5,6 +5,7 @@ by code from the spec. Nothing an exception says is stored or returned: it goes 
 """
 import logging
 import os
+from datetime import datetime, timezone
 from decimal import Decimal
 from time import monotonic
 from typing import Annotated
@@ -120,7 +121,8 @@ def submit_answers(run_id: UUID, body: AnswersIn, tasks: BackgroundTasks,
     if len(body.answers) != len(rows[0]["questions"] or []):
         raise HTTPException(422, "Give one answer for each question")
     try:  # the status in the filter makes a double submit start one job, not two
-        moved = db.table("agent_runs").update({"status": "running", "answers": body.answers, "step": "reading"}) \
+        moved = db.table("agent_runs").update({"status": "running", "answers": body.answers, "step": "reading",
+                     "created_at": datetime.now(timezone.utc).isoformat()}) \
             .eq("id", str(run_id)).eq("user_id", user.id).eq("status", "needs_answer").execute().data
     except APIError as e:
         if e.code != quota.UNIQUE_VIOLATION:

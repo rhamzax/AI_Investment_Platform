@@ -83,7 +83,7 @@ export default async function AccountPage() {
           ))}
         </ul>
 
-        <SignOutButton />
+        <div className="self-start"><SignOutButton /></div>
         <p className="text-sm text-ink-secondary">Simulated results, not investment advice.</p>
       </div>
     </div>

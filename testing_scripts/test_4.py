@@ -48,7 +48,7 @@ def test_regenerate_thesis(driver, wait, base_url, db, hold_position, claim_rese
     seed_thesis(TICKER)
 
     # Click on the name of the ticker in the holdings table.
-    driver.get(base_url)
+    driver.get(f"{base_url}/holdings")
     wait.until(EC.element_to_be_clickable(TICKER_LINK)).click()
 
     # Verify it opened the ticker page (.../ticker/<ticker>).

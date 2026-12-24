@@ -45,7 +45,7 @@ def test_refresh_prices(driver, wait, base_url, db, hold_position, signed_in):
     # Setup: at least one position is held.
     hold_position(TICKER)
 
-    driver.get(base_url)
+    driver.get(f"{base_url}/holdings")
 
     # Click "Refresh Prices" and verify it changes to "Syncing…".
     wait.until(EC.element_to_be_clickable(REFRESH_BUTTON)).click()
