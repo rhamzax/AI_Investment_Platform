@@ -13,7 +13,7 @@ export const FIELD =
 const EXAMPLES = [
   "Buy when the price crosses its 200-day average",
   "Buy SPY when RSI drops below 30, sell when it rises above 55",
-  "Buy Apple and Microsoft above their 50-day average, with a 10% stop loss",
+  "Buy SPY at the close and sell at the next open",
 ];
 
 export type Blocked = "limit" | "paused" | null;
