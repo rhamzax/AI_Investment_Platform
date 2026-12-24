@@ -1,0 +1,528 @@
+{
+ "ledger": {
+  "rows": [
+   {
+    "date": "2024-01-21",
+    "side": "buy",
+    "shares": 369,
+    "limit": null,
+    "price": 27.0935,
+    "at": "open",
+    "held": 369,
+    "reserve": 10002.48,
+    "health": 1.0,
+    "income": 0.0,
+    "income_total": 0.0,
+    "e": 27.1,
+    "both": false,
+    "value": 20253.3,
+    "next_buy": {
+     "shares": 68,
+     "limit": 15.38
+    },
+    "next_sell": {
+     "shares": 35,
+     "limit": 30.03
+    }
+   },
+   {
+    "date": "2024-01-22",
+    "side": "sell",
+    "shares": 35,
+    "limit": 30.03,
+    "price": 30.015,
+    "at": "limit",
+    "held": 334,
+    "reserve": 10527.75,
+    "health": 1.0,
+    "income": 525.26,
+    "income_total": 525.26,
+    "e": 29.94,
+    "both": false,
+    "value": 20936.07,
+    "next_buy": {
+     "shares": 53,
+     "limit": 18.32
+    },
+    "next_sell": {
+     "shares": 29,
+     "limit": 32.84
+    }
+   },
+   {
+    "date": "2024-01-23",
+    "side": "sell",
+    "shares": 29,
+    "limit": 32.84,
+    "price": 32.8236,
+    "at": "limit",
+    "held": 305,
+    "reserve": 11003.69,
+    "health": 1.0,
+    "income": 475.94,
+    "income_total": 1001.2,
+    "e": 32.79,
+    "both": false,
+    "value": 21850.29,
+    "next_buy": {
+     "shares": 45,
+     "limit": 20.62
+    },
+    "next_sell": {
+     "shares": 26,
+     "limit": 35.83
+    }
+   },
+   {
+    "date": "2024-02-09",
+    "side": "sell",
+    "shares": 17,
+    "limit": 34.8,
+    "price": 34.7826,
+    "at": "limit",
+    "held": 288,
+    "reserve": 11299.34,
+    "health": 1.0,
+    "income": 295.65,
+    "income_total": 1296.86,
+    "e": 34.72,
+    "both": false,
+    "value": 22010.92,
+    "next_buy": {
+     "shares": 24,
+     "limit": 26.25
+    },
+    "next_sell": {
+     "shares": 17,
+     "limit": 36.84
+    }
+   },
+   {
+    "date": "2024-02-11",
+    "side": "sell",
+    "shares": 18,
+    "limit": 36.9,
+    "price": 36.8816,
+    "at": "limit",
+    "held": 270,
+    "reserve": 11631.27,
+    "health": 1.0,
+    "income": 331.93,
+    "income_total": 1628.79,
+    "e": 37.04,
+    "both": false,
+    "value": 23231.16,
+    "next_buy": {
+     "shares": 22,
+     "limit": 27.84
+    },
+    "next_sell": {
+     "shares": 15,
+     "limit": 39.34
+    }
+   },
+   {
+    "date": "2024-02-12",
+    "side": "sell",
+    "shares": 15,
+    "limit": 39.34,
+    "price": 39.3203,
+    "at": "limit",
+    "held": 255,
+    "reserve": 11926.18,
+    "health": 1.0,
+    "income": 294.9,
+    "income_total": 1923.69,
+    "e": 39.22,
+    "both": false,
+    "value": 23420.02,
+    "next_buy": {
+     "shares": 23,
+     "limit": 29.1
+    },
+    "next_sell": {
+     "shares": 16,
+     "limit": 41.74
+    }
+   },
+   {
+    "date": "2024-02-15",
+    "side": "sell",
+    "shares": 15,
+    "limit": 41.79,
+    "price": 41.7691,
+    "at": "limit",
+    "held": 240,
+    "reserve": 12239.44,
+    "health": 1.0,
+    "income": 313.27,
+    "income_total": 2236.96,
+    "e": 41.67,
+    "both": false,
+    "value": 24503.61,
+    "next_buy": {
+     "shares": 20,
+     "limit": 30.96
+    },
+    "next_sell": {
+     "shares": 14,
+     "limit": 44.34
+    }
+   },
+   {
+    "date": "2024-02-16",
+    "side": "sell",
+    "shares": 14,
+    "limit": 44.34,
+    "price": 44.3878,
+    "at": "open",
+    "held": 226,
+    "reserve": 12550.16,
+    "health": 1.0,
+    "income": 310.71,
+    "income_total": 2547.68,
+    "e": 44.25,
+    "both": false,
+    "value": 24955.95,
+    "next_buy": {
+     "shares": 21,
+     "limit": 32.16
+    },
+    "next_sell": {
+     "shares": 14,
+     "limit": 47.27
+    }
+   },
+   {
+    "date": "2024-02-18",
+    "side": "sell",
+    "shares": 13,
+    "limit": 47.16,
+    "price": 47.1364,
+    "at": "limit",
+    "held": 213,
+    "reserve": 12856.55,
+    "health": 1.0,
+    "income": 306.39,
+    "income_total": 2854.06,
+    "e": 46.95,
+    "both": false,
+    "value": 25860.06,
+    "next_buy": {
+     "shares": 19,
+     "limit": 34.28
+    },
+    "next_sell": {
+     "shares": 13,
+     "limit": 50.12
+    }
+   },
+   {
+    "date": "2024-02-19",
+    "side": "sell",
+    "shares": 13,
+    "limit": 50.12,
+    "price": 50.0949,
+    "at": "limit",
+    "held": 200,
+    "reserve": 13182.16,
+    "health": 1.0,
+    "income": 325.62,
+    "income_total": 3179.68,
+    "e": 50.0,
+    "both": false,
+    "value": 25671.84,
+    "next_buy": {
+     "shares": 18,
+     "limit": 37.1
+    },
+    "next_sell": {
+     "shares": 13,
+     "limit": 53.22
+    }
+   },
+   {
+    "date": "2024-02-20",
+    "side": "sell",
+    "shares": 13,
+    "limit": 53.22,
+    "price": 53.1934,
+    "at": "limit",
+    "held": 187,
+    "reserve": 13527.92,
+    "health": 1.0,
+    "income": 345.76,
+    "income_total": 3525.44,
+    "e": 53.48,
+    "both": false,
+    "value": 26839.07,
+    "next_buy": {
+     "shares": 17,
+     "limit": 39.43
+    },
+    "next_sell": {
+     "shares": 11,
+     "limit": 56.99
+    }
+   },
+   {
+    "date": "2024-02-25",
+    "side": "sell",
+    "shares": 13,
+    "limit": 57.54,
+    "price": 57.5112,
+    "at": "limit",
+    "held": 174,
+    "reserve": 13901.74,
+    "health": 1.0,
+    "income": 373.82,
+    "income_total": 3899.26,
+    "e": 57.47,
+    "both": false,
+    "value": 28049.6,
+    "next_buy": {
+     "shares": 17,
+     "limit": 40.49
+    },
+    "next_sell": {
+     "shares": 11,
+     "limit": 61.72
+    }
+   },
+   {
+    "date": "2024-02-27",
+    "side": "sell",
+    "shares": 11,
+    "limit": 61.52,
+    "price": 64.7776,
+    "at": "open",
+    "held": 163,
+    "reserve": 14258.02,
+    "health": 1.0,
+    "income": 356.28,
+    "income_total": 4255.54,
+    "e": 61.35,
+    "both": false,
+    "value": 28911.33,
+    "next_buy": {
+     "shares": 15,
+     "limit": 44.33
+    },
+    "next_sell": {
+     "shares": 10,
+     "limit": 65.6
+    }
+   },
+   {
+    "date": "2024-03-01",
+    "side": "sell",
+    "shares": 11,
+    "limit": 65.94,
+    "price": 65.907,
+    "at": "limit",
+    "held": 152,
+    "reserve": 14620.51,
+    "health": 1.0,
+    "income": 362.49,
+    "income_total": 4618.02,
+    "e": 65.79,
+    "both": false,
+    "value": 29281.17,
+    "next_buy": {
+     "shares": 15,
+     "limit": 46.76
+    },
+    "next_sell": {
+     "shares": 10,
+     "limit": 70.55
+    }
+   },
+   {
+    "date": "2024-03-02",
+    "side": "sell",
+    "shares": 10,
+    "limit": 70.55,
+    "price": 70.5147,
+    "at": "limit",
+    "held": 142,
+    "reserve": 14973.08,
+    "health": 1.0,
+    "income": 352.57,
+    "income_total": 4970.6,
+    "e": 70.42,
+    "both": false,
+    "value": 29422.18,
+    "next_buy": {
+     "shares": 15,
+     "limit": 49.68
+    },
+    "next_sell": {
+     "shares": 10,
+     "limit": 75.61
+    }
+   },
+   {
+    "date": "2024-03-09",
+    "side": "buy",
+    "shares": 17,
+    "limit": 50.65,
+    "price": 50.6753,
+    "at": "limit",
+    "held": 159,
+    "reserve": 14111.6,
+    "health": 1.0,
+    "income": 0.0,
+    "income_total": 4970.6,
+    "e": 62.89,
+    "both": false,
+    "value": 27001.99,
+    "next_buy": {
+     "shares": 23,
+     "limit": 43.09
+    },
+    "next_sell": {
+     "shares": 14,
+     "limit": 67.84
+    }
+   }
+  ],
+  "next_orders": {
+   "buy": {
+    "shares": 23,
+    "limit": 44.03,
+    "why": "Balance price $62.89 minus 2 \u00d7 ATR $9.43"
+   },
+   "sell": {
+    "shares": 15,
+    "limit": 67.61,
+    "why": "Balance price $62.89 plus 0.5 \u00d7 ATR $9.43"
+   },
+   "atr": 9.4329,
+   "health": 1.0,
+   "e": 62.89,
+   "status": "ok",
+   "for_after": "2024-03-10"
+  },
+  "both_limit_days": 0
+ },
+ "core": {
+  "next_orders": {
+   "buy": {
+    "shares": 23,
+    "limit": 44.03,
+    "why": "Balance price $62.89 minus 2 \u00d7 ATR $9.43"
+   },
+   "sell": {
+    "shares": 15,
+    "limit": 67.61,
+    "why": "Balance price $62.89 plus 0.5 \u00d7 ATR $9.43"
+   },
+   "atr": 9.4329,
+   "health": 1.0,
+   "e": 62.89,
+   "status": "ok",
+   "for_after": "2024-03-10"
+  },
+  "both_first": "sell",
+  "both_limit_days": 0,
+  "both_limit_dates": [],
+  "income_taken": 4970.6,
+  "lowest_reserve": {
+   "date": "2024-01-21",
+   "value": 10002.48
+  },
+  "buys": 1,
+  "sells": 14,
+  "days_without_bar": 0,
+  "days_short_history": 0
+ },
+ "warnings": [
+  "too_few_trades"
+ ],
+ "periods": {
+  "in_sample": {
+   "return_pct": 32.61,
+   "spy_return_pct": -0.05,
+   "hold_return_pct": 86.85,
+   "trades": 10,
+   "max_drawdown_pct": 6.65
+  },
+  "held_out": {
+   "return_pct": -1.11,
+   "spy_return_pct": 0.0,
+   "hold_return_pct": -11.26,
+   "trades": 5,
+   "max_drawdown_pct": 11.68
+  }
+ },
+ "comparison": [
+  [
+   "Strategy",
+   20000.0,
+   26226.07,
+   31.13
+  ],
+  [
+   "SPY",
+   20000.0,
+   19990.05,
+   -0.05
+  ],
+  [
+   "SOXL",
+   20000.0,
+   33163.31,
+   65.82
+  ]
+ ],
+ "curve": [
+  [
+   "2024-01-21",
+   20253.3,
+   19990.05,
+   20506.61
+  ],
+  [
+   "2024-01-28",
+   21252.49,
+   19990.05,
+   22381.13
+  ],
+  [
+   "2024-02-04",
+   21032.89,
+   19990.05,
+   21849.77
+  ],
+  [
+   "2024-02-11",
+   23231.16,
+   19990.05,
+   27259.31
+  ],
+  [
+   "2024-02-18",
+   25860.06,
+   19990.05,
+   35170.67
+  ],
+  [
+   "2024-02-25",
+   28049.6,
+   19990.05,
+   43473.17
+  ],
+  [
+   "2024-03-03",
+   28842.82,
+   19990.05,
+   46255.43
+  ],
+  [
+   "2024-03-10",
+   26226.07,
+   19990.05,
+   33163.31
+  ]
+ ]
+}

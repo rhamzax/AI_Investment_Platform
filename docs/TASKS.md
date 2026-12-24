@@ -74,8 +74,9 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-26 | Results open with one big chart and a table: strategy, QQQ and SPY with ending value, return, yearly growth and biggest fall | quant-engineer, backend-engineer, frontend-engineer | M1-23 | doing |
 | M1-27 | Follow the TradingAgents paper: its measurements in every backtest, and its team of agents reviewing a strategy | system-architect | M1-26 | done |
 | M1-28 | Agents that keep trying to improve a strategy, without fooling themselves on past prices | system-architect | M1-27 | done |
-| M1-29 | Paper part A: MACD, Bollinger, ATR and the other named indicators, its five comparison strategies, and Sharpe with a risk-free rate (`docs/design/M1-27.md` A1 to A5) | quant-engineer, backend-engineer, frontend-engineer | M1-27 | todo |
+| M1-29 | Paper part A: MACD, Bollinger, ATR and the other named indicators, its five comparison strategies, and Sharpe with a risk-free rate (`docs/design/M1-27.md` A1 to A5) | quant-engineer, backend-engineer, frontend-engineer | M1-27 | doing |
 | M1-30 | Paper part B: the team of agents reviews a strategy (`docs/design/M1-27.md` B1 to B6) | backend-engineer, frontend-engineer, qa-engineer | M1-29 and Hamza's approval | todo |
+| M1-31 | Check every backtest result against a second, separately written backtester, on real and random prices | qa-engineer | M1-26 | doing |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 

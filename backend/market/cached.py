@@ -5,7 +5,7 @@ from decimal import Decimal
 from threading import Lock
 from typing import Callable
 
-from market.base import Bar, PriceProvider, check_range, check_ticker, normalize
+from market.base import Bar, Details, PriceProvider, SearchHit, check_range, check_ticker, normalize
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ class CachedProvider:
         self._source = type(inner).__name__.removesuffix("Provider").lower() or "unknown"
         self._cache: OrderedDict[tuple[str, date, date, date], tuple[Bar, ...]] = OrderedDict()
         self._refreshed: set[tuple[str, date, date]] = set()  # (ticker, end, today) already downloaded again for a late end
+        self._details: dict[str, tuple[date, Details]] = {}
         self._lock = Lock()  # FastAPI serves requests from several threads
 
     def get_bars(self, ticker: str, start: date, end: date) -> tuple[Bar, ...]:
@@ -57,6 +58,24 @@ class CachedProvider:
             if len(self._cache) > self._max:
                 self._cache.popitem(last=False)
         return bars
+
+    def get_details(self, ticker: str) -> Details:
+        """Kept in memory for the rest of the UTC day. A failure is not kept."""
+        check_ticker(ticker)
+        today = datetime.now(timezone.utc).date()
+        with self._lock:
+            hit = self._details.get(ticker)
+            if hit and hit[0] == today:
+                return hit[1]
+        details = self._inner.get_details(ticker)
+        with self._lock:
+            if len(self._details) >= self._max:
+                self._details.clear()  # shortcut: forgets everything at once, costing one download each
+            self._details[ticker] = (today, details)
+        return details
+
+    def search(self, query: str) -> tuple[SearchHit, ...]:
+        return self._inner.search(query)
 
     def _read(self, ticker: str, start: date, end: date, today: date) -> tuple[Bar, ...] | None:
         """The stored bars, or None for "download again": nothing stored, any row not from today, or a gap at an end."""

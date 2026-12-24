@@ -5,7 +5,7 @@ so two different specs never read the same.
 """
 from decimal import Decimal
 
-from strategy.spec import (Comparison, FieldRef, Group, Indicator, MaxHoldingDays, StopLossPct, StrategySpec,
+from strategy.spec import (Comparison, CorePositionSpec, FieldRef, Group, Indicator, MaxHoldingDays, StopLossPct, StrategySpec,
                            GainTargetPct, Value)
 
 _FIELDS = {"open": "the opening price", "high": "the day's high", "low": "the day's low",
@@ -86,7 +86,23 @@ def _trading(spec: StrategySpec) -> list[str]:
             "Each trade is decided using prices only up to the close of the day before it."]
 
 
-def describe(spec: StrategySpec) -> str:
+def _money(x) -> str:
+    s = f"{Decimal(str(x)):,.2f}"
+    return "$" + s.removesuffix(".00")
+
+
+def _core(spec: CorePositionSpec) -> str:
+    b, m, t = _money(spec.base), _num(spec.m), spec.ticker
+    return (f"Hold about {b} of {t}, with a {b} cash reserve. Each morning, using prices up to the day before: "
+            f"buy at the balance price (base ÷ shares held) minus {_num(spec.buy_atr)} × ATR(14), "
+            f"sell at the balance price plus {_num(spec.sell_atr)} × ATR(14). "
+            f"Each order is about {m} × ATR% × {b}, smaller when the reserve is low. "
+            "Half of each sale (less when the reserve is low) is taken out as income. Orders last one day.")
+
+
+def describe(spec: StrategySpec | CorePositionSpec) -> str:
+    if isinstance(spec, CorePositionSpec):
+        return _core(spec)
     lines = [
         f"Look at {', '.join(spec.universe)} once a day, after the market closes.",
         f"Buy when {_group(spec.entry)}.",

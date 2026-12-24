@@ -15,31 +15,31 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from auth import CurrentUser, get_current_user
-from backtest import BacktestResult, PeriodResult, run_backtest
+from auth import CurrentUser, get_current_user, require_owner
+from backtest import BacktestResult, ComparisonRow, PeriodResult, explain, run_backtest
 from db.client import get_client
 from limits import quota
-from market import CachedProvider, MarketDataError, ProviderUnavailableError
-from market.yfinance_provider import YFinanceProvider
+from market import MarketDataError, ProviderUnavailableError
+from market.shared import provider as shared_provider
 from strategy.spec import parse_spec
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
 TESTS_PER_DAY = 50
+KEEP_DETAILS = 20  # daily records kept per user (docs/design/M1-23.md)
 YEARS = 10
 WARMUP_DAYS = 420  # bars before the start, so the indicators are ready on day one
 FAILED_MESSAGE = "Test failed, try again"
 NEW_YORK = ZoneInfo("America/New_York")
 
-# One provider for the life of the process, so its cache is kept between tests.
-# prices_daily keeps a day's downloads over a restart (see market/cached.py).
-provider = CachedProvider(YFinanceProvider(), table=lambda: get_client().table("prices_daily"))
+provider = shared_provider  # a name here so tests can swap it
 
 WARNING_TEXT = {
     "too_few_trades": "Fewer than 30 trades, so this result could be down to luck.",
     "open_positions": "Some positions were still open when the test ended.",
     "daily_trading_costs": "This trades every day. A cost of 0.05% on each buy and each sell adds up to about 22% a year.",
+    "benchmark_left_out": "A comparison fund had no price on the first day, so it is left out of the comparison.",
 }
 NEVER_TRIGGERED = ("These rules never triggered on these dates, so nothing was bought. "
                    "This tells you nothing about the idea. Check the buy rule.")
@@ -85,6 +85,56 @@ def create_backtest(body: BacktestIn, tasks: BackgroundTasks,
     return JSONResponse({"backtest_id": backtest_id}, status_code=202)
 
 
+# ---- Day by day (owner only, docs/design/M1-23.md) ----
+
+def _record(backtest_id: UUID, user: CurrentUser):
+    """(record, spec) for this user's finished test. Someone else's test, a missing one and a running one all give 404."""
+    db, bid = get_client(), str(backtest_id)
+    test = db.table("backtests").select("strategy_version_id").eq("id", bid).eq("user_id", user.id) \
+        .eq("status", "done").execute().data
+    if not test:
+        raise HTTPException(404, "Test not found")
+    row = db.table("backtest_details").select("*").eq("backtest_id", bid).eq("user_id", user.id).execute().data
+    if not row or row[0]["format"] != 1:
+        return JSONResponse({"detail": "No daily record", "code": "no_details"}, status_code=404)
+    version = db.table("strategy_versions").select("spec").eq("id", test[0]["strategy_version_id"]) \
+        .eq("user_id", user.id).execute().data
+    if not version:
+        raise HTTPException(404, "Test not found")
+    r = row[0]
+    return {"format": r["format"], "days": r["days"], "tickers": r["tickers"], "workings": r["workings"]}, \
+        parse_spec(version[0]["spec"])
+
+
+def _cut(backtest_id: UUID, user: CurrentUser, cut, *args):
+    found = _record(backtest_id, user)
+    if isinstance(found, JSONResponse):
+        return found
+    out = cut(*found, *args)
+    return out
+
+
+@router.get("/backtests/{backtest_id}/details")
+def get_details(backtest_id: UUID, user: Annotated[CurrentUser, Depends(require_owner)]):
+    return _cut(backtest_id, user, explain.details)
+
+
+@router.get("/backtests/{backtest_id}/days/{day}")
+def get_day(backtest_id: UUID, day: date, user: Annotated[CurrentUser, Depends(require_owner)]):
+    out = _cut(backtest_id, user, explain.day, day.isoformat())
+    if out is None:
+        raise HTTPException(404, "Not a trading day in this test")
+    return out
+
+
+@router.get("/backtests/{backtest_id}/tickers/{ticker}")
+def get_ticker(backtest_id: UUID, ticker: str, user: Annotated[CurrentUser, Depends(require_owner)]):
+    out = _cut(backtest_id, user, explain.ticker, ticker)
+    if out is None:
+        raise HTTPException(404, "Not in this test")
+    return out
+
+
 # ---- The job ----
 
 def _years_back(end: date, years: int) -> date:
@@ -125,14 +175,22 @@ def _warning_texts(r: BacktestResult) -> list[str]:
             else WARNING_TEXT.get(w, "Check this result carefully.") for w in r.warnings]
 
 
+def _comparison(c: ComparisonRow) -> dict:
+    # Dollars for start and end, fractions for the rest. cagr is null under a year, never 0.
+    return {"name": c.name, "start": float(c.start_value), "end": float(c.end_value), "return": _frac(c.return_pct),
+            "cagr": None if c.cagr_pct is None else _frac(c.cagr_pct), "max_drawdown": -abs(_frac(c.max_drawdown_pct))}
+
+
 def results_row(r: BacktestResult) -> dict:
+    extra = [c.name for c in r.comparison[2:]]  # benchmarks kept: their values follow SPY's in each curve point
     return {
         "status": "done", "error": None,
         "start_date": r.in_sample.start.isoformat(), "split_date": r.split_date.isoformat(),
         "end_date": r.held_out.end.isoformat(),
         "in_sample": _metrics(r.in_sample), "held_out": _metrics(r.held_out),
-        "spy": {"total_return": _frac(r.spy_return_pct)},
-        "curve": [{"date": d.isoformat(), "strategy": float(s), "spy": float(y)} for d, s, y in r.curve],
+        "spy": {"total_return": _frac(r.spy_return_pct), "comparison": [_comparison(c) for c in r.comparison]},
+        "curve": [{"date": d.isoformat(), "strategy": float(s), "spy": float(y),
+                   **{n.lower(): float(v) for n, v in zip(extra, rest)}} for d, s, y, *rest in r.curve],
         "trades": [{"ticker": t.ticker, "entry_date": t.buy_date.isoformat(), "exit_date": t.sell_date.isoformat(),
                     "return": _frac(t.return_pct), "reason": t.condition} for t in r.trades]
                   + [{"ticker": t.ticker, "entry_date": t.buy_date.isoformat(), "exit_date": None,
@@ -142,7 +200,18 @@ def results_row(r: BacktestResult) -> dict:
     }
 
 
-def _run(backtest_id: str, user_id: str) -> dict:
+def _benchmarks(first: date, end: date) -> dict:
+    """QQQ for the comparison table. If its prices can't be loaded the test finishes without it."""
+    try:
+        bars = provider.get_bars("QQQ", first, end)
+    except MarketDataError:
+        log.warning("No QQQ prices, so the test runs without it", exc_info=True)
+        return {}
+    return {"QQQ": bars} if bars else {}
+
+
+def _run(backtest_id: str, user_id: str) -> tuple[dict, dict | None]:
+    """The row fields and the daily record, from one run."""
     db = get_client()
     row = db.table("backtests").select("strategy_version_id").eq("id", backtest_id).eq("user_id", user_id) \
         .execute().data[0]
@@ -154,12 +223,38 @@ def _run(backtest_id: str, user_id: str) -> dict:
     first = start - timedelta(days=WARMUP_DAYS)
     bars = {t: _get_bars(t, first, end) for t in spec.universe}
     spy = _get_bars("SPY", first, end)
-    return results_row(run_backtest(spec, bars, spy, start, end))
+    result = run_backtest(spec, bars, spy, start, end, benchmarks=_benchmarks(first, end))
+    return results_row(result), result.record
+
+
+def _save_details(backtest_id: str, user_id: str, record: dict) -> bool:
+    """Store the daily record. A failure is logged and the result is still saved without it."""
+    try:
+        get_client().table("backtest_details").upsert(
+            {"backtest_id": backtest_id, "user_id": user_id, "format": record["format"], "days": record["days"],
+             "tickers": record["tickers"], "workings": record["workings"]}, on_conflict="backtest_id").execute()
+        return True
+    except Exception:
+        log.exception("Could not save the daily record for backtest %s", backtest_id)
+        return False
+
+
+def _trim_details(user_id: str) -> None:
+    """Keep the user's newest KEEP_DETAILS records. The tests and their headline numbers stay."""
+    try:
+        db = get_client()
+        rows = db.table("backtest_details").select("backtest_id").eq("user_id", user_id) \
+            .order("created_at", desc=True).execute().data
+        for r in rows[KEEP_DETAILS:]:
+            db.table("backtest_details").delete().eq("backtest_id", r["backtest_id"]).eq("user_id", user_id).execute()
+    except Exception:
+        log.exception("Could not trim the daily records for user %s", user_id)
 
 
 def run_job(backtest_id: str, user_id: str) -> None:
+    record = None
     try:
-        fields = _run(backtest_id, user_id)
+        fields, record = _run(backtest_id, user_id)
     except _Failed as e:
         fields = {"status": "failed", "error": str(e)}
     except Exception:
@@ -167,9 +262,15 @@ def run_job(backtest_id: str, user_id: str) -> None:
         fields = {"status": "failed", "error": FAILED_MESSAGE}
     if fields["status"] == "failed":
         fields["finished_at"] = quota.now_utc().isoformat()
+    saved = record is not None and _save_details(backtest_id, user_id, record)
     try:  # status filter: a row the stale rule or the restart sweep already closed is not reopened
-        get_client().table("backtests").update(fields).eq("id", backtest_id).eq("user_id", user_id) \
-            .eq("status", "running").execute()
+        done = get_client().table("backtests").update(fields).eq("id", backtest_id).eq("user_id", user_id) \
+            .eq("status", "running").execute().data
+        if saved and not done:  # the test was closed meanwhile: drop the record just written
+            get_client().table("backtest_details").delete().eq("backtest_id", backtest_id) \
+                .eq("user_id", user_id).execute()
+        elif saved:
+            _trim_details(user_id)
     except Exception:
         log.exception("Could not save backtest %s", backtest_id)
         try:

@@ -8,7 +8,6 @@ import {
   buildPortfolioSeries,
   fetchDailyPrices,
   fetchStrategies,
-  fetchTopMemosByConfidence,
   latestPriceByTicker,
   read,
 } from "@/lib/queries";
@@ -24,10 +23,9 @@ const ROW = "flex min-h-11 items-center gap-3 px-5 py-3 transition-colors hover:
 // Home is the overview: what you hold and what you have tested. Writing an idea happens on /new.
 export default async function HomePage() {
   const db = await createClient();
-  const [held, loaded, researched] = await Promise.all([
+  const [held, loaded] = await Promise.all([
     db.from("positions").select("*").order("ticker"),
     read(async () => (await fetchStrategies(db)).map(toListRow)),
-    fetchTopMemosByConfidence(db, 5),
   ]);
   if (held.error) throw new Error(held.error.message);
   const positions = (held.data ?? []) as Position[];
@@ -81,26 +79,6 @@ export default async function HomePage() {
               );
             })}
           </section>
-
-          {researched.length > 0 ? (
-            <section aria-labelledby="home-research" className={CARD}>
-              <div className="flex items-center justify-between ps-5 pe-3 pt-2">
-                <h2 id="home-research" className="font-semibold">Research</h2>
-                <Link href="/explore" className="inline-flex min-h-11 items-center px-2 text-xs text-ink-secondary hover:text-ink">
-                  See all
-                </Link>
-              </div>
-              {researched.map((m) => (
-                <Link key={m.id} href={`/ticker/${m.ticker}`} className={`${ROW} border-t border-line`}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{m.ticker}</span>
-                    <span className="block truncate text-xs text-ink-muted">{m.company_name}</span>
-                  </span>
-                  <span className="text-xs capitalize text-ink-secondary">{m.verdict}</span>
-                </Link>
-              ))}
-            </section>
-          ) : null}
         </aside>
       </div>
     </div>

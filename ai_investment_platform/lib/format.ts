@@ -33,11 +33,47 @@ export function tone(fraction: number): string {
   return r > 0 ? "text-good" : r < 0 ? "text-critical" : "text-ink";
 }
 
-export const plainPct = (fraction: number) => `${(fraction * 100).toFixed(0)}%`;
+// Whole dollars, for values the backtester wrote in dollars.
+export const usd0 = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+
+export const plainPct =(fraction: number) => `${(fraction * 100).toFixed(0)}%`;
 
 // Null means the backtester did not give a number: show a dash, never 0.
 export const NONE = "–";
 export const orNone = (value: number | null | undefined, f: (n: number) => string) => (value == null ? NONE : f(value));
+
+// Numbers from the broker API arrive as strings or numbers. Anything that is not a number shows a dash.
+const num = (v: string | number | null | undefined) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+
+export const usd2 = (v: string | number | null | undefined) => {
+  const n = num(v);
+  return n == null ? NONE : USD.format(n);
+};
+export const compact = (v: string | number | null | undefined, prefix = "") => (v == null ? NONE : `${prefix}${COMPACT.format(Number(v))}`);
+export const plainNumber = (v: string | number | null | undefined) => {
+  const n = num(v);
+  return n == null ? NONE : n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+};
+
+// "▲ +$12.40" or "▼ −$3.00". The arrow and sign carry the meaning, not colour.
+export function signedUsd(v: string | number | null | undefined): string {
+  const n = num(v);
+  if (n == null) return NONE;
+  const cents = Math.round(n * 100);
+  if (cents > 0) return `▲ +${USD.format(cents / 100)}`;
+  if (cents < 0) return `▼ ${MINUS}${USD.format(-cents / 100)}`;
+  return USD.format(0);
+}
+export const toneUsd = (v: string | number | null | undefined) => tone(Math.sign(Math.round((num(v) ?? 0) * 100)));
+
+// The API's *_pct fields are percent numbers (1.25 means 1.25%).
+export const signedPercent = (pct: string | number | null | undefined) => {
+  const n = num(pct);
+  return n == null ? NONE : signedPct(n / 100);
+};
+export const tonePercent = (pct: string | number | null | undefined) => tone((num(pct) ?? 0) / 100);
 
 const DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 export const day = (iso: string | null) => (iso ? DATE.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : NONE);

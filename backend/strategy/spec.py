@@ -3,7 +3,7 @@ import re
 from fractions import Fraction
 from typing import Annotated, Literal, Union
 
-from pydantic import (BaseModel, ConfigDict, Discriminator, Field, Tag, ValidationError,
+from pydantic import (BaseModel, ConfigDict, Discriminator, Field, Tag, TypeAdapter, ValidationError,
                       field_validator, model_validator)
 
 FIELDS = ("open", "high", "low", "close", "volume")
@@ -204,6 +204,41 @@ class StrategySpec(_Model):
         return self
 
 
+class CorePositionSpec(_Model):
+    """Core Position Trading (docs/design/M1-24.md). Only the method's numbers; the rest is fixed in code."""
+    version: Annotated[int, Field(strict=True, ge=1, le=1)]
+    kind: Literal["core_position"]
+    name: Annotated[str, Field(strict=True, min_length=1, max_length=80)]
+    ticker: str
+    base: Annotated[float, Field(strict=True, ge=500, le=50_000, allow_inf_nan=False)]
+    m: Annotated[float, Field(strict=True, gt=0, le=2, allow_inf_nan=False)] = 0.5
+    buy_atr: Annotated[float, Field(strict=True, gt=0, le=10, allow_inf_nan=False)] = 2.0
+    sell_atr: Annotated[float, Field(strict=True, gt=0, le=10, allow_inf_nan=False)] = 0.5
+
+    @field_validator("ticker")
+    @classmethod
+    def _ticker(cls, v):
+        if not _TICKER.fullmatch(v):
+            raise ValueError("Ticker is not valid. Use 1 to 10 uppercase letters, digits, '.' or '-', starting with a letter.")
+        return v
+
+    def fraction(self, key: str) -> Fraction:
+        return Fraction(str(getattr(self, key)))  # 0.5 is exactly 1/2, not the binary float
+
+
+def _kind_tag(v):
+    if isinstance(v, dict) and "kind" in v:
+        return "~core" if v["kind"] == "core_position" else None
+    return "~core" if isinstance(v, CorePositionSpec) else "~rules"  # no kind: a rules spec, as before
+
+
+AnySpec = Annotated[
+    Union[Annotated[StrategySpec, Tag("~rules")], Annotated[CorePositionSpec, Tag("~core")]],
+    Discriminator(_kind_tag, custom_error_type="kind", custom_error_message="kind must be core_position or left out"),
+]
+_ANY = TypeAdapter(AnySpec)
+
+
 class SpecError(ValueError):
     """Short, actionable problems with a spec. Never echoes the user's input."""
 
@@ -244,12 +279,12 @@ def _size_problem(data) -> str | None:
     return None
 
 
-def parse_spec(data) -> StrategySpec:
+def parse_spec(data) -> StrategySpec | CorePositionSpec:
     problem = _size_problem(data)
     if problem:
         raise SpecError([problem])
     try:
-        return StrategySpec.model_validate(data)
+        return _ANY.validate_python(data)
     except ValidationError as e:
         problems = []
         for err in e.errors(include_input=False, include_url=False)[:MAX_PROBLEMS]:

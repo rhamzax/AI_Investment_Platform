@@ -334,9 +334,9 @@ def test_backtest_reaches_done_with_the_frontend_shape(client, db, sample_prices
     for period in (row["in_sample"], row["held_out"]):
         assert set(period) == {"total_return", "spy_return", "vs_spy_points", "max_drawdown", "trades", "win_rate", "sharpe"}
         assert abs(period["total_return"]) < 50 and period["max_drawdown"] <= 0 and 0 <= period["win_rate"] <= 1
-    assert row["spy"].keys() == {"total_return"}
+    assert row["spy"].keys() == {"total_return", "comparison"}  # M1-26
     # weekly for 10 years is about 523 points, M1-4 says at most 520
-    assert 0 < len(row["curve"]) <= 530 and row["curve"][0].keys() == {"date", "strategy", "spy"}
+    assert 0 < len(row["curve"]) <= 530 and row["curve"][0].keys() == {"date", "strategy", "spy", "qqq"}
     assert all(set(t) == {"ticker", "entry_date", "exit_date", "return", "reason"} for t in row["trades"])
     assert all(isinstance(w, str) and " " in w for w in row["warnings"])
     json.dumps(row)  # storable as jsonb

@@ -12,6 +12,7 @@ import {
   Search,
   Sun,
   User,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -26,14 +27,13 @@ type NavLink = { href: string; label: string; icon: LucideIcon; tab?: string; al
 
 const MAIN: NavLink[] = [
   { href: "/", label: "Home", icon: House, tab: "Home" },
-  { href: "/new", label: "New test", icon: FlaskConical, tab: "New" },
+  { href: "/new", label: "New test", icon: FlaskConical }, // not a tab: Home and Strategies link to it
+  { href: "/portfolio", label: "Portfolio", icon: Wallet, tab: "Portfolio" },
+  { href: "/explore", label: "Explore", icon: Search, tab: "Explore", also: "/ticker" },
   { href: "/strategies", label: "Strategies", icon: ListChecks, tab: "Strategies", also: "/compare" },
   { href: "/account", label: "Account", icon: User, tab: "Account" },
 ];
-const RESEARCH: NavLink[] = [
-  { href: "/holdings", label: "Holdings", icon: Briefcase },
-  { href: "/explore", label: "Explore", icon: Search },
-];
+const RESEARCH: NavLink[] = [{ href: "/holdings", label: "Holdings", icon: Briefcase }];
 
 // One size and stroke for navigation icons.
 const ICON = { size: 20, strokeWidth: 2, "aria-hidden": true, className: "shrink-0" } as const;
@@ -260,7 +260,7 @@ export function BottomTabs() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col bg-page px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--border)] min-[900px]:hidden"
       >
-        {MAIN.map((l) => {
+        {MAIN.filter((l) => l.tab).map((l) => {
           const active = isActive(pathname, l);
           return (
             <Link
