@@ -45,7 +45,8 @@ pipeline {
         SEC_EDGAR_USER_AGENT  = credentials('sec-edgar-user-agent')
       }
       steps {
-        // Starts backend (:8000) + frontend (:3000), runs pytest headless, stops both.
+        // Backend unit tests (pytest in backend/), then starts backend (:8000) + frontend (:3000),
+        // runs the Selenium tests headless, stops both. A failing unit test fails the stage.
         bat 'powershell -NoProfile -ExecutionPolicy Bypass -File jenkins\\run-selenium.ps1'
       }
       post {

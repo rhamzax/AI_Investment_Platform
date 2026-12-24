@@ -1,7 +1,8 @@
 <#
 Runs the Selenium suite against freshly started servers (the Jenkins "Test" stage).
 
-  1. Creates a Python venv (.ci-venv) with the backend + test dependencies.
+  1. Creates a Python venv (.ci-venv) with the backend + test dependencies, then runs the
+     backend unit tests (pytest in backend\). If they fail, the script stops here.
   2. Starts the FastAPI backend on :8000 and the built Next.js frontend on :3000.
   3. Waits until both respond, then runs pytest with headless Chrome.
   4. Always stops both servers. Server output is written to logs\.
@@ -58,6 +59,13 @@ try {
   }
   & $venvPy -m pip install --quiet --disable-pip-version-check -r backend\requirements.txt -r testing_scripts\requirements.txt
   if ($LASTEXITCODE) { throw "pip install failed" }
+
+  # 1b. Backend unit tests first: no secrets, no servers. A failure throws, so Selenium never starts.
+  & $venvPy -m pip install --quiet --disable-pip-version-check -r backend\requirements-dev.txt
+  if ($LASTEXITCODE) { throw "pip install of backend\requirements-dev.txt failed" }
+  Push-Location (Join-Path $root "backend")
+  try { & $venvPy -m pytest -v; $unitExit = $LASTEXITCODE } finally { Pop-Location }
+  if ($unitExit) { throw "Backend unit tests failed (pytest exit code $unitExit)" }
 
   # 2. Start servers (refuse if something else, e.g. your dev servers, already holds the ports)
   foreach ($port in 3000, 8000) {
