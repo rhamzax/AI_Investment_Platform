@@ -22,7 +22,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-13 | Take EC2, the server containers and Kubernetes out of the pipeline. Keep Terraform and propose what it should manage | devops-engineer | M0-10 | done |
 | M0-14 | Product review of the current app from screenshots: what to change, most important first | product-manager | | done |
 | M0-15 | Style guide and mock-ups in the Robinhood and Wealthsimple style, with our own colours. Hamza picks before anything is built | product-designer | | done |
-| M0-16 | Build the approved look (`docs/design/new-look/`) and the sign-in page with passkeys and an email code. Google and Apple stay hidden | frontend-engineer | M0-15, M0-20 | doing |
+| M0-16 | Build the approved look (`docs/design/new-look/`) and the sign-in page with passkeys and an email code. Google and Apple stay hidden | frontend-engineer | M0-15, M0-20 | review |
 | M0-17 | Redesign sign-up and login as a short step-by-step flow, in the Wealthsimple style | product-designer | M0-15 | dropped |
 | M0-18 | Phone-first pass over every mock-up, plus the landing page people reach from a shared link | product-designer | M0-17 | dropped |
 | M0-19 | Link previews for LinkedIn and X, home screen icon and full-screen mode, and a check inside both apps' browsers | frontend-engineer | M0-16 | todo |
@@ -47,8 +47,9 @@ Later milestones are broken into tasks when the one before them is done.
 |---|---|---|---|---|
 | M1-1 | StrategySpec schema, indicators and signals, with proof by test that no signal uses future prices | quant-engineer | | doing |
 | M1-2 | Backtester: next-day fills, slippage, held-out period, SPY comparison, warnings | quant-engineer | M1-1 | todo |
-| M1-3 | PriceProvider: one place all prices come from, with a sample one for tests | backend-engineer | | doing |
-| M1-4 | Design: tables, routes, running a test, and the Strategist | system-architect | M0-1 | doing |
+| M1-3 | PriceProvider: one place all prices come from, with a sample one for tests | backend-engineer | | review |
+| M1-4 | Design: tables, routes, running a test, and the Strategist | system-architect | M0-1 | review |
+| M1-5 | The M1 screens (new idea, strategies, results), built against sample rows that never reach a production build | frontend-engineer | M0-16 | doing |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
