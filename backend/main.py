@@ -1,7 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
 
-import yfinance as yf
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -12,7 +11,7 @@ from ingestion.base import ensure_ticker
 from ingestion.daily_price import sync_daily_prices
 from ingestion.validate import resolve_ticker
 from limits.quota import sweep_running
-from routes import backtests, strategies, strategist
+from routes import backtests, market, paper, strategies, strategist
 
 logging.basicConfig(level=logging.INFO)
 
@@ -30,6 +29,8 @@ app = FastAPI(title="Agentum", lifespan=lifespan)
 app.include_router(backtests.router)
 app.include_router(strategies.router)
 app.include_router(strategist.router)
+app.include_router(paper.router)
+app.include_router(market.router)
 
 # Single-user demo — tighten this before onboarding real users.
 app.add_middleware(
@@ -56,34 +57,6 @@ def trigger_generate(ticker: str, background_tasks: BackgroundTasks):
     ticker = ticker.upper()
     background_tasks.add_task(generate_thesis, ticker)
     return {"status": "accepted", "ticker": ticker}
-
-
-@app.get("/tickers/search")
-def search_tickers(q: str):
-    """Autocomplete for the Add Position ticker field, backed by Yahoo
-    Finance's search — so users pick from real matches instead of typing an
-    arbitrary symbol.
-    """
-    q = q.strip()
-    if len(q) < 1:
-        return {"results": []}
-
-    try:
-        quotes = yf.Search(q, max_results=8).quotes
-    except Exception:
-        logging.exception("Ticker search failed for query %r", q)
-        return {"results": []}
-
-    results = [
-        {
-            "ticker": quote["symbol"],
-            "company_name": quote.get("longname") or quote.get("shortname") or quote["symbol"],
-            "exchange": quote.get("exchDisp"),
-        }
-        for quote in quotes
-        if quote.get("quoteType") == "EQUITY" and quote.get("symbol")
-    ]
-    return {"results": results}
 
 
 class CreatePosition(BaseModel):

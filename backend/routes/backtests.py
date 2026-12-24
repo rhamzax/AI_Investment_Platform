@@ -19,8 +19,8 @@ from auth import CurrentUser, get_current_user
 from backtest import BacktestResult, PeriodResult, run_backtest
 from db.client import get_client
 from limits import quota
-from market import CachedProvider, MarketDataError, ProviderUnavailableError
-from market.yfinance_provider import YFinanceProvider
+from market import MarketDataError, ProviderUnavailableError
+from market.shared import provider as shared_provider
 from strategy.spec import parse_spec
 
 log = logging.getLogger(__name__)
@@ -32,9 +32,7 @@ WARMUP_DAYS = 420  # bars before the start, so the indicators are ready on day o
 FAILED_MESSAGE = "Test failed, try again"
 NEW_YORK = ZoneInfo("America/New_York")
 
-# One provider for the life of the process, so its cache is kept between tests.
-# prices_daily keeps a day's downloads over a restart (see market/cached.py).
-provider = CachedProvider(YFinanceProvider(), table=lambda: get_client().table("prices_daily"))
+provider = shared_provider  # a name here so tests can swap it
 
 WARNING_TEXT = {
     "too_few_trades": "Fewer than 30 trades, so this result could be down to luck.",
