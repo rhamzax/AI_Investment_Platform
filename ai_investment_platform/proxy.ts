@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isAuthPath, LEGACY_AUTH_PAGES, safeNext } from "@/lib/authPaths";
+import { isPublicPath, LEGACY_AUTH_PAGES, safeNext } from "@/lib/authPaths";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -38,7 +38,7 @@ export async function proxy(request: NextRequest) {
   };
 
   if (LEGACY_AUTH_PAGES.includes(pathname)) return redirectTo("/login");
-  if (!user && !isAuthPath(pathname)) {
+  if (!user && !isPublicPath(pathname)) {
     // Sign-in codes and errors never travel inside next.
     const kept = new URLSearchParams(request.nextUrl.searchParams);
     ["code", "token_hash", "error", "error_code", "error_description"].forEach((k) => kept.delete(k));

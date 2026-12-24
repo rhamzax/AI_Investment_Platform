@@ -14,18 +14,23 @@ export function Poller({ active }: { active: boolean }) {
   return null;
 }
 
-// Appears 60 s after `since`. Starts hidden, so the server and browser agree on the first paint.
+// After 20 s from `since` says it is still working; after 60 s switches to the "taking longer" notice.
+// The time comes from the row, so leaving and coming back picks up where it was. Starts hidden, so the server and browser agree on the first paint.
 export function SlowNotice({ since }: { since: string }) {
   const [now, setNow] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+  const age = now - new Date(since).getTime();
+  const slow = age > 60_000;
   return (
-    <p role="status" className="rounded-2xl bg-warning px-4 py-3 text-warning-ink empty:hidden">
-      {now - new Date(since).getTime() > 60_000
+    <p role="status" className={`rounded-2xl px-4 py-3 empty:hidden ${slow ? "bg-warning text-warning-ink" : "bg-card"}`}>
+      {slow
         ? "Taking longer than usual. You can leave this page. It keeps going and the result will be here when it is done."
-        : ""}
+        : age > 20_000
+          ? "Still working. Nothing is stuck. You can leave this page and come back."
+          : ""}
     </p>
   );
 }

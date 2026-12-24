@@ -110,6 +110,32 @@ html {
   }
 }
 
+/* Waiting animations. Only transform, opacity and stroke move. The reduced-motion rule above switches every animation off,
+   so the plain styles here are the still version: ticks drawn in full, the ring as an arc, rules and charts fully shown. */
+@keyframes ring-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes stroke-in {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes stroke-loop {
+  0% { stroke-dashoffset: 1; }
+  75%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.ring { transform-origin: 50% 50%; animation: ring-spin 0.9s linear infinite; }
+/* pathLength="1" on the element makes 1 the whole line, whatever its size. */
+.tick { stroke-dasharray: 1; animation: stroke-in 0.35s ease-out both; }
+.draw { stroke-dasharray: 1; animation: stroke-in 1s ease-out both; }
+.draw-loop { stroke-dasharray: 1; stroke-dashoffset: 0.4; animation: stroke-loop 2.4s ease-in-out infinite; }
+.rise { animation: rise 0.3s ease-out both; animation-delay: calc(var(--i, 0) * 110ms); }
+.fade-in { animation: fade-in 0.5s ease-out both; }
+
 /* Sign-in artwork as a CSS background: only the file for this size and mode is downloaded. */
 .assay {
   background: var(--surface-page) url(/assay-wide-night.webp) 72% 30% / cover no-repeat;

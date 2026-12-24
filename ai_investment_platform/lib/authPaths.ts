@@ -12,6 +12,11 @@ export function isAuthPath(pathname: string): boolean {
   );
 }
 
+// The only two pages, besides sign-in, that a signed-out visitor may read. Exact matches: /terms/x is not public.
+export const LEGAL_PAGES = ["/terms", "/privacy"];
+
+export const isPublicPath = (pathname: string): boolean => isAuthPath(pathname) || LEGAL_PAGES.includes(pathname);
+
 // Where to go after sign-in: a path on this site that is not a sign-in page.
 // The path is resolved first, then checked, and the checked value is what is
 // returned, so the browser can never read it differently. Plain characters only:

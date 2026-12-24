@@ -77,8 +77,34 @@ export type AgentRunRow = {
   cost_cents: number;
   created_at: string;
   // NOT in M1-4: how an "idea not supported" outcome is stored is undecided. Assumed here.
-  unsupported?: { missing: string } | null;
+  // `closest_rules` is the nearest rules text the app can build, when there is one.
+  unsupported?: { missing: string; closest_rules?: string | null } | null;
+  // NOT in M1-4: answer choices, one list per question (same order as `questions`). An empty or missing list means a text box.
+  options?: string[][] | null;
+}
+
+// Sample-only shapes for the pages whose tables do not exist yet. Every number is stored, never worked out here.
+export type UsageRow = {
+  ideas: { used: number; limit: number };
+  backtests: { used: number; limit: number };
+  saved: { used: number; limit: number };
+  paper: { used: number; limit: number };
+  idea_chars: number;
 };
+
+export type PaperRow = {
+  id: string;
+  strategy_id: string;
+  name: string;
+  state: "paused_loss" | "waiting_price";
+  value: string; // already formatted, e.g. "$81,190"
+  high: string;
+  loss: string; // "−$20,810 (−20.4%)"
+  paused_on: string;
+  spy_since: string;
+  positions: { ticker: string; shares: number; value: string; change: string }[];
+  orders: { title: string; detail: string; price: string; status: "waiting" | "filled"; why?: string; why_waiting?: string }[];
+};;
 
 // What the pages need, joined from the rows above.
 export type StrategySummary = {

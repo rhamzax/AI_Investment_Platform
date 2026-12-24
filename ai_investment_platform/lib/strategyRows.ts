@@ -52,6 +52,29 @@ export function toListRow({ strategy, versions, changed, latest }: StrategySumma
   };
 }
 
+const NUM = /\d+(?:\.\d+)?%?/g;
+const shape = (line: string) => line.replace(NUM, "#");
+
+// "What changed": a line that only differs in its numbers is one "Changed" item with "(was 30)". Other lines are Added or Removed.
+export function changeList(prev: string, next: string) {
+  const { added, removed } = lineDiff(prev, next);
+  const left = [...removed];
+  const out: { tag: "Changed" | "Added" | "Removed"; text: string }[] = [];
+  for (const line of added) {
+    const i = left.findIndex((r) => shape(r) === shape(line));
+    if (i < 0) {
+      out.push({ tag: "Added", text: line });
+      continue;
+    }
+    const [old] = left.splice(i, 1);
+    const now = line.match(NUM) ?? [];
+    const was = (old.match(NUM) ?? []).filter((n, k) => n !== now[k]).join(", ");
+    out.push({ tag: "Changed", text: `${line.replace(/\.$/, "")}${was ? ` (was ${was})` : ""}` });
+  }
+  for (const r of left) out.push({ tag: "Removed", text: r });
+  return out;
+}
+
 // Lines in `next` that `prev` does not have, and the other way round. For "what changed" and "rules that differ".
 export function lineDiff(prev: string, next: string) {
   const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);

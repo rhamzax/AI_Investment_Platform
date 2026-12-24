@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { WorkingOnIt } from "@/components/BuildProgress";
 import { Poller, SlowNotice } from "@/components/Poller";
+import { RunningChart } from "@/components/RunningChart";
 import { ResultBody } from "@/components/ResultBody";
 import { RunTestButton } from "@/components/RunTestButton";
 import { Disclaimer, SampleLabel } from "@/components/SampleLabel";
@@ -56,7 +58,8 @@ export default async function ResultPage({
           <h2 id="running" className="text-2xl font-semibold">
             Running the test
           </h2>
-          <p role="status">Checking the rules on past prices. This usually takes under 10 seconds.</p>
+          <RunningChart />
+          <WorkingOnIt>Checking the rules on past prices.</WorkingOnIt>
           <SlowNotice since={test.created_at} />
         </section>
       ) : test.status === "failed" ? (
@@ -66,7 +69,9 @@ export default async function ResultPage({
           <RunTestButton versionId={v.id} strategyId={strategy.id} version={v.version} sample={SAMPLES_ON} label="Run the test again" />
         </section>
       ) : (
-        <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} />
+        <div className="fade-in">
+          <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} />
+        </div>
       )}
     </div>
   );
