@@ -1,0 +1,8 @@
+# M1-16: survive a busy AI model, and keep downloaded prices
+
+1. Seen live: Gemini answered 503 "high demand" and the user got "The assistant is unavailable right now". In `backend/agents/`, when the Strategist's model fails with a 429, a 5xx or a timeout after its own retry, use a second model for the rest of that run. The name comes from a new setting `STRATEGIST_FALLBACK_MODEL`, default `google_genai:gemini-3.8-flash`; empty turns it off. A bad key or a bad request does not fall back. The run's time limit, three tries and spending limits still hold. Cost uses the price of the model that answered: check `_settle` in `routes/strategist.py`, which prices every call with one model today, and make sure the reservation covers the dearer model.
+2. If both fail, the message says the AI service is busy and the idea was not used up. Return a way for the page to tell this from an idea it could not build, using the fields `agent_runs` already has.
+3. `backend/market/cached.py` and `routes/backtests.py`: read and write the `prices_daily` table (it exists, see `002_m1_strategies.sql`), so a restart does not download ten years again. Rows are fresh if `fetched_on` is today (UTC). Adjusted prices change when a stock splits or pays a dividend, so replace a ticker's whole history when refreshing, never mix two downloads. Read past Supabase's 1,000 rows per request. If the refresh fails, return the error as today: no stale prices without saying so.
+4. Names in `.env.example`. Tests with a fake model and a fake table, no network.
+
+Run `python -m pytest backend`. Answer under 130 words with the real output.
