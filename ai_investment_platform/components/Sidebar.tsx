@@ -16,12 +16,30 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
 
   if (isAuthPath(pathname)) return null;
 
   async function handleSignOut() {
     setSigningOut(true);
-    await createClient().auth.signOut();
+    setSignOutError("");
+    const auth = createClient().auth;
+    let failed = true;
+    try {
+      // A global sign-out keeps the session in this browser when the network fails.
+      failed = !!(await auth.signOut()).error;
+    } catch {}
+    if (failed) {
+      try {
+        // Local scope clears this browser's session before any request is sent.
+        failed = !!(await auth.signOut({ scope: "local" })).error;
+      } catch {}
+    }
+    setSigningOut(false);
+    if (failed) {
+      setSignOutError("Could not sign out. Please try again.");
+      return;
+    }
     router.replace("/login");
     router.refresh();
   }
@@ -63,6 +81,11 @@ export function Sidebar() {
       >
         {signingOut ? "Signing out…" : "Sign out"}
       </button>
+      {signOutError ? (
+        <p role="alert" className="mt-2 px-3 text-xs text-ink-secondary">
+          {signOutError}
+        </p>
+      ) : null}
     </aside>
   );
 }

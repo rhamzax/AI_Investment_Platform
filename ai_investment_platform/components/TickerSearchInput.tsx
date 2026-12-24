@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 
 export type TickerMatch = {
   ticker: string;
@@ -21,6 +21,7 @@ export function TickerSearchInput({
   const [results, setResults] = useState<TickerMatch[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Bumped on every keystroke/select so a slow, older search can't overwrite newer results.
@@ -44,15 +45,18 @@ export function TickerSearchInput({
     const id = searchId.current;
     timer.current = setTimeout(async () => {
       let found: TickerMatch[] = [];
+      let message = "";
       try {
         const res = await apiFetch(`/tickers/search?q=${encodeURIComponent(value)}`);
         const body = await res.json();
         found = body.results ?? [];
-      } catch {
-        // leave found empty: the dropdown shows "No matches."
+      } catch (err) {
+        // The server's own text for a 403; otherwise leave found empty ("No matches.").
+        if (err instanceof ApiError && err.status === 403) message = err.message;
       }
       if (id !== searchId.current) return;
       setResults(found);
+      setSearchError(message);
       setOpen(true);
       setLoading(false);
     }, 300);
@@ -115,7 +119,8 @@ export function TickerSearchInput({
             <p className="px-3 py-2 text-xs text-ink-muted">Searching…</p>
           ) : results.length === 0 ? (
             <p className="px-3 py-2 text-xs text-ink-muted">
-              {query.trim().length > 0 ? "No matches." : "Start typing a company or ticker."}
+              {searchError ||
+                (query.trim().length > 0 ? "No matches." : "Start typing a company or ticker.")}
             </p>
           ) : (
             results.map((match) => (

@@ -31,7 +31,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 
   if (res.status === 401) {
     // Sign out first, or /login would bounce a still-"signed in" user straight back.
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     // Full reload, so no signed-in state lingers. apiFetch has no router to use.
     window.location.replace(`${window.location.origin}/login`);
     throw new ApiError(401, "Your session has ended. Please sign in again.");

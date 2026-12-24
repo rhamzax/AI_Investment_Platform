@@ -29,13 +29,9 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setSubmitting(true);
     setError("");
-    const { error } = await createClient().auth.resetPasswordForEmail(email);
+    await createClient().auth.resetPasswordForEmail(email);
     setSubmitting(false);
-    if (error?.status === 429) {
-      setError("Too many attempts. Please wait a few minutes and try again.");
-      return;
-    }
-    // Any other result looks the same, so this page never says whether an account exists.
+    // Every result looks the same (a 429 only happens for real accounts), so this page never says whether an account exists.
     setDone(true);
   }
 

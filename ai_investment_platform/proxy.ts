@@ -43,5 +43,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Skip only Next's assets and the exact files in public/ (a path like /ticker/AAPL.png still needs login).
+  matcher: [
+    "/((?!_next/static/|_next/image|favicon\\.ico$|(?:file|globe|next|vercel|window)\\.svg$).*)",
+  ],
 };
