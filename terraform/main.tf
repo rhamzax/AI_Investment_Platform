@@ -1,4 +1,7 @@
-# One EC2 server for stages 6-8. State is local (terraform.tfstate in this
+# NOT USED by the pipeline since M0-13: Jenkins no longer runs terraform. Kept ONLY
+# so Hamza can run `terraform destroy` on the existing EC2 server (see docs/DEPLOY.md).
+# Delete this file once the destroy is done and the AWS console shows nothing left.
+# One EC2 server (was stages 6-8). State is local (terraform.tfstate in this
 # folder, inside the Jenkins workspace), so reruns reuse the same server.
 terraform {
   required_providers {

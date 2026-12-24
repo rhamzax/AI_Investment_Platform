@@ -1,4 +1,5 @@
 <#
+NOT USED since M0-13 (the Run Container stage is gone). Delete this file.
 Writes ansible/backend.env from the Jenkins credential env vars, so the Run
 Container stage can copy it to the server (docker run --env-file). LF line
 endings: docker would otherwise keep a trailing \r on every value.

@@ -1,4 +1,5 @@
 #!/bin/bash
+# NOT USED by the pipeline since M0-13 (no EC2/Kubernetes deploy). Kept only as a record; nothing runs it.
 set -e
 
 APP="web-project"
