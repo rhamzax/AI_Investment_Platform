@@ -120,7 +120,7 @@ export function IdeaForm({ off = false, initialIdea = "" }: { off?: boolean; ini
           disabled={!!blocked}
           aria-invalid={!!error}
           aria-describedby="idea-help idea-error"
-          placeholder={blocked ? "Ideas are back after midnight UTC" : "Buy big companies after a sharp drop, sell when they recover"}
+          placeholder={blocked ? "Ideas are back after midnight UTC" : "Buy Apple when it drops 5% in a day, sell after a 10% gain or a 5% loss"}
           className="block w-full resize-none bg-transparent px-5 py-3 text-base text-ink outline-none placeholder:text-ink-secondary disabled:opacity-60"
         />
         <div className="flex items-center justify-between gap-4 border-t border-line px-5 py-3">

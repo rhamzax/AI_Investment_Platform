@@ -11,7 +11,7 @@ import { NotSetUp } from "@/components/NotSetUp";
 import { Poller, SlowNotice } from "@/components/Poller";
 import { Rules } from "@/components/Rules";
 import { RunTestButton } from "@/components/RunTestButton";
-import { fetchAgentRun, fetchUsage, fetchVersionById, read } from "@/lib/queries";
+import { fetchAgentRun, fetchStrategyDetail, fetchUsage, fetchVersionById, read } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function NewPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { run: runId, edit: editId } = await searchParams;
+  const { run: runId, edit: editId, from: fromId } = await searchParams;
   const supabase = await createClient();
 
   // The run id is in the address, so a reload comes back to the same state.
@@ -36,7 +36,11 @@ export default async function NewPage({
     const run = typeof runId === "string" ? await fetchAgentRun(supabase, runId) : null;
     const version =
       run?.status === "done" && run.strategy_version_id ? await fetchVersionById(supabase, run.strategy_version_id) : null;
-    return { run, version, draft: editRun?.idea ?? "" };
+    // `from` is a strategy id: the box opens with its rules, written by code, so no user text is in the address.
+    const from = typeof fromId === "string" && !editRun && !run ? await fetchStrategyDetail(supabase, fromId) : null;
+    const rules = from?.versions[0]?.version.rules_text;
+    // shortcut: cut at 900 characters (the idea limit is 1000), which can end mid-sentence on a very long rule set.
+    return { run, version, draft: editRun?.idea ?? (rules ? `Change these rules: ${rules.slice(0, 900)}\n\nChange: ` : "") };
   });
   if (loaded.ready && typeof runId === "string" && !loaded.data.run) notFound();
   const run = loaded.ready ? loaded.data.run : null;
