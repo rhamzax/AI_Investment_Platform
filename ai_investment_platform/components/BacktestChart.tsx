@@ -1,20 +1,28 @@
 "use client";
 
+import { useCallback, useState } from "react";
+
 import type { CurvePoint, TradeRow } from "@/lib/m1Types";
-import { day, signedPct, signedPoints } from "@/lib/format";
+import { day, usd0 as usd } from "@/lib/format";
 import { sellReason } from "@/lib/rulesText";
 import { useScrub } from "@/lib/useScrub";
 
-const W = 640;
-const H = 240;
 const PAD = 8;
-const START = 100_000; // every test starts here (START_CASH in backend/backtest)
 const MAX_MARKS = 60; // above this the marks are left out, except those of the picked week
+const LABEL_GAP = 14; // least space between two line-end labels, in px
 
-const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 const d10 = (iso: string) => iso.slice(0, 10);
+const k = (v: number) => `$${Math.round(v / 1000)}k`;
 
 type Event = { kind: "buy" | "sell"; ticker: string; date: string; reason: string | null };
+type Key = "strategy" | "spy" | "qqq";
+
+// Three lines that differ by more than colour: solid thick, dashed, dotted.
+const LINES: Record<Key, { name: string; stroke: string; fill: string; width: number; dash?: string }> = {
+  strategy: { name: "Strategy", stroke: "stroke-chart-line", fill: "fill-chart-line", width: 3.5 },
+  spy: { name: "SPY", stroke: "stroke-ink", fill: "fill-ink", width: 2.5, dash: "8 5" },
+  qqq: { name: "QQQ", stroke: "stroke-ink-secondary", fill: "fill-ink-secondary", width: 2.5, dash: "1 5" },
+};
 
 // Buy: triangle. Sell: square. Shape and colour both differ.
 function Mark({ kind, x = 0, y = 0 }: { kind: Event["kind"]; x?: number; y?: number }) {
@@ -28,8 +36,32 @@ function Mark({ kind, x = 0, y = 0 }: { kind: Event["kind"]; x?: number; y?: num
   );
 }
 
-// Growth of $100,000, strategy against SPY, drawn from the stored curve. The held-out dates are shaded.
-// Works for any number of points: weekly today, daily later.
+// 1, 2 or 5 times a power of ten, about four steps across the range.
+function ticks(min: number, max: number) {
+  const raw = (max - min) / 4 || 1;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 5, 10].find((m) => m * pow >= raw) ?? 10) * pow;
+  const out: number[] = [];
+  for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(v);
+  return out;
+}
+
+// Push labels apart so none overlap, keeping them inside [lo, hi].
+function spread(ys: number[], lo: number, hi: number) {
+  const order = ys.map((y, i) => i).sort((a, b) => ys[a] - ys[b]);
+  const out = [...ys];
+  order.forEach((idx, j) => {
+    out[idx] = j === 0 ? Math.max(lo, ys[idx]) : Math.max(ys[idx], out[order[j - 1]] + LABEL_GAP);
+  });
+  for (let j = order.length - 1; j >= 0; j--) {
+    const cap = j === order.length - 1 ? hi : out[order[j + 1]] - LABEL_GAP;
+    out[order[j]] = Math.min(out[order[j]], cap);
+  }
+  return out;
+}
+
+// Growth of $100,000: strategy, SPY and (when saved) QQQ, drawn from the stored curve. The held-out dates are shaded.
+// Works for any number of points: weekly today, daily later. Values are the stored ones; no return is worked out here.
 export function BacktestChart({
   curve,
   splitDate,
@@ -39,19 +71,49 @@ export function BacktestChart({
   splitDate: string;
   trades?: TradeRow[];
 }) {
-  const { i, props: scrubProps } = useScrub(curve.length, W, PAD);
+  const [width, setWidth] = useState(0);
+  // Measure the figure so text stays at real size and the height is 300 px on a phone, 420 px on desktop.
+  const measure = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const W = width || 360;
+  const H = W < 640 ? 300 : 420;
+  const R = W < 640 ? 96 : 112;
+  const T = 24;
+  const B = 28;
+  const { i, props: scrubProps } = useScrub(curve.length, W, PAD, R);
 
   if (curve.length < 2) {
     return <p className="rounded-2xl border border-line bg-card p-5 text-ink-secondary">There are too few points to draw a chart.</p>;
   }
   const n = curve.length;
-  const all = curve.flatMap((p) => [p.strategy, p.spy]);
+  const keys: Key[] = curve.some((p) => p.qqq != null) ? ["strategy", "spy", "qqq"] : ["strategy", "spy"];
+  const val = (p: CurvePoint, key: Key) => (key === "qqq" ? p.qqq ?? null : p[key]);
+  const all = curve.flatMap((p) => keys.map((key) => val(p, key)).filter((v): v is number => v != null));
   const min = Math.min(...all);
   const span = Math.max(...all) - min || 1;
-  const x = (i: number) => PAD + (i / (n - 1)) * (W - 2 * PAD);
-  const y = (v: number) => H - PAD - ((v - min) / span) * (H - 2 * PAD);
-  const line = (key: "strategy" | "spy") =>
-    curve.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p[key]).toFixed(1)}`).join(" ");
+  const x = (j: number) => PAD + (j / (n - 1)) * (W - PAD - R);
+  const y = (v: number) => T + (1 - (v - min) / span) * (H - T - B);
+  // A gap in the saved values breaks the line instead of drawing a false one.
+  const line = (key: Key) => {
+    let pen = false;
+    return curve
+      .map((p, j) => {
+        const v = val(p, key);
+        if (v == null) {
+          pen = false;
+          return "";
+        }
+        const seg = `${pen ? "L" : "M"}${x(j).toFixed(1)} ${y(v).toFixed(1)}`;
+        pen = true;
+        return seg;
+      })
+      .join(" ");
+  };
   const split = curve.findIndex((p) => p.date >= splitDate);
   const first = curve[0];
   const last = curve[n - 1];
@@ -61,9 +123,18 @@ export function BacktestChart({
   const spanDays = (Date.parse(d10(last.date)) - Date.parse(d10(first.date))) / 864e5 / (n - 1);
   const weekly = spanDays >= 5;
   const when = `${weekly ? "Week ending " : ""}${day(p.date)}`;
-  const retS = p.strategy / START - 1;
-  const retSpy = p.spy / START - 1;
-  const gap = (retS - retSpy) * 100;
+
+  // Line-end labels: the last saved value of each line, spread so they never overlap.
+  const ends = keys.map((key) => {
+    const lastIdx = curve.map((c) => val(c, key)).reduce<number>((a, v, j) => (v != null ? j : a), 0);
+    return { key, j: lastIdx, y: y(val(curve[lastIdx], key) as number) };
+  });
+  const labelY = spread(ends.map((e) => e.y), T, H - B);
+
+  // Years along the bottom: first saved point of each year, thinned so they never touch.
+  const yearAt = curve.flatMap((c, j) => (j === 0 || c.date.slice(0, 4) !== curve[j - 1].date.slice(0, 4) ? [{ j, label: c.date.slice(0, 4) }] : []));
+  const every = Math.max(1, Math.ceil(56 / Math.max(1, (W - PAD - R) / Math.max(1, yearAt.length))));
+  const years = yearAt.filter((_, m) => m % every === 0).filter((yr) => x(yr.j) > PAD + 14);
 
   // Every buy and sell, placed on the first saved point on or after its date.
   const events: Event[] = trades.flatMap((t) => [
@@ -71,72 +142,120 @@ export function BacktestChart({
     ...(t.exit_date ? [{ kind: "sell" as const, ticker: t.ticker, date: d10(t.exit_date), reason: t.reason }] : []),
   ]);
   const at = (date: string) => {
-    const k = curve.findIndex((c) => d10(c.date) >= date);
-    return k < 0 ? n - 1 : k;
+    const m = curve.findIndex((c) => d10(c.date) >= date);
+    return m < 0 ? n - 1 : m;
   };
   const placed = events.map((e) => ({ e, k: at(e.date) }));
   const thisWeek = placed.filter((m) => m.k === i);
   const marks = placed.length > MAX_MARKS ? thisWeek : placed;
 
-  const valueText = `${when}${heldOut ? ", held-out dates" : ""}. Strategy ${usd(p.strategy)}, ${signedPct(retS)}. SPY ${usd(p.spy)}, ${signedPct(retSpy)}.`;
+  const valueText = `${when}${heldOut ? ", held-out dates" : ""}. ${keys
+    .map((key) => `${LINES[key].name} ${val(p, key) == null ? "not saved" : usd(val(p, key) as number)}`)
+    .join(". ")}.`;
 
   const summary =
-    `From ${day(first.date)} to ${day(last.date)}, $100,000 in the strategy ended at ${usd(last.strategy)} ` +
-    `and $100,000 in SPY ended at ${usd(last.spy)}. The shaded part of the chart is the held-out period.`;
+    `From ${day(first.date)} to ${day(last.date)}, $100,000 in the strategy ended at ${usd(last.strategy)}, ` +
+    `in SPY at ${usd(last.spy)}${keys.includes("qqq") && last.qqq != null ? ` and in QQQ at ${usd(last.qqq)}` : ""}. ` +
+    `The shaded part of the chart is the held-out period.`;
 
   return (
-    <figure className="grid gap-3">
+    <figure ref={measure} className="grid gap-3">
       {/* Fixed height rows, so nothing jumps while the pick moves. */}
       <div className="grid gap-2 text-sm" aria-hidden="true">
         <p className="flex min-h-5 flex-wrap justify-between gap-x-3 text-ink-secondary">
           <span>{when}</span>
-          <span>{heldOut ? "held-out dates" : " "}</span>
+          <span>{heldOut ? "held-out dates" : " "}</span>
         </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="grid gap-0.5">
-            <span className="flex items-center gap-2 text-ink-secondary">
-              <svg viewBox="0 0 28 4" className="h-1 w-7 shrink-0">
-                <line x1="0" y1="2" x2="28" y2="2" className="stroke-chart-line" strokeWidth={3} />
-              </svg>
-              Strategy
-            </span>
-            <span className="text-lg font-semibold tabular-nums">{usd(p.strategy)}</span>
-            <span className="tabular-nums">{signedPct(retS)}</span>
-          </div>
-          <div className="grid gap-0.5">
-            <span className="flex items-center gap-2 text-ink-secondary">
-              <svg viewBox="0 0 28 4" className="h-1 w-7 shrink-0">
-                <line x1="0" y1="2" x2="28" y2="2" className="stroke-ink" strokeWidth={2.5} strokeDasharray="7 5" />
-              </svg>
-              SPY
-            </span>
-            <span className="text-lg font-semibold tabular-nums">{usd(p.spy)}</span>
-            <span className="tabular-nums">{signedPct(retSpy)}</span>
-          </div>
+        <div className={`grid gap-3 ${keys.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+          {keys.map((key) => {
+            const v = val(p, key);
+            return (
+              <div key={key} className="grid gap-0.5">
+                <span className="text-ink-secondary">{LINES[key].name}</span>
+                <span className="text-base font-semibold tabular-nums min-[600px]:text-lg">{v == null ? "–" : usd(v)}</span>
+              </div>
+            );
+          })}
         </div>
-        <p className="min-h-5 tabular-nums">Against SPY: {signedPoints(gap)}</p>
       </div>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
+        width={W}
+        height={H}
         {...scrubProps("Backtest chart. Use the arrow keys to pick a date.", valueText)}
-        className="h-auto w-full rounded-2xl bg-card"
+        className="block h-[300px] w-full rounded-2xl bg-card min-[640px]:h-[420px]"
       >
-        {split > 0 ? (
-          <rect x={x(split)} y={0} width={W - x(split)} height={H} className="fill-neutral-surface" />
-        ) : null}
-        <path d={line("spy")} fill="none" className="stroke-ink" strokeWidth={2.5} strokeDasharray="7 5" />
-        <path d={line("strategy")} pathLength={1} fill="none" className="draw stroke-chart-line" strokeWidth={3} strokeLinejoin="round" />
-        {marks.map(({ e, k }, j) => (
-          <Mark key={j} kind={e.kind} x={x(k)} y={y(curve[k].strategy)} />
+        {ticks(min, min + span).map((v) => (
+          <g key={v}>
+            <line x1={PAD} x2={W - R} y1={y(v)} y2={y(v)} className="stroke-line" strokeWidth={1} />
+            <text x={W - 4} y={y(v)} textAnchor="end" dominantBaseline="middle" className="fill-ink-secondary text-[11px] tabular-nums">
+              {k(v)}
+            </text>
+          </g>
         ))}
-        <line x1={x(i)} x2={x(i)} y1={0} y2={H} className="stroke-ink-secondary" strokeWidth={1.5} />
-        <circle cx={x(i)} cy={y(p.spy)} r={5} className="fill-card stroke-ink" strokeWidth={2.5} />
-        <circle cx={x(i)} cy={y(p.strategy)} r={5} className="fill-card stroke-chart-line" strokeWidth={3} />
+        {split > 0 ? (
+          <g>
+            <rect x={x(split)} y={0} width={W - R - x(split)} height={H - B} className="fill-neutral-surface" opacity={0.6} />
+            <text x={x(split) + 6} y={14} className="fill-ink-secondary text-[11px]">
+              Held out
+            </text>
+          </g>
+        ) : null}
+        {years.map((yr) => (
+          <text key={yr.j} x={x(yr.j)} y={H - 8} textAnchor="middle" className="fill-ink-secondary text-[11px] tabular-nums">
+            {yr.label}
+          </text>
+        ))}
+        {[...keys].reverse().map((key) => (
+          <path
+            key={key}
+            d={line(key)}
+            pathLength={key === "strategy" ? 1 : undefined}
+            fill="none"
+            className={`${LINES[key].stroke} ${key === "strategy" ? "draw" : ""}`}
+            strokeWidth={LINES[key].width}
+            strokeDasharray={LINES[key].dash}
+            strokeLinecap={key === "qqq" ? "round" : undefined}
+            strokeLinejoin="round"
+          />
+        ))}
+        {ends.map((e, m) => (
+          <text key={e.key} x={x(e.j) + 8} y={labelY[m]} dominantBaseline="middle" className={`${LINES[e.key].fill} text-xs font-semibold`}>
+            {LINES[e.key].name}
+          </text>
+        ))}
+        {marks.map(({ e, k: pos }, j) => (
+          <Mark key={j} kind={e.kind} x={x(pos)} y={y(curve[pos].strategy)} />
+        ))}
+        <line x1={x(i)} x2={x(i)} y1={0} y2={H - B} className="stroke-ink-secondary" strokeWidth={1.5} />
+        {keys.map((key) => {
+          const v = val(p, key);
+          return v == null ? null : (
+            <circle key={key} cx={x(i)} cy={y(v)} r={5} className={`fill-card ${LINES[key].stroke}`} strokeWidth={3} />
+          );
+        })}
       </svg>
 
       <figcaption className="grid gap-2">
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-secondary" aria-label="Chart key">
+          {keys.map((key) => (
+            <li key={key} className="flex items-center gap-2">
+              <svg viewBox="0 0 28 6" className="h-1.5 w-7 shrink-0" aria-hidden="true">
+                <line
+                  x1="2"
+                  y1="3"
+                  x2="26"
+                  y2="3"
+                  className={LINES[key].stroke}
+                  strokeWidth={LINES[key].width}
+                  strokeDasharray={LINES[key].dash}
+                  strokeLinecap={key === "qqq" ? "round" : undefined}
+                />
+              </svg>
+              {LINES[key].name}
+            </li>
+          ))}
           {(["buy", "sell"] as const).map((kind) => (
             <li key={kind} className="flex items-center gap-2">
               <svg viewBox="-8 -8 16 16" className="h-4 w-4" aria-hidden="true">

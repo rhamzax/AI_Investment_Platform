@@ -245,34 +245,6 @@ export async function fetchCompanyNames(
   return names;
 }
 
-export type RankedMemo = Memo & { company_name: string };
-
-// Latest memo per ticker, across every ticker ever researched (not just
-// current positions), ranked by confidence — this is what /explore shows.
-export async function fetchTopMemosByConfidence(
-  supabase: SupabaseClient,
-  limit = 20,
-): Promise<RankedMemo[]> {
-  const { data, error } = await supabase
-    .from("memos")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-
-  const latestByTicker = new Map<string, Memo>();
-  for (const memo of data ?? []) {
-    if (!latestByTicker.has(memo.ticker)) latestByTicker.set(memo.ticker, memo);
-  }
-
-  const ranked = [...latestByTicker.values()]
-    .filter((m) => m.confidence != null)
-    .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0))
-    .slice(0, limit);
-
-  const names = await fetchCompanyNames(supabase, ranked.map((m) => m.ticker));
-  return ranked.map((memo) => ({ ...memo, company_name: names[memo.ticker] ?? memo.ticker }));
-}
-
 // Fallback for the realtime subscription: check whether a memo newer than
 // `sinceISO` has landed for `ticker` yet. Used to poll after triggering
 // "Generate Thesis" so the UI updates even if the websocket event is missed.

@@ -33,7 +33,10 @@ export function tone(fraction: number): string {
   return r > 0 ? "text-good" : r < 0 ? "text-critical" : "text-ink";
 }
 
-export const plainPct = (fraction: number) => `${(fraction * 100).toFixed(0)}%`;
+// Whole dollars, for values the backtester wrote in dollars.
+export const usd0 = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+
+export const plainPct =(fraction: number) => `${(fraction * 100).toFixed(0)}%`;
 
 // Null means the backtester did not give a number: show a dash, never 0.
 export const NONE = "–";
