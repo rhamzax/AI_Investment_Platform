@@ -12,3 +12,6 @@ terraform/*.tfstate*
 ansible/key.pem
 ansible/backend.env
 
+# Build team (company/)
+.venv/
+.company/

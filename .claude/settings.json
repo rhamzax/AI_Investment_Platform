@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./backend/.env)",
+      "Read(./ansible/backend.env)",
+      "Read(./ansible/key.pem)",
+      "Read(./.company/token)"
+    ]
+  }
+}

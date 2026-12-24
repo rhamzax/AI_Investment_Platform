@@ -1,0 +1,65 @@
+# Running the company
+
+Eleven agents: the orchestrator you talk to, plus ten roles that each run as their own A2A service.
+
+Works on Windows, macOS and Linux. On Windows the venv is activated with `.venv\Scripts\activate`. You need Python 3.11+, and Claude Code 2.1.259 or newer, signed in. Check with `claude --version`.
+
+## Set up once
+
+```
+python -m venv .venv
+source .venv/bin/activate
+pip install -r company/requirements.txt -r backend/requirements.txt pytest
+```
+
+## Watch them work
+
+```
+python -m company.status
+```
+
+Shows who is working, on what, for how long, and the files each one has changed. Finished work, with time and cost, is in `.company/messages.jsonl`.
+
+Each role edits its own copy of the repo in `.company/worktrees/<role>`, so two roles cannot overwrite each other. Nothing reaches the main folder until the orchestrator runs `python -m company.worktree take <role>`, after review. The orchestrator then makes one small commit for that task. Nobody but Hamza pushes.
+
+## Test the messaging for free
+
+Terminal 1:
+```
+python -m company.start --dry-run
+```
+Terminal 2, with the same venv active:
+```
+echo "Say hello" > /tmp/brief.md
+python -m company.ask roles
+python -m company.ask send docs-writer /tmp/brief.md
+python -m company.ask wait docs-writer <the ID it printed>
+```
+
+## Work for real
+
+Terminal 1: `python -m company.start`
+
+Terminal 2: `claude --agent orchestrator`, then "Start M0. Do M0-8 first."
+
+Press Ctrl+C in terminal 1 to stop everyone, including work in progress.
+
+## What the roles can do without asking you
+
+- Read and edit files in this repo, and run tests, lint and builds
+- Not commit or push (set in `company/worker.py`), or read the listed key files (set in `.claude/settings.json`)
+- Each task stops at about $5. Change it with `COMPANY_MAX_USD=2 python -m company.start`
+
+These are guardrails, not a sandbox: tests and builds run code the agents wrote. Commit before each task so you can undo it, and do not keep real secrets in this folder.
+
+All roles use your Claude plan or API key. Ten Claude Code sessions do not start at once, only the ones given work.
+
+## Checking the proofs
+
+Install Lean with `elan` (see https://lean-lang.org/install), then:
+
+```
+lake -d verify build
+```
+
+It passes if the build succeeds and the list of axioms does not include `sorryAx`. To see it catch a cheat, change `t - back` to `t + 1 - back` in `verify/Agentum/Strategy.lean`, build again, then undo it.

@@ -1,0 +1,41 @@
+# Task board
+
+Status: `todo`, `doing`, `review`, `done`, `blocked`. The orchestrator keeps this file current.
+Later milestones are broken into tasks when the one before them is done.
+
+## M0: Accounts and safety
+
+| ID | Task | Owner | Depends on | Status |
+|---|---|---|---|---|
+| M0-1 | Design accounts: Supabase Auth sign-up with email confirmation, `user_id` on every user table, the owner role, how FastAPI checks the token, and what happens to existing rows | system-architect | | todo |
+| M0-2 | Add `pytest` setup and `backend/tests/`, with a test for `/health` | backend-engineer | | todo |
+| M0-3 | Replace the "allow all" table policies so a user can read only their own rows, and only the backend can write | backend-engineer | M0-1 | todo |
+| M0-4 | Require a valid login token on every FastAPI route except `/health`. Filter every query by the signed-in user. Limit CORS to configured origins. Make the bull, bear and judge routes owner only | backend-engineer | M0-1, M0-2 | todo |
+| M0-5 | Sign-up, sign-in and sign-out pages, password reset, and token sent with every backend request | frontend-engineer | M0-1 | todo |
+| M0-6 | Write tests with two user accounts for signed-out and wrong-user requests from the spec, without reading the implementation | qa-engineer | M0-1 | todo |
+| M0-7 | Security review of the whole milestone | code-reviewer | M0-3 to M0-6, M0-8 | todo |
+| M0-8 | Rename the app from Thesis Arena to Agentum in visible text, page titles and the README. Do not rename folders, database tables, Docker images or the repo | frontend-engineer | | todo |
+| M0-9 | Optional now, needed before M4. Add a second runner in `company/worker.py` so one low-risk role uses another vendor's coding agent. Same limits as Claude: no commits, no pushes, a cost or time cap. Hamza chooses the vendor | devops-engineer | M0-8 | todo |
+
+**M0 acceptance checks**
+- With no login, every table read returns nothing and every write fails, using the publishable key
+- User A cannot read, change or delete anything of user B's, through the database or the backend
+- With no token, every backend route except `/health` returns 401
+- The existing features (add a holding, generate a thesis, refresh prices) still work for the owner when signed in
+- `pytest` runs with one command and passes
+- No screen or page title still says Thesis Arena
+
+## M1: Idea to backtest (outline)
+PriceProvider and cache, StrategySpec schema, indicators, backtester, Strategist, new strategy screen, results screen.
+
+## M2: Paper trading (outline)
+Pretend accounts, order and fill code shared with the backtester, daily scheduler, paper trading screen, pause and stop buttons.
+
+## M3: Verified (outline)
+Add `ema`, `rsi`, slippage, limits and several stocks to `verify/`. Lean executable that reads a StrategySpec. Random matching tests against Python. Verified badge and its wording.
+
+## M4: Launch (outline)
+Data source with written permission, usage and spend limits, feature requests, terms and privacy pages, account deletion, monitoring, company view with A2A timeline, demo video.
+
+## Later
+Testing across all S&P 500 companies.

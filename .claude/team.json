@@ -1,0 +1,43 @@
+{
+  "team": {
+    "orchestrator": "opus",
+    "product-manager": "sonnet",
+    "system-architect": "opus",
+    "backend-engineer": "sonnet",
+    "frontend-engineer": "sonnet",
+    "quant-engineer": "opus",
+    "qa-engineer": "sonnet",
+    "code-reviewer": "opus",
+    "devops-engineer": "sonnet",
+    "docs-writer": "haiku",
+    "proof-engineer": "opus"
+  },
+  "presets": {
+    "cheap": {
+      "orchestrator": "sonnet",
+      "product-manager": "haiku",
+      "system-architect": "sonnet",
+      "backend-engineer": "haiku",
+      "frontend-engineer": "haiku",
+      "quant-engineer": "sonnet",
+      "qa-engineer": "haiku",
+      "code-reviewer": "sonnet",
+      "devops-engineer": "haiku",
+      "docs-writer": "haiku",
+      "proof-engineer": "sonnet"
+    },
+    "balanced": {
+      "orchestrator": "opus",
+      "product-manager": "sonnet",
+      "system-architect": "opus",
+      "backend-engineer": "sonnet",
+      "frontend-engineer": "sonnet",
+      "quant-engineer": "opus",
+      "qa-engineer": "sonnet",
+      "code-reviewer": "opus",
+      "devops-engineer": "sonnet",
+      "docs-writer": "haiku",
+      "proof-engineer": "opus"
+    }
+  }
+}
