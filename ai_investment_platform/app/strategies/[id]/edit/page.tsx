@@ -5,6 +5,7 @@ import { APP_SECONDARY } from "@/components/AuthCard";
 import { ChangeNumber } from "@/components/ChangeNumber";
 import { Disclaimer } from "@/components/Disclaimer";
 import { NotSetUp } from "@/components/NotSetUp";
+import { isCore } from "@/lib/coreSpec";
 import { fetchStrategyDetail, read } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,7 +44,8 @@ export default async function EditRulesPage({ params }: { params: Promise<{ id: 
           )}
           <Disclaimer />
         </div>
-        {latest ? (
+        {/* The Strategist does not know Core Position, so a bigger change is not offered there. */}
+        {latest && !isCore(latest.spec) ? (
           <aside className="grid gap-3 rounded-2xl border border-line bg-card p-5">
             <h2 className="font-semibold">Want a bigger change?</h2>
             <p className="text-ink-secondary">Describe it in your own words and the Strategist rewrites the rules.</p>

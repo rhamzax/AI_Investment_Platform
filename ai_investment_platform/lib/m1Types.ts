@@ -31,14 +31,17 @@ export type PeriodMetrics = {
   trades: number;
   win_rate: number | null; // 0 to 1. Null when there were no trades. Shown as "–", never 0.
   sharpe: number | null; // Null when it can't be worked out. Shown as "–", never 0.
+  hold_return?: number; // Core Position only: the fund bought and held on the same dates. ASSUMED column name (M1-24)
 };
 
-// All normalised to 100,000. qqq is missing on tests run before QQQ was added.
-export type CurvePoint = { date: string; strategy: number; spy: number; qqq?: number | null };
+// Rules tests are normalised to 100,000, Core Position tests to 2 × the base amount. qqq is missing on tests run
+// before QQQ was added. hold (Core Position only) is the fund bought and held.
+export type CurvePoint = { date: string; strategy: number; spy: number; qqq?: number | null; hold?: number | null };
 
 // One row of the comparison table, as the backtester wrote it. start and end are dollars, the rest fractions.
+// A Core Position test's third row is named after the fund ("SOXL").
 export type ComparisonRow = {
-  name: "Strategy" | "SPY" | "QQQ";
+  name: string;
   start: number;
   end: number;
   return: number;
@@ -66,12 +69,47 @@ export type BacktestRow = {
   end_date: string | null;
   in_sample: PeriodMetrics | null;
   held_out: PeriodMetrics | null;
-  spy: { total_return: number; comparison?: ComparisonRow[] } | null;
+  spy: { total_return: number; comparison?: ComparisonRow[]; hold_ticker?: string; hold_return?: number } | null;
   curve: CurvePoint[] | null;
   trades: TradeRow[] | null;
   warnings: string[] | null;
   created_at: string;
   finished_at: string | null;
+};
+
+// GET /backtests/{id}/ledger (docs/design/M1-24.md). Money is in dollars, `health` is 0 to 1.
+// `limit` is null for the first buy, which has no limit. `both` and the last two top-level keys are in the
+// fixture but not in the design's example, so they are optional here.
+export type NextOrder = { shares: number; limit: number; why?: string };
+export type LedgerRow = {
+  date: string;
+  side: "buy" | "sell";
+  shares: number;
+  limit: number | null;
+  price: number;
+  at: "open" | "limit";
+  value: number;
+  held: number;
+  reserve: number;
+  health: number;
+  income: number;
+  income_total: number;
+  e: number; // the balance price
+  both?: boolean; // the price reached both limits that day
+};
+export type NextOrders = {
+  for_after: string;
+  buy?: NextOrder | null;
+  sell?: NextOrder | null;
+  status?: string; // "ok" in the fixture. Anything else shows no orders.
+  stale?: boolean; // ASSUMED: the route may flag old orders itself
+};
+export type Ledger = {
+  rows: LedgerRow[];
+  next_orders: NextOrders | null;
+  both_limit_days?: number;
+  income_taken?: number; // in the fixture's `core`, not the route in the design
+  lowest_reserve?: { date: string; value: number };
 };
 
 export type AgentRunRow = {

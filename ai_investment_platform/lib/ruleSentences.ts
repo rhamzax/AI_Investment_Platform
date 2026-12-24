@@ -146,7 +146,53 @@ function safe(build: () => Row[], from: string[], prefix: RegExp): Row[] {
   }
 }
 
+// Core Position (kind "core_position"): four numbers, each inside its own sentence. Limits follow strategy/spec.py.
+// The fixed parts of the method are plain sentences with no box. The balance price is never called an average cost.
+function coreCards(spec: Obj): Card[] {
+  const ticker = typeof spec.ticker === "string" && /^[A-Z0-9.\-]{1,10}$/.test(spec.ticker) ? spec.ticker : "the fund";
+  const atr = (key: string) => num(spec, key, [], { lo: 0, loOpen: true, hi: 10, int: false, unit: "× ATR(14)" });
+  return [
+    {
+      id: "money",
+      title: "How much",
+      rows: [
+        ["Hold about ", num(spec, "base", [], { lo: 500, hi: 50000, int: false, prefix: "$" }), ` of ${ticker}, with the same amount as a cash reserve at the start.`],
+        ["Each order is about ", num(spec, "m", [], { lo: 0, loOpen: true, hi: 2, int: false }), " × the day's ATR percent × that amount, smaller when the reserve is low."],
+      ],
+    },
+    {
+      id: "buy",
+      title: "Buy",
+      rows: [["Each morning, using prices up to the day before, place a buy order at the balance price minus ", atr("buy_atr"), "."]],
+    },
+    {
+      id: "sell",
+      title: "Sell",
+      rows: [
+        ["Place a sell order at the balance price plus ", atr("sell_atr"), "."],
+        ["Half of each sale, or less when the reserve is low, is taken out as income."],
+      ],
+    },
+    {
+      id: "fixed",
+      title: "Always the same",
+      rows: [
+        ["The balance price is the base amount divided by the shares held."],
+        ["ATR is the average daily price range over the last 14 trading days."],
+        ["Orders last one day."],
+      ],
+    },
+  ];
+}
+
 export function buildCards(spec: Obj, rules: string[]): Card[] {
+  if (spec.kind === "core_position") {
+    try {
+      return coreCards(spec);
+    } catch {
+      return [{ id: "core", title: "Core Position", rows: safe(() => { throw bad(); }, rules, /^Hold about/) }];
+    }
+  }
   const schedule = spec.schedule;
   const daily = schedule === "daily_after_close";
   const buyLead = daily ? "Buy when " : schedule === "overnight" ? "Buy at the close when " : "Buy at the open when ";

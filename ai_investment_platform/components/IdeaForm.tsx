@@ -44,7 +44,7 @@ export function BlockedBanner({ blocked }: { blocked: Blocked }) {
 }
 
 // Sends an idea to the Strategist and moves to its run page. Shared by the form and the "Try again" button.
-function useSendIdea() {
+export function useSendIdea() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);

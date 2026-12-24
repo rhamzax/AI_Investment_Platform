@@ -29,9 +29,20 @@ function useDesktop() {
   );
 }
 
-function Chart({ ticker }: { ticker: string }) {
-  const [range, setRange] = useState<Range>("1M");
-  const { data, error, loading, reload } = useApi<StockChart>(`/market/stocks/${encodeURIComponent(ticker)}/chart?range=${range}`);
+// The change over the picked range. It sits right under the "today" line in the header.
+function RangeChange({ range, data }: { range: Range; data: StockChart }) {
+  return (
+    <p className="font-semibold tabular-nums">
+      <span className={tonePercent(data.change_pct)}>
+        {signedUsd(data.change)} ({signedPercent(data.change_pct)})
+      </span>{" "}
+      <span className="font-normal text-ink-secondary">past {range}</span>
+    </p>
+  );
+}
+
+function Chart({ ticker, range, setRange, chart }: { ticker: string; range: Range; setRange: (r: Range) => void; chart: ReturnType<typeof useApi<StockChart>> }) {
+  const { data, error, loading, reload } = chart;
   const tone = data ? tonePercent(data.change_pct) : "";
   return (
     <section aria-label="Price chart" className="grid gap-3">
@@ -40,12 +51,6 @@ function Chart({ ticker }: { ticker: string }) {
       {data && data.points.length === 0 ? <p className="rounded-2xl bg-card p-5 text-ink-secondary">There are no prices for this range yet.</p> : null}
       {data && data.points.length > 0 ? (
         <>
-          <p className="text-sm tabular-nums">
-            <span className={`font-semibold ${tone}`}>
-              {signedUsd(data.change)} ({signedPercent(data.change_pct)})
-            </span>{" "}
-            <span className="text-ink-secondary">past {range}</span>
-          </p>
           <LineChart
             key={range}
             label={`${ticker} closing prices, ${range}`}
@@ -98,6 +103,39 @@ function Position({ account, ticker }: { account: ReturnType<typeof useApi<Paper
   );
 }
 
+const ABOUT_SHORT = 320;
+const SENTENCE_END = /[.!?](?=\s|$)/g;
+
+// Text ending at a full stop: the last sentence that fits in `max` characters, or the first sentence when even that is longer.
+// The service cuts long text at a fixed length, so the end of `text` can be a half sentence: that part is dropped.
+function endAtSentence(text: string, max: number) {
+  const ends = [...text.matchAll(SENTENCE_END)].map((m) => m.index + 1);
+  if (ends.length === 0) return text;
+  return text.slice(0, ends.filter((e) => e <= max).at(-1) ?? ends[0]).trim();
+}
+
+function About({ text }: { text: string }) {
+  const [more, setMore] = useState(false);
+  const whole = endAtSentence(text, text.length);
+  const short = endAtSentence(text, ABOUT_SHORT);
+  const long = short.length < whole.length;
+  return (
+    <>
+      <p className="mt-2 max-w-prose whitespace-pre-line text-ink-secondary">{more ? whole : short}</p>
+      {long ? (
+        <button
+          type="button"
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+          className="min-h-11 rounded-full px-1 font-semibold underline underline-offset-4"
+        >
+          {more ? "Show less" : "Show more"}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 function KeyNumbers({ s }: { s: StockDetail }) {
   const rows: [string, string][] = [
     ["Open", usd2(s.open)],
@@ -139,6 +177,8 @@ function OrderPanel({ s, account, side, onClose }: { s: StockDetail; account: Re
 export function StockView({ ticker }: { ticker: string }) {
   const stock = useApi<StockDetail>(`/market/stocks/${encodeURIComponent(ticker)}`);
   const account = useApi<PaperAccount>("/paper/account");
+  const [range, setRange] = useState<Range>("1M");
+  const chart = useApi<StockChart>(`/market/stocks/${encodeURIComponent(ticker)}/chart?range=${range}`);
   const desktop = useDesktop();
   const sheet = useRef<HTMLDialogElement>(null);
   const [side, setSide] = useState<"buy" | "sell">("buy");
@@ -192,13 +232,16 @@ export function StockView({ ticker }: { ticker: string }) {
                   <span className="text-3xl font-semibold tracking-tight tabular-nums">{usd2(s.price)}</span>
                   <span className="text-ink-secondary">As of {day(s.as_of)} close</span>
                 </p>
-                <p className={`mt-1 font-semibold tabular-nums ${toneUsd(s.day_change)}`}>
-                  {signedUsd(s.day_change)} ({signedPercent(s.day_change_pct)}) <span className="font-normal text-ink-secondary">today</span>
-                </p>
+                <div className="mt-1 grid gap-0.5 text-sm">
+                  <p className={`font-semibold tabular-nums ${toneUsd(s.day_change)}`}>
+                    {signedUsd(s.day_change)} ({signedPercent(s.day_change_pct)}) <span className="font-normal text-ink-secondary">today</span>
+                  </p>
+                  {chart.data && chart.data.points.length > 0 ? <RangeChange range={range} data={chart.data} /> : null}
+                </div>
               </div>
             </header>
 
-            <Chart ticker={s.ticker} />
+            <Chart ticker={s.ticker} range={range} setRange={setRange} chart={chart} />
             <Position account={account} ticker={s.ticker} />
             <KeyNumbers s={s} />
             {s.about ? (
@@ -206,7 +249,7 @@ export function StockView({ ticker }: { ticker: string }) {
                 <h2 id="about" className="font-semibold">
                   About
                 </h2>
-                <p className="mt-2 max-w-prose whitespace-pre-line text-ink-secondary">{s.about}</p>
+                <About text={s.about} />
               </section>
             ) : null}
             <p className="text-ink-secondary">Prices are the last closing prices, not live quotes.</p>
