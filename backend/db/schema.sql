@@ -149,8 +149,11 @@ drop policy if exists "owner read - theses" on theses;
 create policy "owner read - theses" on theses for select to authenticated using ((select public.is_owner()));
 drop policy if exists "owner read - memos" on memos;
 create policy "owner read - memos" on memos for select to authenticated using ((select public.is_owner()));
+-- Raw prices: any signed-in user, so Holdings values are right for non-owners.
+drop policy if exists "allow all - daily_prices" on daily_prices;
 drop policy if exists "owner read - daily_prices" on daily_prices;
-create policy "owner read - daily_prices" on daily_prices for select to authenticated using ((select public.is_owner()));
+drop policy if exists "read - daily_prices" on daily_prices;
+create policy "read - daily_prices" on daily_prices for select to authenticated using (true);
 -- raw_data_cache: no policy, so only the secret key can reach it.
 
 revoke all on tickers, positions, raw_data_cache, theses, memos, daily_prices from anon;

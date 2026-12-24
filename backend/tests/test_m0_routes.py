@@ -196,6 +196,16 @@ def test_cors_allows_only_the_configured_origin(signed_out):
     assert "*" not in main.CORS_ORIGINS
 
 
+def test_cors_star_is_dropped_and_others_kept():
+    assert main.parse_cors_origins("*,http://a.test") == ["http://a.test"]
+
+
+def test_cors_empty_means_local_frontend():
+    assert main.parse_cors_origins("") == ["http://localhost:3000"]
+    assert main.parse_cors_origins(" , ") == ["http://localhost:3000"]
+    assert main.parse_cors_origins("*") == ["http://localhost:3000"]
+
+
 def test_unhandled_error_is_plain_and_has_cors_headers(signed_out):
     router = APIRouter()
 

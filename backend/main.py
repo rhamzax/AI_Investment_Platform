@@ -48,9 +48,13 @@ async def plain_server_error(request: Request, call_next):
         return JSONResponse({"detail": "Something went wrong on our side. Please try again."}, status_code=500)
 
 
-# Never "*": a star entry is dropped.
-CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",")
-                if o.strip() and o.strip() != "*"]
+def parse_cors_origins(raw: str) -> list[str]:
+    """Never "*": a star entry is dropped. Empty or unset means the local frontend."""
+    origins = [o.strip() for o in raw.split(",") if o.strip() and o.strip() != "*"]
+    return origins or ["http://localhost:3000"]
+
+
+CORS_ORIGINS = parse_cors_origins(os.environ.get("CORS_ORIGINS", ""))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
