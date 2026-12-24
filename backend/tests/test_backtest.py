@@ -9,7 +9,7 @@ import pytest
 
 import backtest
 from backtest import run_backtest
-from backtest.engine import Account, Order, fill_orders, mark
+from backtest.engine import Account, Order, Position, fill_orders, mark
 from market import Bar
 from strategy import indicators
 from strategy.spec import parse_spec
@@ -86,6 +86,23 @@ def test_one_ticker_by_hand():
     assert r.curve == ((day(0), D("100000.00"), D("99950.05")), (day(6), D("124812.16"), D("99950.05")),
                        (day(9), D("148138.06"), D("99950.05")))
     assert r.warnings == ("too_few_trades",)
+    # vs SPY in points: in-sample 24.8121585 - (-0.04995) = 24.8621085; held out 18.6888 - 0;
+    # whole run 48.1380585 - (-0.04995) = 48.1880085.
+    assert (ins.vs_spy_points, out.vs_spy_points, r.vs_spy_points) == (D("24.86"), D("18.69"), D("48.19"))
+
+
+def test_vs_spy_is_taken_before_rounding():
+    # +0.004% vs -0.004%: rounding each first gives 0.00 - 0.00 = 0.00; the true gap 0.008 rounds to 0.01.
+    assert backtest._vs_spy(Fraction(100), [Fraction("100.004")], Fraction(100), [Fraction("99.996")]) == D("0.01")
+
+
+def test_reason_prints_the_spec_number_exactly():
+    spec = make_spec(["AAA"], CLOSE_ABOVE_10,
+                     [{"left": {"field": "close"}, "op": ">", "right": {"value": 1234.5678}},
+                      {"rule": "stop_loss_pct", "value": 8.5}, {"rule": "max_holding_days", "value": 20}])
+    assert [backtest._describe(c) for c in spec.exit.conditions] == \
+        ["close > 1234.5678", "stop_loss_pct 8.5", "max_holding_days 20"]
+    assert backtest._describe(spec.entry.conditions[0]) == "close > 10"
 
 
 def test_missing_bar_waits_and_values_at_last_close():
@@ -149,12 +166,29 @@ def test_split_and_days_come_from_spy():
 def test_never_fills_on_the_day_it_was_decided():
     a = Account(cash=Fraction(1000), orders=[Order("AAA", "buy", day(1), target=Fraction(1000))])
     with pytest.raises(ValueError):
-        fill_orders(a, day(1), {"AAA": bar(day(1), 10, 10)})
-    assert fill_orders(a, day(2), {}) == [] and len(a.orders) == 1  # no bar: waits
-    fill_orders(a, day(3), {"AAA": bar(day(3), 10, 12)})
+        fill_orders(a, day(1), {"AAA": bar(day(1), 10, 10)}, 1)
+    assert fill_orders(a, day(2), {}, 1) == [] and len(a.orders) == 1  # no bar: waits
+    fill_orders(a, day(3), {"AAA": bar(day(3), 10, 12)}, 1)
     assert a.positions["AAA"].shares == 99 and a.cash == 1000 - 99 * Fraction("10.005") and a.orders == []
     assert mark(a, {"AAA": bar(day(3), 10, 12)}) == a.cash + 99 * 12
     assert mark(a, {}) == a.cash + 99 * 12  # day 4, no bar: last known close
+
+
+def test_buy_waits_for_a_real_slot():
+    # max_positions 1, A held. Sell A and buy B decided d1. No A bar on d2: the sell waits, so
+    # the buy must wait too, even though B has a bar. d3: A sells first, then B fills.
+    a = Account(cash=Fraction(0), positions={"A": Position(10, day(0), Fraction(10))},
+                orders=[Order("A", "sell", day(1), reason=()), Order("B", "buy", day(1), target=Fraction(100))])
+    assert fill_orders(a, day(2), {"B": bar(day(2), 10, 10)}, 1) == []
+    assert list(a.positions) == ["A"] and [o.ticker for o in a.orders] == ["A", "B"] and a.cash == 0
+    (sold,) = fill_orders(a, day(3), {"A": bar(day(3), 10, 10), "B": bar(day(3), 10, 10)}, 1)
+    # A: 10 * 9.995 = 99.95 cash. B: floor(min(100, 99.95) / 10.005) = 9 shares.
+    assert sold.ticker == "A" and list(a.positions) == ["B"] and a.positions["B"].shares == 9 and a.orders == []
+    # Two waiting buys, one slot: the first decided fills, the second keeps its place.
+    a = Account(cash=Fraction(1000), orders=[Order("C", "buy", day(1), target=Fraction(100)),
+                                             Order("D", "buy", day(1), target=Fraction(100))])
+    fill_orders(a, day(2), {"C": bar(day(2), 10, 10), "D": bar(day(2), 10, 10)}, 1)
+    assert list(a.positions) == ["C"] and [o.ticker for o in a.orders] == ["D"]
 
 
 # ---- seeded random runs: cash, look-ahead, determinism ----
@@ -195,9 +229,16 @@ def test_random_runs_cash_lookahead_determinism(monkeypatch):
     min_cash = []
     real_fill = backtest.fill_orders
 
-    def checked_fill(account, d, today):
-        out = real_fill(account, d, today)
+    blocked = []  # days a buy had its bar but a full account, because a sell had no bar
+
+    def checked_fill(account, d, today, max_positions):
+        if len(account.positions) == max_positions and \
+                any(o.side == "buy" and o.ticker in today for o in account.orders) and \
+                any(o.side == "sell" and o.ticker not in today for o in account.orders):
+            blocked.append(d)
+        out = real_fill(account, d, today, max_positions)
         min_cash.append(account.cash)
+        assert len(account.positions) <= max_positions
         return out
 
     monkeypatch.setattr(backtest, "fill_orders", checked_fill)
@@ -227,7 +268,7 @@ def test_random_runs_cash_lookahead_determinism(monkeypatch):
             assert r2.in_sample == r.in_sample, seed  # in_sample holds nothing from the held-out period
         compared += len(early(r))
     assert min(min_cash) >= 0
-    assert trades > 300 and compared > 100  # the checks are not vacuous
+    assert trades > 300 and compared > 100 and blocked  # the checks are not vacuous
 
 
 # ---- speed: SPEC says under 10 seconds for one ticker ----

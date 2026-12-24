@@ -34,6 +34,7 @@ class PeriodResult:
     win_rate_pct: Decimal | None
     sharpe: Decimal | None
     spy: SpyStats
+    vs_spy_points: Decimal  # return_pct minus spy.return_pct, taken before either is rounded
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ class BacktestResult:
     curve: tuple[tuple[date, Decimal, Decimal], ...]
     trades: tuple[Trade, ...]
     warnings: tuple[str, ...]
+    vs_spy_points: Decimal  # whole run, start to end
 
 
 def _round(x: Fraction, places: int) -> Decimal:
@@ -64,6 +66,10 @@ def _round(x: Fraction, places: int) -> Decimal:
 
 def _return_pct(start: Fraction, values: Sequence[Fraction]) -> Decimal:
     return _round((values[-1] / start - 1) * 100, 2)
+
+
+def _vs_spy(start, values, spy_start, spy_values) -> Decimal:
+    return _round((values[-1] / start - spy_values[-1] / spy_start) * 100, 2)
 
 
 def _drawdown_pct(start: Fraction, values: Sequence[Fraction]) -> Decimal:
@@ -99,7 +105,12 @@ def _period(days, values, start, spy_values, spy_start, closed) -> PeriodResult:
         win_rate_pct=_round(Fraction(wins * 100, len(closed)), 2) if closed else None,
         sharpe=_sharpe(start, values),
         spy=SpyStats(_return_pct(spy_start, spy_values), _drawdown_pct(spy_start, spy_values),
-                     _sharpe(spy_start, spy_values)))
+                     _sharpe(spy_start, spy_values)),
+        vs_spy_points=_vs_spy(start, values, spy_start, spy_values))
+
+
+def _num(v) -> str:
+    return format(Decimal(str(v)).normalize(), "f")  # the spec's exact number: 1234.5678, 100, 8.5
 
 
 def _describe(cond) -> str:
@@ -107,9 +118,9 @@ def _describe(cond) -> str:
         def side(x):
             if isinstance(x, Indicator):
                 return f"{x.indicator}({x.period})"
-            return x.field if isinstance(x, FieldRef) else f"{x.value:g}"
+            return x.field if isinstance(x, FieldRef) else _num(x.value)
         return f"{side(cond.left)} {cond.op} {side(cond.right)}"
-    return f"{cond.rule} {cond.value:g}"
+    return f"{cond.rule} {_num(cond.value)}"
 
 
 def _trade(c: ClosedPosition) -> Trade:
@@ -142,7 +153,7 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
     values, spy_values, closed = [], [], []
     for day in days:
         today = {t: bars[t][s.index[day]] for t, s in signals.items() if day in s.index}
-        closed += fill_orders(account, day, today)
+        closed += fill_orders(account, day, today, spec.max_positions)
         value = mark(account, today)
         values.append(value)
         spy_values.append(spy_cash + spy_shares * spy_cols.cols["close"][spy_cols.index[day]])
@@ -159,4 +170,5 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
                   if i in (0, n - 1) or days[i].isocalendar()[:2] != days[i + 1].isocalendar()[:2])
     warnings = (("too_few_trades",) if len(closed) < MIN_TRADES else ()) + \
                (("open_positions",) if account.positions else ())
-    return BacktestResult(in_sample, held_out, split, curve, tuple(map(_trade, closed)), warnings)
+    return BacktestResult(in_sample, held_out, split, curve, tuple(map(_trade, closed)), warnings,
+                          _vs_spy(START_CASH, values, START_CASH, spy_values))

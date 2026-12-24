@@ -50,15 +50,17 @@ class Account:
     last_close: dict[str, Fraction] = field(default_factory=dict)
 
 
-def fill_orders(account: Account, day: date, today: Mapping[str, Bar]) -> list[ClosedPosition]:
+def fill_orders(account: Account, day: date, today: Mapping[str, Bar], max_positions: int) -> list[ClosedPosition]:
     """At the open of `day`: sells first, then buys in the order decided. `today` holds the bars
-    that exist on `day`; an order for a ticker without one waits, never filled at a guessed price."""
-    closed = []
+    that exist on `day`; an order for a ticker without one waits, never filled at a guessed price.
+    A buy fills only if a slot is free after today's sells; otherwise it waits in its place."""
+    closed, waiting = [], []
     for o in [o for o in account.orders if o.side == "sell"] + [o for o in account.orders if o.side == "buy"]:
         if o.decided >= day:
             raise ValueError("An order can only fill on a day after it was decided.")
         bar = today.get(o.ticker)
-        if bar is None:
+        if bar is None or (o.side == "buy" and len(account.positions) >= max_positions):
+            waiting.append(o)
             continue
         if o.side == "sell":
             pos = account.positions.pop(o.ticker)
@@ -71,7 +73,7 @@ def fill_orders(account: Account, day: date, today: Mapping[str, Bar]) -> list[C
             if shares > 0:
                 account.cash -= shares * price
                 account.positions[o.ticker] = Position(shares, day, price)
-    account.orders = [o for o in account.orders if o.ticker not in today]
+    account.orders = [o for o in account.orders if o in waiting]  # keeps the decided order
     if account.cash < 0:
         raise AssertionError("cash went below zero")  # cannot happen: each buy spends at most the cash
     return closed
