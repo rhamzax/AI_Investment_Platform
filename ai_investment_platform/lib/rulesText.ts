@@ -15,8 +15,14 @@ export function sellReason(stored: string): string {
     const t = p.trim();
     const c = COMPARE.exec(t);
     if (c) return `${side(c[1])} ${OPS[c[2]]} ${side(c[3])}`;
-    const e = /^(stop_loss_pct|max_holding_days) (\d+(?:\.\d+)?)$/.exec(t);
-    if (e) return e[1] === "stop_loss_pct" ? `stop loss hit at ${e[2]}%` : `held for the maximum of ${e[2]} day${e[2] === "1" ? "" : "s"}`;
+    if (t === "next_open") return "sold at the next open";
+    if (t === "same_close") return "sold at the close";
+    const e = /^(stop_loss_pct|gain_target_pct|max_holding_days) (\d+(?:\.\d+)?)$/.exec(t);
+    if (e) {
+      if (e[1] === "stop_loss_pct") return `stop loss hit at ${e[2]}%`;
+      if (e[1] === "gain_target_pct") return `take profit hit at ${e[2]}%`;
+      return `held for the maximum of ${e[2]} day${e[2] === "1" ? "" : "s"}`;
+    }
     return null;
   });
   return parts.includes(null) ? stored : upFirst(parts.join(" and "));

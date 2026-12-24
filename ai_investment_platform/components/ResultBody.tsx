@@ -1,7 +1,9 @@
 import { TriangleAlert } from "lucide-react";
 
 import { BacktestChart } from "@/components/BacktestChart";
+import { NoTradesNote } from "@/components/NoTradesNote";
 import { Rules } from "@/components/Rules";
+import { neverBought, shownWarnings } from "@/lib/strategyRows";
 import { SpyPair } from "@/components/SpyPair";
 import { TradeList } from "@/components/TradeList";
 import { day, orNone, plainPct, signedPct, signedPoints, tone } from "@/lib/format";
@@ -58,9 +60,11 @@ function Numbers({ seen, held }: { seen: PeriodMetrics | null; held: PeriodMetri
   );
 }
 
-export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRow; versionCount: number; rulesText: string }) {
+export function ResultBody({ test, versionCount, rulesText, strategyId }: { test: BacktestRow; versionCount: number; rulesText: string; strategyId: string }) {
+  const warnings = shownWarnings(test);
   return (
     <div className="grid gap-12">
+      {neverBought(test) ? <NoTradesNote strategyId={strategyId} /> : null}
       <section aria-label="Returns" className="grid gap-3">
         <div className="grid gap-6 min-[600px]:grid-cols-2">
           {test.in_sample ? (
@@ -81,7 +85,7 @@ export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRo
 
       <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] min-[900px]:gap-12">
         <div className="grid gap-6">
-          {test.curve && test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} /> : null}
+          {test.curve && test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} /> : null}
         </div>
         <section aria-labelledby="numbers" className="grid gap-3">
           <h2 id="numbers" className={H2}>
@@ -100,9 +104,9 @@ export function ResultBody({ test, versionCount, rulesText }: { test: BacktestRo
           <TriangleAlert size={24} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
           Warnings
         </h2>
-        {test.warnings && test.warnings.length > 0 ? (
+        {warnings.length > 0 ? (
           <ul className="grid list-disc gap-2 ps-5">
-            {test.warnings.map((w, i) => (
+            {warnings.map((w, i) => (
               <li key={i}>{w}</li>
             ))}
           </ul>

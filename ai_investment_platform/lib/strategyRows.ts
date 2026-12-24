@@ -12,6 +12,17 @@ export const STATUS_LABEL: Record<Status, string> = {
 
 export const statusOf = (t: BacktestRow | null): Status => (!t ? "draft" : t.status === "done" ? "tested" : t.status);
 
+// A test that never bought: no trades saved, none closed, and no "still open" warning. Its 0.0% says nothing about the idea.
+export const neverBought = (t: BacktestRow | null): boolean =>
+  t?.status === "done" &&
+  (t.trades ?? []).length === 0 &&
+  (t.in_sample?.trades ?? 0) === 0 &&
+  !(t.warnings ?? []).some((w) => /still open/i.test(w));
+
+// The backtester's own "never triggered" warning and the old "Fewer than 30 trades" one are replaced by the note.
+export const shownWarnings = (t: BacktestRow): string[] =>
+  (t.warnings ?? []).filter((w) => !(neverBought(t) && /^(These rules never triggered|Fewer than 30)/i.test(w)));
+
 // Both lines of the small chart, thinned to about 40 points each. Plain numbers, so a client component can take them.
 export type SparkData = { s: number[]; b: number[] };
 
@@ -36,6 +47,7 @@ export type ListRow = {
   heldSpy: number | null; // SPY on the held-out dates
   vsSpy: number | null; // percentage points on the built-on dates, as the backtester wrote them
   spark: SparkData | null;
+  noTrades: boolean;
 };
 
 export function toListRow({ strategy, versions, changed, latest }: StrategySummary): ListRow {
@@ -54,6 +66,7 @@ export function toListRow({ strategy, versions, changed, latest }: StrategySumma
     heldSpy: done?.held_out?.spy_return ?? null,
     vsSpy: done?.in_sample?.vs_spy_points ?? null,
     spark: sparkOf(done),
+    noTrades: neverBought(t),
   };
 }
 

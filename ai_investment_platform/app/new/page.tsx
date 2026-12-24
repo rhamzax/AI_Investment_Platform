@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const BUSY = "The AI service is busy right now. Your idea was not used up, try again in a few minutes.";
+const CANT = "We can't test that yet: ";
 const H1 ="text-2xl font-semibold tracking-tight";
 
 export default async function NewPage({
@@ -85,20 +86,41 @@ export default async function NewPage({
         </Link>
       </section>
     );
+  } else if (run.status === "failed" && run.error?.startsWith(CANT)) {
+    const reason = run.error.slice(CANT.length);
+    title = "We can’t test that yet";
+    aside = <NextSteps open />;
+    body = (
+      <section className="grid gap-5">
+        <div className="rounded-2xl border border-line bg-card p-5">
+          <h2 className="text-base font-semibold">Can&rsquo;t do yet</h2>
+          <p className="mt-2">{reason.charAt(0).toUpperCase() + reason.slice(1)}</p>
+        </div>
+        <Link href={editHref} className={`${APP_PRIMARY}`}>
+          Edit my idea
+        </Link>
+      </section>
+    );
   } else if (run.status === "failed") {
     title = "We couldn’t build this one";
+    const unclear = run.error?.includes("describing it more simply");
     body = (
       <section className="grid gap-5">
         <p>Nothing was saved.</p>
         <div className="rounded-2xl border border-line bg-card p-5">
           <h2 className="text-base font-semibold">What went wrong</h2>
-          <p className="mt-2">{run.error ?? "The Strategist stopped before it finished."}</p>
+          <p className="mt-2">
+            {unclear
+              ? "We couldn’t turn that into rules we can test. Try again, or say exactly when to buy and when to sell."
+              : (run.error ?? "The Strategist stopped before it finished.")}
+          </p>
         </div>
         <div className="grid gap-2">
           <h2 className="text-sm font-semibold">Try</h2>
           <ul className="grid list-disc gap-1 ps-5">
-            <li>Keep the 2 or 3 conditions that matter most</li>
-            <li>Or describe it more simply</li>
+            <li>Say when to buy, with a number</li>
+            <li>Say when to sell: a gain, a loss or a number of days</li>
+            <li>Name the stock</li>
           </ul>
         </div>
         <Link href={editHref} className={`${APP_PRIMARY}`}>
@@ -165,7 +187,7 @@ export default async function NewPage({
     <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-6 text-sm min-[900px]:px-6 min-[900px]:py-12">
       <div>
         <h1 className={H1}>{title}</h1>
-        {aside ? (
+        {aside && !run ? (
           <p className="mt-1 text-ink-secondary">
             Describe it in plain English. You check the exact rules before anything runs.
           </p>

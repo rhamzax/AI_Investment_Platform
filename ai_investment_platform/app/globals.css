@@ -143,6 +143,12 @@ html {
 :root[data-theme="light"] .assay {
   background-image: url(/assay-wide.webp);
 }
+/* "What you can use": shown open from the first paint on wide screens, before the script opens it. */
+@media (min-width: 900px) {
+  details[data-auto]:not([open])::details-content {
+    content-visibility: visible;
+  }
+}
 @media (min-width: 900px) {
   .assay {
     position: sticky;
