@@ -1,5 +1,17 @@
 "use client";
 
+import {
+  FlaskConical,
+  House,
+  ListChecks,
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Sun,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
@@ -7,13 +19,25 @@ import { useState, useSyncExternalStore } from "react";
 import { isAuthPath } from "@/lib/authPaths";
 import { createClient } from "@/lib/supabase/client";
 
-const LINKS = [
-  { href: "/", label: "Holdings", icon: <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" /> },
-  { href: "/explore", label: "Explore", icon: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></> },
-];
+type NavLink = { href: string; label: string; icon: LucideIcon };
 
-const BTN =
-  "inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
+const LINKS: NavLink[] = [
+  { href: "/", label: "Holdings", icon: House },
+  { href: "/explore", label: "Explore", icon: Search },
+];
+// Sample-data screens: development only, never in a production build.
+const SAMPLE_LINKS: NavLink[] =
+  process.env.NODE_ENV !== "production"
+    ? [
+        { href: "/new", label: "New test", icon: FlaskConical },
+        { href: "/strategies", label: "Tests", icon: ListChecks },
+      ]
+    : [];
+
+// One size and stroke for navigation icons.
+const ICON = { size: 20, strokeWidth: 2, "aria-hidden": true, className: "shrink-0" } as const;
+// Full class names, so Tailwind can see them. The attribute is set before first paint by the script in layout.tsx.
+const HIDE_WHEN_COLLAPSED = "[[data-sidebar=collapsed]_&]:sr-only";
 
 function useHidden() {
   const pathname = usePathname();
@@ -24,46 +48,40 @@ function useHidden() {
 const isActive = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname.startsWith(href);
 
-function themeStore(cb: () => void) {
+function attrStore(cb: () => void) {
   const o = new MutationObserver(cb);
-  o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-sidebar"] });
   return () => o.disconnect();
 }
 
-function ThemeButton() {
-  const light = useSyncExternalStore(
-    themeStore,
-    () => document.documentElement.dataset.theme === "light",
+function useAttr(name: "theme" | "sidebar", value: string) {
+  return useSyncExternalStore(
+    attrStore,
+    () => document.documentElement.dataset[name] === value,
     () => false,
-  );
-  return (
-    <button
-      type="button"
-      className={`${BTN} bg-action-2 text-action-2-ink hover:bg-action-2-hover`}
-      onClick={() => {
-        const next = light ? "dark" : "light";
-        document.documentElement.dataset.theme = next;
-        try {
-          localStorage.setItem("theme", next);
-        } catch {} // Private mode: the switch still works for this visit.
-      }}
-    >
-      {light ? "Dark mode" : "Light mode"}
-    </button>
   );
 }
 
-export function TopBar() {
-  const { pathname, hidden } = useHidden();
+function remember(name: "theme" | "sidebar", value: string) {
+  document.documentElement.dataset[name] = value;
+  try {
+    localStorage.setItem(name, value);
+  } catch {} // Private mode: the switch still works for this visit.
+}
+
+function useTheme() {
+  const light = useAttr("theme", "light");
+  return { light, toggle: () => remember("theme", light ? "dark" : "light") };
+}
+
+function useSignOut() {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState("");
+  const [error, setError] = useState("");
 
-  if (hidden) return null;
-
-  async function handleSignOut() {
+  async function signOut() {
     setSigningOut(true);
-    setSignOutError("");
+    setError("");
     const auth = createClient().auth;
     let failed = true;
     try {
@@ -78,53 +96,156 @@ export function TopBar() {
     }
     setSigningOut(false);
     if (failed) {
-      setSignOutError("Could not sign out. Please try again.");
+      setError("Could not sign out. Please try again.");
       return;
     }
     router.replace("/login");
     router.refresh();
   }
+  return { signingOut, error, signOut };
+}
 
+function Logo({ labelClass = "" }: { labelClass?: string }) {
   return (
-    <header className="mx-auto w-full max-w-[1160px] px-5 min-[900px]:px-10">
-      <div className="flex h-[68px] items-center justify-between gap-3 min-[900px]:h-[84px]">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-tighter">
-          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
-            <path d="M12 1.5 22.5 22h-6.2L12 13.2 7.7 22H1.5z" fill="var(--accent)" />
-            <circle cx="12" cy="20" r="2.6" fill="var(--warning)" />
-          </svg>
-          Agentum
-        </Link>
-        <nav aria-label="Main" className="hidden gap-8 font-medium min-[900px]:flex">
-          {LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              aria-current={isActive(pathname, l.href) ? "page" : undefined}
-              className="flex min-h-11 items-center aria-[current]:text-accent"
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex items-center gap-1">
-          <ThemeButton />
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            className={`${BTN} text-ink-secondary hover:bg-card-hover`}
-          >
-            {signingOut ? "Signing out…" : "Sign out"}
+    <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-xl font-bold tracking-tighter">
+      <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true">
+        <path d="M12 1.5 22.5 22h-6.2L12 13.2 7.7 22H1.5z" fill="var(--accent)" />
+        <circle cx="12" cy="20" r="2.6" fill="var(--warning)" />
+      </svg>
+      <span className={labelClass}>Agentum</span>
+    </Link>
+  );
+}
+
+/** Phone only: slim bar with the logo and two icon buttons. */
+export function TopBar() {
+  const { hidden } = useHidden();
+  const { light, toggle } = useTheme();
+  const { signingOut, error, signOut } = useSignOut();
+  if (hidden) return null;
+  const btn =
+    "inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-card-hover disabled:cursor-not-allowed disabled:opacity-50";
+  return (
+    <header className="min-[900px]:hidden">
+      <div className="flex h-14 items-center justify-between gap-2 pr-2 pl-4">
+        <Logo />
+        <div className="flex items-center">
+          <button type="button" className={btn} onClick={toggle} aria-label={light ? "Dark mode" : "Light mode"}>
+            {light ? <Moon {...ICON} /> : <Sun {...ICON} />}
+          </button>
+          <button type="button" className={btn} onClick={signOut} disabled={signingOut} aria-label="Sign out">
+            <LogOut {...ICON} />
           </button>
         </div>
       </div>
-      {signOutError ? (
-        <p role="alert" className="pb-2 text-sm text-critical">
-          {signOutError}
+      {error ? (
+        <p role="alert" className="px-4 pb-2 text-sm text-critical">
+          {error}
         </p>
       ) : null}
     </header>
+  );
+}
+
+/** Desktop only: fixed-height left sidebar that can collapse to icons. */
+export function Sidebar() {
+  const { pathname, hidden } = useHidden();
+  const { light, toggle } = useTheme();
+  const { signingOut, error, signOut } = useSignOut();
+  const collapsed = useAttr("sidebar", "collapsed");
+  const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
+  if (hidden) return null;
+
+  // Names show on hover and keyboard focus when only icons are visible. Fixed, so the scroll area cannot clip it.
+  const tipProps = (label: string) => ({
+    onMouseEnter: (e: React.SyntheticEvent<HTMLElement>) => showTip(e, label),
+    onFocus: (e: React.SyntheticEvent<HTMLElement>) => showTip(e, label),
+    onMouseLeave: () => setTip(null),
+    onBlur: () => setTip(null),
+  });
+  function showTip(e: React.SyntheticEvent<HTMLElement>, label: string) {
+    if (document.documentElement.dataset.sidebar !== "collapsed") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setTip({ label, top: r.top + r.height / 2 });
+  }
+
+  const row =
+    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink hover:bg-card-hover disabled:cursor-not-allowed disabled:opacity-50";
+  const label = HIDE_WHEN_COLLAPSED;
+  const item = (l: NavLink) => {
+    const active = isActive(pathname, l.href);
+    return (
+      <li key={l.href}>
+        <Link
+          href={l.href}
+          aria-current={active ? "page" : undefined}
+          className={`${row} aria-[current]:bg-card-hover aria-[current]:font-bold`}
+          {...tipProps(l.label)}
+        >
+          <l.icon {...ICON} />
+          <span className={label}>{l.label}</span>
+        </Link>
+      </li>
+    );
+  };
+
+  return (
+    <aside
+      className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-line bg-page p-3 w-60 [[data-sidebar=collapsed]_&]:w-[76px] min-[900px]:flex`}
+    >
+      <div className="mb-4 px-2">
+        <Logo labelClass={label} />
+      </div>
+      <nav aria-label="Main" className="grid gap-4">
+        <ul className="grid gap-1">{LINKS.map(item)}</ul>
+        {SAMPLE_LINKS.length ? (
+          <div>
+            <p className={`px-3 pb-1 text-xs font-medium text-ink-secondary [[data-sidebar=collapsed]_&]:sr-only`}>Sample data</p>
+            <ul className="grid gap-1">{SAMPLE_LINKS.map(item)}</ul>
+          </div>
+        ) : null}
+      </nav>
+      <div className="mt-auto grid gap-1 pt-4">
+        <button
+          type="button"
+          className={row}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          onClick={() => {
+            setTip(null);
+            remember("sidebar", collapsed ? "expanded" : "collapsed");
+          }}
+          {...tipProps("Expand sidebar")}
+        >
+          {collapsed ? <PanelLeftOpen {...ICON} /> : <PanelLeftClose {...ICON} />}
+          <span className={label} aria-hidden="true">
+            Collapse
+          </span>
+        </button>
+        <button type="button" className={row} onClick={toggle} {...tipProps(light ? "Dark mode" : "Light mode")}>
+          {light ? <Moon {...ICON} /> : <Sun {...ICON} />}
+          <span className={label}>{light ? "Dark mode" : "Light mode"}</span>
+        </button>
+        <button type="button" className={row} onClick={signOut} disabled={signingOut} {...tipProps("Sign out")}>
+          <LogOut {...ICON} />
+          <span className={label}>{signingOut ? "Signing out…" : "Sign out"}</span>
+        </button>
+        {error ? (
+          <p role="alert" className="px-3 text-sm text-critical">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      {tip ? (
+        <div
+          role="presentation"
+          style={{ top: tip.top }}
+          className="pointer-events-none fixed left-[84px] z-30 -translate-y-1/2 rounded-md bg-card px-2.5 py-1.5 text-sm font-medium text-ink shadow-lg"
+        >
+          {tip.label}
+        </div>
+      ) : null}
+    </aside>
   );
 }
 
@@ -137,22 +258,18 @@ export function BottomTabs() {
       <div className="h-[calc(80px+env(safe-area-inset-bottom))] min-[900px]:hidden" aria-hidden="true" />
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-2 bg-page px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--border)] min-[900px]:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col bg-page px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--border)] min-[900px]:hidden"
       >
-        {LINKS.map((l) => {
+        {[...LINKS, ...SAMPLE_LINKS].map((l) => {
           const active = isActive(pathname, l.href);
           return (
             <Link
               key={l.href}
               href={l.href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-                active ? "font-semibold text-accent" : "text-ink-secondary"
-              }`}
+              className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-ink-secondary aria-[current]:bg-card-hover aria-[current]:font-bold aria-[current]:text-ink"
             >
-              <svg viewBox="0 0 24 24" className="h-6 w-6 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" aria-hidden="true">
-                {l.icon}
-              </svg>
+              <l.icon {...ICON} size={24} />
               {l.label}
             </Link>
           );

@@ -1,5 +1,6 @@
 "use client";
 
+import { FlaskConical } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -95,6 +96,7 @@ export function IdeaForm({ blocked: initialBlocked, sample }: { blocked: Blocked
         {error}
       </p>
       <button type="submit" disabled={sending || !!blocked} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+        <FlaskConical size={20} strokeWidth={2} aria-hidden="true" />
         {sending ? "Sending…" : "Test this idea"}
       </button>
       {!blocked ? (

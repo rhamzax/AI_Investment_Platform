@@ -1,3 +1,5 @@
+import { ArrowLeftRight, Gauge, Target, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
+
 import { BacktestChart } from "@/components/BacktestChart";
 import { StatTile } from "@/components/StatTile";
 import { TradeList } from "@/components/TradeList";
@@ -15,16 +17,21 @@ function Period({ id, title, blurb, m }: { id: string; title: string; blurb: str
         <>
           <p>
             <span className="text-sm text-ink-secondary">Return of the strategy</span>
-            <span className={`block text-5xl font-semibold tabular-nums ${tone(m.total_return)}`}>
+            <span className={`flex items-center gap-3 text-5xl font-semibold tabular-nums ${tone(m.total_return)}`}>
+              {m.total_return < 0 ? (
+                <TrendingDown size={40} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
+              ) : (
+                <TrendingUp size={40} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
+              )}
               {signedPct(m.total_return)}
             </span>
             <span className="font-medium">SPY on the same dates: {signedPct(m.spy_return)}</span>
           </p>
-          <div className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-4">
-            <StatTile label="Biggest fall (max drawdown)" value={signedPct(m.max_drawdown)} />
-            <StatTile label="Trades" value={String(m.trades)} />
-            <StatTile label="Win rate" value={plainPct(m.win_rate)} />
-            <StatTile label="Sharpe ratio" value={m.sharpe.toFixed(2)} />
+          <div className="grid grid-cols-2 gap-3 min-[1100px]:grid-cols-4">
+            <StatTile icon={TrendingDown} label="Biggest fall (max drawdown)" value={signedPct(m.max_drawdown)} />
+            <StatTile icon={ArrowLeftRight} label="Trades" value={String(m.trades)} />
+            <StatTile icon={Target} label="Win rate" value={plainPct(m.win_rate)} />
+            <StatTile icon={Gauge} label="Sharpe ratio" value={m.sharpe.toFixed(2)} />
           </div>
         </>
       ) : (
@@ -59,7 +66,8 @@ export function ResultBody({ test, versionCount }: { test: BacktestRow; versionC
       />
 
       <section aria-labelledby="warn" className="grid gap-3 rounded-2xl bg-warning p-5 text-warning-ink">
-        <h2 id="warn" className="text-2xl font-semibold">
+        <h2 id="warn" className="flex items-center gap-2 text-2xl font-semibold">
+          <TriangleAlert size={24} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
           Warnings
         </h2>
         {test.warnings && test.warnings.length > 0 ? (

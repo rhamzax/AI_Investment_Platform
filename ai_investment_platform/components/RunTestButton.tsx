@@ -1,5 +1,6 @@
 "use client";
 
+import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -48,6 +49,7 @@ export function RunTestButton({
   return (
     <div className="grid gap-2">
       <button type="button" onClick={run} disabled={sending} className={`${PRIMARY_BTN} sm:max-w-xs`}>
+        <Play size={20} strokeWidth={2} aria-hidden="true" />
         {sending ? "Starting…" : label}
       </button>
       <p role="alert" className="font-semibold text-critical empty:hidden">
