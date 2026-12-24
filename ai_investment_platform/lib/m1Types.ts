@@ -33,7 +33,18 @@ export type PeriodMetrics = {
   sharpe: number | null; // Null when it can't be worked out. Shown as "–", never 0.
 };
 
-export type CurvePoint = { date: string; strategy: number; spy: number }; // both normalised to 100,000
+// All normalised to 100,000. qqq is missing on tests run before QQQ was added.
+export type CurvePoint = { date: string; strategy: number; spy: number; qqq?: number | null };
+
+// One row of the comparison table, as the backtester wrote it. start and end are dollars, the rest fractions.
+export type ComparisonRow = {
+  name: "Strategy" | "SPY" | "QQQ";
+  start: number;
+  end: number;
+  return: number;
+  cagr: number | null; // null under a year
+  max_drawdown: number; // zero or negative
+};
 
 export type TradeRow = {
   ticker: string;
@@ -55,7 +66,7 @@ export type BacktestRow = {
   end_date: string | null;
   in_sample: PeriodMetrics | null;
   held_out: PeriodMetrics | null;
-  spy: { total_return: number } | null;
+  spy: { total_return: number; comparison?: ComparisonRow[] } | null;
   curve: CurvePoint[] | null;
   trades: TradeRow[] | null;
   warnings: string[] | null;

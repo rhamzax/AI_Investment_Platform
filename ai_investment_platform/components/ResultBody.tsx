@@ -6,8 +6,8 @@ import { Rules } from "@/components/Rules";
 import { neverBought, shownWarnings } from "@/lib/strategyRows";
 import { SpyPair } from "@/components/SpyPair";
 import { TradeList } from "@/components/TradeList";
-import { day, orNone, plainPct, signedPct, signedPoints, tone } from "@/lib/format";
-import type { BacktestRow, PeriodMetrics } from "@/lib/m1Types";
+import { day, orNone, plainPct, signedPct, signedPoints, tone, usd0 } from "@/lib/format";
+import type { BacktestRow, ComparisonRow, PeriodMetrics } from "@/lib/m1Types";
 
 const H2 = "text-base font-semibold";
 
@@ -60,11 +60,91 @@ function Numbers({ seen, held }: { seen: PeriodMetrics | null; held: PeriodMetri
   );
 }
 
+// Ending value and return over the whole test, one block per investment, all the same size. Read from the saved rows.
+function Overview({ rows, dates }: { rows: ComparisonRow[]; dates: string }) {
+  return (
+    <section aria-label="Whole test" className="grid gap-3">
+      <p className="text-sm text-ink-secondary">Whole test · {dates}</p>
+      <div className="grid grid-cols-3 gap-3 min-[600px]:gap-6">
+        {rows.map((r) => (
+          <div key={r.name} className="grid min-w-0 gap-1">
+            <p className="text-sm text-ink-secondary">{r.name === "Strategy" ? "Your strategy" : r.name}</p>
+            <p className="text-lg font-semibold tracking-tight tabular-nums min-[600px]:text-2xl">{usd0(r.end)}</p>
+            <p className={`font-semibold tabular-nums ${tone(r.return)}`}>{signedPct(r.return)}</p>
+          </div>
+        ))}
+      </div>
+      <p className="max-w-xl text-sm text-ink-secondary">
+        These figures cover every date, including the built-on dates the rules were shaped on. Held-out figures are below.
+      </p>
+    </section>
+  );
+}
+
+function Comparison({ rows }: { rows: ComparisonRow[] }) {
+  const th = "py-2 pe-2 text-end font-semibold";
+  return (
+    <section aria-labelledby="compare" className="grid gap-3">
+      <h2 id="compare" className={H2}>
+        Strategy, SPY and QQQ
+      </h2>
+      <table className="w-full border-collapse text-start text-xs min-[600px]:text-sm">
+        <caption className="sr-only">Ending value, return, yearly growth and biggest fall for the strategy, SPY and QQQ</caption>
+        <thead>
+          <tr className="border-b border-line text-ink-secondary">
+            <th scope="col" className="py-2 pe-2 text-start font-semibold">Investment</th>
+            <th scope="col" className={th}>Ending</th>
+            <th scope="col" className={th}>Return</th>
+            <th scope="col" className={th}>CAGR</th>
+            <th scope="col" className={`${th} pe-0`}>Max DD</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line tabular-nums">
+          {rows.map((r) => (
+            <tr key={r.name}>
+              <th scope="row" className="py-3 pe-2 text-start font-semibold">{r.name}</th>
+              <td className="py-3 pe-2 text-end">{usd0(r.end)}</td>
+              <td className={`py-3 pe-2 text-end font-semibold ${tone(r.return)}`}>{signedPct(r.return)}</td>
+              <td className="py-3 pe-2 text-end">{orNone(r.cagr, signedPct)}</td>
+              <td className="py-3 text-end">{signedPct(r.max_drawdown)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="grid gap-1 text-sm text-ink-secondary">
+        <div>
+          <dt className="inline font-semibold text-ink">CAGR: </dt>
+          <dd className="inline">average growth per year. A dash means the test is under a year.</dd>
+        </div>
+        <div>
+          <dt className="inline font-semibold text-ink">Max DD: </dt>
+          <dd className="inline">the biggest fall from a high to a later low.</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 export function ResultBody({ test, versionCount, rulesText, strategyId }: { test: BacktestRow; versionCount: number; rulesText: string; strategyId: string }) {
   const warnings = shownWarnings(test);
+  const compare = test.spy?.comparison?.length ? test.spy.comparison : null;
+  const hasQqq = !!test.curve?.some((p) => p.qqq != null);
   return (
     <div className="grid gap-12">
       {neverBought(test) ? <NoTradesNote strategyId={strategyId} /> : null}
+      {compare ? <Overview rows={compare} dates={`${day(test.start_date)} to ${day(test.end_date)}`} /> : null}
+
+      {test.curve && test.split_date ? (
+        <div className="grid gap-3">
+          <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} />
+          {!compare || !hasQqq ? (
+            <p className="text-sm text-ink-secondary">Run this test again to compare it with QQQ.</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {compare ? <Comparison rows={compare} /> : null}
+
       <section aria-label="Returns" className="grid gap-3">
         <div className="grid gap-6 min-[600px]:grid-cols-2">
           {test.in_sample ? (
@@ -79,25 +159,21 @@ export function ResultBody({ test, versionCount, rulesText, strategyId }: { test
           )}
         </div>
         <p className="max-w-xl text-ink-secondary">
-          The held-out dates were kept out of sight while the rules were built. This is the fairer look.
+          The held-out dates were kept out of sight while the rules were built. This is the fairer look. The whole-test
+          figures above include the built-on dates, which the rules were shaped on.
         </p>
       </section>
 
-      <div className="grid items-start gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] min-[900px]:gap-12">
-        <div className="grid gap-6">
-          {test.curve && test.split_date ? <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} /> : null}
-        </div>
-        <section aria-labelledby="numbers" className="grid gap-3">
-          <h2 id="numbers" className={H2}>
-            The numbers
-          </h2>
-          <Numbers seen={test.in_sample} held={test.held_out} />
-          <p className="text-sm text-ink-secondary">
-            &ldquo;Built on&rdquo; is {day(test.start_date)} to {day(test.split_date)}. The rules were shaped while looking
-            at these dates, so they flatter the result.
-          </p>
-        </section>
-      </div>
+      <section aria-labelledby="numbers" className="grid max-w-2xl gap-3">
+        <h2 id="numbers" className={H2}>
+          The numbers
+        </h2>
+        <Numbers seen={test.in_sample} held={test.held_out} />
+        <p className="text-sm text-ink-secondary">
+          &ldquo;Built on&rdquo; is {day(test.start_date)} to {day(test.split_date)}. The rules were shaped while looking
+          at these dates, so they flatter the result.
+        </p>
+      </section>
 
       <section aria-labelledby="warn" className="grid gap-3 rounded-2xl bg-warning p-5 text-warning-ink">
         <h2 id="warn" className="flex items-center gap-2 text-base font-semibold">
