@@ -139,6 +139,7 @@ class StrategistReply(_Strict):
     spec: Annotated[dict | None, WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}],
                                                  "description": "The StrategySpec, written as JSON text"})] = None
     missing: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+    reason: Annotated[str, Field(min_length=1, max_length=300)] | None = None  # why this change (M1-28); only kept with a spec
 
     @field_validator("spec", mode="before")
     @classmethod
@@ -151,7 +152,7 @@ class StrategistReply(_Strict):
                 raise ValueError("spec must be a JSON object.")
         return v
 
-    @field_validator("questions", "missing")
+    @field_validator("questions", "missing", "reason")
     @classmethod
     def _no_claims_or_links(cls, v):
         # Hard rule 9: this text is shown to users, so it may not call a strategy verified, profitable, safe or recommended.
@@ -182,6 +183,7 @@ class Questions:
 class Built:
     spec: StrategySpec
     rules_text: str
+    reason: str | None = None  # the model's own words: shown as "the agent says", never used by code
 
 
 @dataclass(frozen=True)
@@ -278,7 +280,7 @@ def _judge(out, asked: bool) -> Questions | Built | Unsupported | list[str]:
     if reply.kind == "spec":
         if dead := problems(spec):
             return [p[:300] for p in dead[:5]]
-        return Built(spec, describe(spec))
+        return Built(spec, describe(spec), reply.reason)
     return Unsupported(reply.missing, spec)
 
 

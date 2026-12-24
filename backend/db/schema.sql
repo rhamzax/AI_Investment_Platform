@@ -185,7 +185,7 @@ create table if not exists strategy_versions (
     version int not null check (version >= 1),
     spec jsonb not null,
     rules_text text not null,
-    source text not null check (source in ('strategist', 'edit', 'change')),
+    source text not null check (source in ('strategist', 'edit', 'change', 'improve')),
     created_at timestamptz not null default now(),
     unique (strategy_id, version)
 );
@@ -249,7 +249,7 @@ create index if not exists agent_runs_user_created_idx on agent_runs (user_id, c
 create table if not exists usage (
     user_id uuid not null references auth.users (id) on delete cascade,
     day date not null,
-    kind text not null check (kind in ('strategist', 'backtest')),
+    kind text not null check (kind in ('strategist', 'backtest', 'improve')),
     n int not null default 0 check (n >= 0),
     primary key (user_id, day, kind)
 );
@@ -282,7 +282,7 @@ declare
     d date := (now() at time zone 'utc')::date;
     got int;
 begin
-    if p_kind is not null and p_kind not in ('strategist', 'backtest') then raise exception 'bad kind'; end if;
+    if p_kind is not null and p_kind not in ('strategist', 'backtest', 'improve') then raise exception 'bad kind'; end if;
     if p_cents < 0 then raise exception 'bad cents'; end if;
     if p_cents > 500 then return 'spend_limit'; end if;
     if p_kind is not null then
@@ -522,3 +522,84 @@ create policy "read own - paper_orders" on paper_orders for select to authentica
 -- No insert, update or delete policy: only FastAPI writes.
 revoke all on paper_accounts, paper_orders from anon;
 revoke insert, update, delete, truncate on paper_accounts, paper_orders from authenticated;
+
+-- ===========================================================================
+-- M1-28 (same end state as migrations/005_m1_28_improve.sql)
+-- ===========================================================================
+-- "Keep improving": the user's switch for one strategy. It outlives any one run: each day's work is an
+-- improve_runs row with keep_id set. A restart fails the running row, never this one, and the next start
+-- picks the switch up again (enabled, resume_at passed, no running run).
+create table if not exists improve_keep (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    strategy_id uuid not null references strategies (id) on delete cascade,
+    base_version_id uuid not null references strategy_versions (id) on delete cascade,
+    enabled boolean not null default true,
+    stop_reason text check (stop_reason in ('user', 'no_gain', 'error')),
+    max_empty_runs int not null default 3 check (max_empty_runs between 1 and 10),
+    resume_at timestamptz not null default now(),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    constraint improve_keep_reason_when_off check (enabled = (stop_reason is null))
+);
+create unique index if not exists improve_keep_one_on_idx on improve_keep (user_id) where enabled;
+create index if not exists improve_keep_user_idx on improve_keep (user_id, created_at desc);
+
+create table if not exists improve_runs (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    strategy_id uuid not null references strategies (id) on delete cascade,
+    base_version_id uuid not null references strategy_versions (id) on delete cascade,
+    keep_id uuid references improve_keep (id) on delete cascade,
+    status text not null check (status in ('running', 'done', 'failed', 'stopped')),
+    stop_reason text check (stop_reason in ('rounds', 'no_gain', 'time', 'cost', 'day_limit', 'user', 'error')),
+    stop_requested boolean not null default false,
+    error text,
+    end_date date not null,
+    b_start date not null,
+    c_start date not null,
+    max_rounds int not null check (max_rounds between 1 and 8),
+    cost_cap_cents numeric not null check (cost_cap_cents >= 0),
+    cost_cents numeric not null default 0 check (cost_cents >= 0),
+    best_round int,
+    held_out jsonb,
+    held_out_uses int,
+    tried_total int,
+    decision text check (decision in ('accepted', 'rejected')),
+    new_version_id uuid references strategy_versions (id) on delete set null,
+    created_at timestamptz not null default now(),
+    beat_at timestamptz not null default now(),
+    finished_at timestamptz,
+    constraint improve_runs_keep_no_accept check (keep_id is null or (decision is null and new_version_id is null))
+);
+create unique index if not exists improve_runs_one_running_idx on improve_runs (user_id) where status = 'running';
+create index if not exists improve_runs_user_created_idx on improve_runs (user_id, created_at desc);
+create index if not exists improve_runs_keep_idx on improve_runs (keep_id, created_at desc) where keep_id is not null;
+
+create table if not exists improve_rounds (
+    id uuid primary key default gen_random_uuid(),
+    run_id uuid not null references improve_runs (id) on delete cascade,
+    user_id uuid not null references auth.users (id) on delete cascade,
+    n int not null check (n >= 1),
+    status text not null check (status in ('kept', 'rejected')),
+    reason_code text not null,
+    change_text text,
+    agent_reason text check (char_length(agent_reason) <= 300),
+    spec jsonb,
+    before jsonb,
+    after jsonb,
+    spy jsonb,
+    neighbours jsonb,
+    cost_cents numeric not null default 0 check (cost_cents >= 0),
+    created_at timestamptz not null default now(),
+    unique (run_id, n)
+);
+
+alter table improve_keep enable row level security;
+alter table improve_runs enable row level security;
+alter table improve_rounds enable row level security;
+create policy "read own - improve_keep" on improve_keep for select to authenticated using (user_id = (select auth.uid()));
+create policy "read own - improve_runs" on improve_runs for select to authenticated using (user_id = (select auth.uid()));
+create policy "read own - improve_rounds" on improve_rounds for select to authenticated using (user_id = (select auth.uid()));
+revoke all on improve_keep, improve_runs, improve_rounds from anon;
+revoke insert, update, delete, truncate on improve_keep, improve_runs, improve_rounds from authenticated;

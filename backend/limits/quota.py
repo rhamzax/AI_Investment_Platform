@@ -43,9 +43,10 @@ def charge(cents: Decimal) -> None:
     get_client().rpc("charge_quota", {"p_cents": str(cents)}).execute()
 
 
-def insert_running(table: str, row: dict, user_id: str, stale_update: dict) -> str:
+def insert_running(table: str, row: dict, user_id: str, stale_update: dict, age_column: str = "created_at") -> str:
     """Insert a running job. A second one raises JobRunning(id of the first), unless the first is older
-    than 5 minutes: that one is marked failed with `stale_update` and the insert is tried again."""
+    than 5 minutes: that one is marked failed with `stale_update` and the insert is tried again.
+    `age_column` is what "older" reads: a long job passes the heartbeat column it updates, so it is not called stale."""
     db = get_client()
     for _ in range(3):
         try:
@@ -53,10 +54,10 @@ def insert_running(table: str, row: dict, user_id: str, stale_update: dict) -> s
         except APIError as e:
             if e.code != UNIQUE_VIOLATION:
                 raise
-        running = db.table(table).select("id, created_at").eq("user_id", user_id).eq("status", "running").execute().data
+        running = db.table(table).select(f"id, {age_column}").eq("user_id", user_id).eq("status", "running").execute().data
         if not running:
             continue  # it finished between our insert and our read
-        if now_utc() - datetime.fromisoformat(running[0]["created_at"]) <= STALE_AFTER:
+        if now_utc() - datetime.fromisoformat(running[0][age_column]) <= STALE_AFTER:
             raise JobRunning(running[0]["id"])
         db.table(table).update({"status": "failed", "error": STALE_MESSAGE, **stale_update}) \
             .eq("id", running[0]["id"]).eq("user_id", user_id).eq("status", "running").execute()
@@ -70,3 +71,6 @@ def sweep_running() -> None:
     db.table("backtests").update({"status": "failed", "error": RESTART_MESSAGE,
                                   "finished_at": now_utc().isoformat()}).eq("status", "running").execute()
     db.table("agent_runs").update({"status": "failed", "error": RESTART_MESSAGE}).eq("status", "running").execute()
+    # Rounds already saved stay. A "Keep improving" switch (improve_keep) is not touched: it starts a new run by itself.
+    db.table("improve_runs").update({"status": "failed", "stop_reason": "error", "error": RESTART_MESSAGE,
+                                     "finished_at": now_utc().isoformat()}).eq("status", "running").execute()
