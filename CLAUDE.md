@@ -23,6 +23,7 @@ Agentum (formerly Thesis Arena) lets people sign up, describe a trading strategy
 - `Jenkinsfile`, `jenkins/`, `ansible/`, `terraform/`: CI and deployment, owned by devops-engineer. Pushing to `main` triggers Jenkins, so work on the `v2` branch
 
 ## Conventions
+- Phone first: build and test every screen at 390 px, then widen it for desktop. Touch targets are at least 44 px
 - The frontend reads from Supabase and makes changes only through FastAPI
 - All LLM access goes through `get_llm()` in `backend/agents/llm.py`
 - Keep the existing colour tokens in `app/globals.css`. Do not hard-code colours

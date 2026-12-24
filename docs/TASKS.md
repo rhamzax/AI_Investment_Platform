@@ -20,9 +20,12 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-11 | Fix the lint error in `TickerSearchInput.tsx` (setState inside an effect), which was there before v2 work began | frontend-engineer | | review |
 | M0-12 | Selenium tests for sign-up, sign-in, sign-out and password reset, and a signed-in session for the existing Selenium tests | qa-engineer | M0-1 | review |
 | M0-13 | Take EC2, the server containers and Kubernetes out of the pipeline. Keep Terraform and propose what it should manage | devops-engineer | M0-10 | review |
-| M0-14 | Product review of the current app from screenshots: what to change, most important first | product-manager | | doing |
+| M0-14 | Product review of the current app from screenshots: what to change, most important first | product-manager | | done |
 | M0-15 | Style guide and mock-ups in the Robinhood and Wealthsimple style, with our own colours. Hamza picks before anything is built | product-designer | | doing |
 | M0-16 | Restyle the app to the approved mock-ups | frontend-engineer | M0-5, M0-15 | todo |
+| M0-17 | Redesign sign-up and login as a short step-by-step flow, in the Wealthsimple style | product-designer | M0-15 | doing |
+| M0-18 | Phone-first pass over every mock-up, plus the landing page people reach from a shared link | product-designer | M0-17 | doing |
+| M0-19 | Link previews for LinkedIn and X, home screen icon and full-screen mode, and a check inside both apps' browsers | frontend-engineer | M0-16 | todo |
 
 **M0 acceptance checks**
 - With no login, every table read returns nothing and every write fails, using the publishable key

@@ -84,6 +84,13 @@ The app explains results. It never says a strategy is good to use with real mone
 | My strategies | Saved strategies, versions, side-by-side comparison of two |
 | Account | Usage left today, download my data, delete my account |
 
+**Phone first.** Most people will arrive by tapping a link on LinkedIn or X, often inside that app's own browser. So:
+- Every screen is designed and tested at 390 px first, then widened for desktop
+- The landing page explains the product and shows an example result before asking for an account
+- Shared links show a proper preview image, title and description
+- Sign-up works inside the LinkedIn and X browsers, including when the email link opens in a different browser
+- The site can be added to the home screen, where it opens full screen with its own icon. It is still a website, not an app store app
+
 ### 3.3 Agents in the app
 
 | Role | Type | Job |
