@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
-
 import type { CurvePoint, TradeRow } from "@/lib/m1Types";
 import { day, signedPct, signedPoints } from "@/lib/format";
 import { sellReason } from "@/lib/rulesText";
+import { useScrub } from "@/lib/useScrub";
 
 const W = 640;
 const H = 240;
@@ -40,7 +39,7 @@ export function BacktestChart({
   splitDate: string;
   trades?: TradeRow[];
 }) {
-  const [picked, setPicked] = useState<number | null>(null);
+  const { i, props: scrubProps } = useScrub(curve.length, W, PAD);
 
   if (curve.length < 2) {
     return <p className="rounded-2xl border border-line bg-card p-5 text-ink-secondary">There are too few points to draw a chart.</p>;
@@ -57,7 +56,6 @@ export function BacktestChart({
   const first = curve[0];
   const last = curve[n - 1];
 
-  const i = picked ?? n - 1;
   const p = curve[i];
   const heldOut = split > 0 && i >= split;
   const spanDays = (Date.parse(d10(last.date)) - Date.parse(d10(first.date))) / 864e5 / (n - 1);
@@ -81,19 +79,6 @@ export function BacktestChart({
   const marks = placed.length > MAX_MARKS ? thisWeek : placed;
 
   const valueText = `${when}${heldOut ? ", held-out dates" : ""}. Strategy ${usd(p.strategy)}, ${signedPct(retS)}. SPY ${usd(p.spy)}, ${signedPct(retSpy)}.`;
-
-  const go = (k: number) => setPicked(Math.max(0, Math.min(n - 1, k)));
-  const fromPointer = (ev: React.PointerEvent<SVGSVGElement>) => {
-    const r = ev.currentTarget.getBoundingClientRect();
-    go(Math.round((((ev.clientX - r.left) / r.width) * W - PAD) / (W - 2 * PAD) * (n - 1)));
-  };
-  const onKey = (ev: React.KeyboardEvent) => {
-    const next: Record<string, number> = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, Home: 0, End: n - 1 };
-    if (ev.key === "Escape") setPicked(null);
-    else if (ev.key in next) go(next[ev.key]);
-    else return;
-    ev.preventDefault();
-  };
 
   const summary =
     `From ${day(first.date)} to ${day(last.date)}, $100,000 in the strategy ended at ${usd(last.strategy)} ` +
@@ -134,25 +119,7 @@ export function BacktestChart({
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        role="slider"
-        tabIndex={0}
-        aria-label="Backtest chart. Use the arrow keys to pick a date."
-        aria-valuemin={0}
-        aria-valuemax={n - 1}
-        aria-valuenow={i}
-        aria-valuetext={valueText}
-        onKeyDown={onKey}
-        onPointerDown={(ev) => {
-          ev.currentTarget.setPointerCapture(ev.pointerId);
-          fromPointer(ev);
-        }}
-        onPointerMove={(ev) => {
-          if (ev.pointerType === "mouse" || ev.buttons) fromPointer(ev);
-        }}
-        onPointerLeave={(ev) => {
-          if (ev.pointerType === "mouse" && !ev.buttons) setPicked(null);
-        }}
-        style={{ touchAction: "pan-y" }}
+        {...scrubProps("Backtest chart. Use the arrow keys to pick a date.", valueText)}
         className="h-auto w-full rounded-2xl bg-card"
       >
         {split > 0 ? (
