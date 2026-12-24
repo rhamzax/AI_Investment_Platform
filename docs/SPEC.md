@@ -172,7 +172,12 @@ Strategies are data, not code. This makes them safe to run, easy to test and rea
 ```
 
 - Fields: `open`, `high`, `low`, `close`, `volume`
-- Indicators: `sma`, `ema`, `rsi`, `highest`, `lowest`
+- Indicators: `sma`, `ema`, `rsi`, `highest`, `lowest`. They use the close unless `of` names another field
+- A field or indicator can also take `days_ago` (0 to 250, its value that many trading days earlier) and `times` (multiply it, up to 100). So "drops more than 5% in a day" is close < close with `days_ago` 1 and `times` 0.95
+- Exit rules: `max_holding_days`, `stop_loss_pct`, `gain_target_pct` (take profit)
+- `schedule`: `daily_after_close`, `overnight` (buy at the close, sell at the next open) or `open_to_close` (buy at the open, sell at the same day's close). The last two have no `exit`, and may leave out `entry` to trade every day
+- Common trading words are accepted where daily prices can test them: uptrend, moving average, momentum, support, resistance, breakout, consolidation, oversold, gap, volume spike, overnight, day trade, swing trade, stop loss, take profit. Anything else is refused with what is missing, never swapped for a different rule
+- A new rule that can never be true is refused
 - Operators: `<`, `>`, `crosses_above`, `crosses_below`
 - `universe` is a list of 1 to 25 tickers, such as `["SPY"]`. `"sp500"` comes after launch
 - At most 6 conditions
@@ -182,7 +187,8 @@ Strategies are data, not code. This makes them safe to run, easy to test and rea
 
 ## 6. Backtest rules
 
-- Signals use data up to today's close. Fills happen at the **next day's open**
+- Signals use data up to today's close. With `daily_after_close`, fills happen at the **next day's open**
+- `overnight` and `open_to_close` decide after the close too, for the next trading day. `overnight` buys at that day's close and sells at the open after it. `open_to_close` buys and sells on that day
 - Slippage of 0.05% per trade [default], no commission
 - Same indicator and signal code everywhere
 - The last 30% of the period is held out and shown separately. The Strategist never sees its results
@@ -238,7 +244,7 @@ yfinance, which the app uses today, says Yahoo's data is for personal use only. 
 - Use the current source while you are the only user
 - Before other people sign up, get a source whose terms allow it, **in writing**. Ask providers directly and say it is a free student project
 - If none agrees at a price you can pay, launch the public version with made-up sample data, clearly labeled, and show real data in your own demo video
-- Never let users download raw prices
+- Never let users download raw prices. The day-by-day view of a backtest shows daily prices, so it is open to the owner's account only until the price source allows more
 
 ## 8. Milestones
 
