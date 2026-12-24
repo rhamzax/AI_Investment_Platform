@@ -221,7 +221,7 @@ def _tag(name: str, text: str) -> str:
 def _user_message(inp: _Input) -> str:
     parts = [_tag("change" if inp.current_spec else "idea", inp.request)]
     if inp.current_spec:
-        parts.append(_tag("current_spec", inp.current_spec.model_dump_json()))
+        parts.append(_tag("current_spec", inp.current_spec.model_dump_json(exclude_none=True)))
     if inp.in_sample:
         parts.append(_tag("in_sample", inp.in_sample.model_dump_json(exclude_none=True)))
     if inp.answers:
