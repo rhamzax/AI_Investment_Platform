@@ -47,7 +47,7 @@ Later milestones are broken into tasks when the one before them is done.
 |---|---|---|---|---|
 | M1-1 | StrategySpec schema, indicators and signals, with proof by test that no signal uses future prices | quant-engineer | | review |
 | M1-2 | Backtester: next-day fills, slippage, held-out period, SPY comparison, warnings | quant-engineer | M1-1 | doing |
-| M1-3 | PriceProvider: one place all prices come from, with a sample one for tests | backend-engineer | | review |
+| M1-3 | PriceProvider: one place all prices come from, with a sample one for tests | backend-engineer | | done |
 | M1-4 | Design: tables, routes, running a test, and the Strategist | system-architect | M0-1 | done |
 | M1-5 | The M1 screens (new idea, strategies, results), built against sample rows that never reach a production build | frontend-engineer | M0-16 | doing |
 | M1-6 | The Strategist (idea to checked rules) and plain-English rules written by code. No routes yet | backend-engineer | M1-1 | doing |
