@@ -20,6 +20,7 @@ type SortKey = keyof typeof SORTS;
 export const SAVED_LIMIT = 25;
 
 const DASH = <span className="text-ink-secondary">–</span>;
+const NO_TRADES = <span className="font-semibold">No trades</span>;
 const spyCell = (v: number | null) => (v !== null ? <Return value={v} /> : DASH);
 
 // Phone: stacked rows. Desktop (900 px and up): a table. Both are in the page; CSS shows one.
@@ -61,7 +62,7 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
                 <span className="grid grid-cols-2 gap-3 text-sm">
                   <span className="grid gap-0.5">
                     <span className="text-ink-secondary">Strategy, backtest</span>
-                    <Return value={r.ret} />
+                    {r.noTrades ? NO_TRADES : <Return value={r.ret} />}
                   </span>
                   <span className="grid gap-0.5">
                     <span className="text-ink-secondary">SPY, same dates</span>
@@ -105,9 +106,9 @@ export function StrategyList({ rows }: { rows: ListRow[] }) {
                 </th>
                 <td className="pe-4"><StatusChip status={r.status} /></td>
                 <td className="pe-4">{r.spark ? <Spark data={r.spark} /> : null}</td>
-                <td className="pe-3 text-end"><Return value={r.ret} /></td>
+                <td className="pe-3 text-end">{r.noTrades ? NO_TRADES : <Return value={r.ret} />}</td>
                 <td className="pe-3 text-end">{r.ret !== null ? spyCell(r.spy) : DASH}</td>
-                <td className="pe-3 text-end">{r.held !== null ? <Return value={r.held} /> : DASH}</td>
+                <td className="pe-3 text-end">{r.held !== null && !r.noTrades ? <Return value={r.held} /> : DASH}</td>
                 <td className="pe-3 text-end">{r.held !== null ? spyCell(r.heldSpy) : DASH}</td>
                 <td className={`hidden whitespace-nowrap pe-3 text-end tabular-nums @4xl:table-cell ${r.vsSpy !== null ? tone(r.vsSpy / 100) : ""}`}>
                   {r.vsSpy !== null ? signedPoints(r.vsSpy) : DASH}

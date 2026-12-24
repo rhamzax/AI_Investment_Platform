@@ -1,9 +1,13 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
 const CAN: [string, [string, string][]][] = [
   ["Trends", [
-    ["Uptrend", "price keeps making higher highs"],
+    ["Uptrend", "price is above its 200-day average"],
     ["Moving average", "the average close over the last N days"],
     ["EMA", "an average that counts recent days more"],
-    ["Momentum", "how far the price moved over N days"],
+    ["Momentum", "rising and above its average"],
   ]],
   ["Levels", [
     ["Support", "a price the stock tends to stop falling at"],
@@ -13,7 +17,7 @@ const CAN: [string, [string, string][]][] = [
   ]],
   ["Signals", [
     ["RSI", "how hard a stock has risen or fallen lately"],
-    ["Oversold", "RSI low, often below 30"],
+    ["Oversold", "RSI below 30"],
     ["Gap up or down", "today's open is far from yesterday's close"],
     ["Volume spike", "far more shares traded than usual"],
   ]],
@@ -37,9 +41,17 @@ const CANNOT = [
 ];
 
 // What an idea can be made of. Matches the lists in backend/strategy/spec.py. Collapsed by default so the idea box stays on the first phone screen.
+// At 900 px and up it is open: CSS (data-auto in globals.css) shows it from the first paint, then this opens it for real so nothing moves.
 export function NextSteps({ open = false }: { open?: boolean }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia("(min-width: 900px)").matches) el.open = true;
+    el.removeAttribute("data-auto");
+  }, []);
   return (
-    <details open={open} className="rounded-2xl border border-line bg-card">
+    <details ref={ref} open={open} data-auto="" className="rounded-2xl border border-line bg-card">
       <summary className="flex min-h-11 cursor-pointer items-center px-5 font-semibold">What you can use</summary>
       <div className="grid gap-5 px-5 pb-5">
         {CAN.map(([group, items]) => (

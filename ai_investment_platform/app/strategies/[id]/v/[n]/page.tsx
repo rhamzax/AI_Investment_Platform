@@ -79,7 +79,7 @@ export default async function ResultPage({
         </section>
       ) : (
         <div className="fade-in">
-          <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} />
+          <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} strategyId={strategy.id} />
         </div>
       )}
     </div>
