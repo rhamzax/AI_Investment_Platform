@@ -27,7 +27,7 @@ Later milestones are broken into tasks when the one before them is done.
 | M0-18 | Phone-first pass over every mock-up, plus the landing page people reach from a shared link | product-designer | M0-17 | dropped |
 | M0-19 | Link previews for LinkedIn and X, home screen icon and full-screen mode, and a check inside both apps' browsers | frontend-engineer | M0-16 | todo |
 | M0-20 | Sign in with Google and Apple in place of passwords: design and mock-ups first, then build | system-architect, product-designer, then frontend-engineer | M0-5 | doing |
-| M0-22 | Host the app so every change can be opened on a phone: ready the setup, find CORS and other deploy problems, then deploy | devops-engineer | M0-3, M0-4 | doing |
+| M0-22 | Host the app so every change can be opened on a phone: ready the setup, find CORS and other deploy problems, then deploy | devops-engineer | M0-3, M0-4; Amazon with Terraform | doing |
 | M0-21 | Six colour schemes on the same screens, for Hamza to compare | colour-designer | | done |
 | M0-22 | Mock-ups of the supporting pages: strategies, comparison, account, limits, errors | app-designer | | done |
 | M0-23 | Stop the hydration warning caused by browser extensions | frontend-engineer | | done |
@@ -71,11 +71,12 @@ Later milestones are broken into tasks when the one before them is done.
 | M1-23 | Inspect any date in a backtest: values, holdings, trades, the reason with real numbers, and how each figure is worked out | system-architect, product-designer | M1-20 | doing |
 | M1-24 | The Core Position method as a strategy users can test in the app, with each day's orders | system-architect, quant-engineer, backend-engineer, frontend-engineer | M1-23 | doing |
 | M1-25 | Edit rules page in plain sentences with styled inputs | frontend-engineer | M1-20 | done |
-| M1-26 | Results open with one big chart and a table: strategy, QQQ and SPY with ending value, return, yearly growth and biggest fall | quant-engineer, backend-engineer, frontend-engineer | M1-23 | doing |
+| M1-26 | Results open with one big chart and a table: strategy, QQQ and SPY with ending value, return, yearly growth and biggest fall | quant-engineer, backend-engineer, frontend-engineer | M1-23 | done |
 | M1-27 | Follow the TradingAgents paper: its measurements in every backtest, and its team of agents reviewing a strategy | system-architect | M1-26 | done |
 | M1-28 | Agents that keep trying to improve a strategy, without fooling themselves on past prices | system-architect | M1-27 | done |
 | M1-29 | Paper part A: MACD, Bollinger, ATR and the other named indicators, its five comparison strategies, and Sharpe with a risk-free rate (`docs/design/M1-27.md` A1 to A5) | quant-engineer, backend-engineer, frontend-engineer | M1-27 | doing |
 | M1-30 | Paper part B: the team of agents reviews a strategy (`docs/design/M1-27.md` B1 to B6) | backend-engineer, frontend-engineer, qa-engineer | M1-29 and Hamza's approval | todo |
+| M1-31 | Check every backtest result against a second, separately written backtester, on real and random prices | qa-engineer | M1-26 | doing |
 
 M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
