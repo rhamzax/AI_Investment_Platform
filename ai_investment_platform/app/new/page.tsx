@@ -6,6 +6,7 @@ import { APP_PRIMARY, APP_SECONDARY } from "@/components/AuthCard";
 import { StepList, stepNumber, WorkingOnIt } from "@/components/BuildProgress";
 import { Disclaimer } from "@/components/Disclaimer";
 import { IdeaForm, RetryIdea } from "@/components/IdeaForm";
+import { MethodPicker } from "@/components/MethodPicker";
 import { NextSteps } from "@/components/NextSteps";
 import { NotSetUp } from "@/components/NotSetUp";
 import { Poller, SlowNotice } from "@/components/Poller";
@@ -61,7 +62,7 @@ export default async function NewPage({
     );
     aside = <NextSteps />;
   } else if (!run) {
-    body = <IdeaForm initialIdea={loaded.data.draft} />;
+    body = <MethodPicker initialIdea={loaded.data.draft} />;
     aside = <NextSteps />;
   } else if (run.status === "running") {
     title = "The Strategist is working";

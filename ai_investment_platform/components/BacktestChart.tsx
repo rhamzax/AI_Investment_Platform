@@ -15,13 +15,14 @@ const d10 = (iso: string) => iso.slice(0, 10);
 const k = (v: number) => `$${Math.round(v / 1000)}k`;
 
 type Event = { kind: "buy" | "sell"; ticker: string; date: string; reason: string | null };
-type Key = "strategy" | "spy" | "qqq";
+type Key = "strategy" | "spy" | "qqq" | "hold";
 
-// Three lines that differ by more than colour: solid thick, dashed, dotted.
+// Lines that differ by more than colour: solid thick, dashed, dotted, dash-dot (the fund bought and held).
 const LINES: Record<Key, { name: string; stroke: string; fill: string; width: number; dash?: string }> = {
   strategy: { name: "Strategy", stroke: "stroke-chart-line", fill: "fill-chart-line", width: 3.5 },
   spy: { name: "SPY", stroke: "stroke-ink", fill: "fill-ink", width: 2.5, dash: "8 5" },
   qqq: { name: "QQQ", stroke: "stroke-ink-secondary", fill: "fill-ink-secondary", width: 2.5, dash: "1 5" },
+  hold: { name: "Bought and held", stroke: "stroke-good", fill: "fill-good", width: 2.5, dash: "10 4 2 4" },
 };
 
 // Buy: triangle. Sell: square. Shape and colour both differ.
@@ -66,10 +67,12 @@ export function BacktestChart({
   curve,
   splitDate,
   trades = [],
+  holdName,
 }: {
   curve: CurvePoint[];
   splitDate: string;
   trades?: TradeRow[];
+  holdName?: string; // Core Position: the fund bought and held, drawn as a fourth line named after it
 }) {
   const [width, setWidth] = useState(0);
   // Measure the figure so text stays at real size and the height is 300 px on a phone, 420 px on desktop.
@@ -91,8 +94,11 @@ export function BacktestChart({
     return <p className="rounded-2xl border border-line bg-card p-5 text-ink-secondary">There are too few points to draw a chart.</p>;
   }
   const n = curve.length;
-  const keys: Key[] = curve.some((p) => p.qqq != null) ? ["strategy", "spy", "qqq"] : ["strategy", "spy"];
-  const val = (p: CurvePoint, key: Key) => (key === "qqq" ? p.qqq ?? null : p[key]);
+  const keys: Key[] = ["strategy", "spy"];
+  if (curve.some((p) => p.qqq != null)) keys.push("qqq");
+  if (holdName && curve.some((p) => p.hold != null)) keys.push("hold");
+  const nameOf = (key: Key) => (key === "hold" ? holdName ?? LINES.hold.name : LINES[key].name);
+  const val = (p: CurvePoint, key: Key) => (key === "qqq" ? p.qqq ?? null : key === "hold" ? p.hold ?? null : p[key]);
   const all = curve.flatMap((p) => keys.map((key) => val(p, key)).filter((v): v is number => v != null));
   const min = Math.min(...all);
   const span = Math.max(...all) - min || 1;
@@ -150,12 +156,13 @@ export function BacktestChart({
   const marks = placed.length > MAX_MARKS ? thisWeek : placed;
 
   const valueText = `${when}${heldOut ? ", held-out dates" : ""}. ${keys
-    .map((key) => `${LINES[key].name} ${val(p, key) == null ? "not saved" : usd(val(p, key) as number)}`)
+    .map((key) => `${nameOf(key)} ${val(p, key) == null ? "not saved" : usd(val(p, key) as number)}`)
     .join(". ")}.`;
 
   const summary =
-    `From ${day(first.date)} to ${day(last.date)}, $100,000 in the strategy ended at ${usd(last.strategy)}, ` +
-    `in SPY at ${usd(last.spy)}${keys.includes("qqq") && last.qqq != null ? ` and in QQQ at ${usd(last.qqq)}` : ""}. ` +
+    `From ${day(first.date)} to ${day(last.date)}, ${holdName ? "the strategy" : "$100,000 in the strategy"} ended at ${usd(last.strategy)}, ` +
+    `${holdName ? "" : "in "}SPY at ${usd(last.spy)}${keys.includes("qqq") && last.qqq != null ? ` and in QQQ at ${usd(last.qqq)}` : ""}` +
+    `${keys.includes("hold") && last.hold != null ? `, and ${holdName} bought and held at ${usd(last.hold)}` : ""}. ` +
     `The shaded part of the chart is the held-out period.`;
 
   return (
@@ -166,12 +173,12 @@ export function BacktestChart({
           <span>{when}</span>
           <span>{heldOut ? "held-out dates" : " "}</span>
         </p>
-        <div className={`grid gap-3 ${keys.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+        <div className={`grid gap-3 ${keys.length === 4 ? "grid-cols-2 min-[600px]:grid-cols-4" : keys.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
           {keys.map((key) => {
             const v = val(p, key);
             return (
-              <div key={key} className="grid gap-0.5">
-                <span className="text-ink-secondary">{LINES[key].name}</span>
+              <div key={key} className="grid min-w-0 gap-0.5">
+                <span className="text-ink-secondary">{nameOf(key)}</span>
                 <span className="text-base font-semibold tabular-nums min-[600px]:text-lg">{v == null ? "–" : usd(v)}</span>
               </div>
             );
@@ -222,7 +229,7 @@ export function BacktestChart({
         ))}
         {ends.map((e, m) => (
           <text key={e.key} x={x(e.j) + 8} y={labelY[m]} dominantBaseline="middle" className={`${LINES[e.key].fill} text-xs font-semibold`}>
-            {LINES[e.key].name}
+            {nameOf(e.key)}
           </text>
         ))}
         {marks.map(({ e, k: pos }, j) => (
@@ -253,7 +260,7 @@ export function BacktestChart({
                   strokeLinecap={key === "qqq" ? "round" : undefined}
                 />
               </svg>
-              {LINES[key].name}
+              {nameOf(key)}
             </li>
           ))}
           {(["buy", "sell"] as const).map((kind) => (

@@ -10,6 +10,7 @@ import { NotSetUp } from "@/components/NotSetUp";
 import { SpyPair } from "@/components/SpyPair";
 import { Chip, Return, StatusChip } from "@/components/StrategyBits";
 import { day } from "@/lib/format";
+import { isCore } from "@/lib/coreSpec";
 import { fetchStrategyDetail, read } from "@/lib/queries";
 import { NoTradesNote } from "@/components/NoTradesNote";
 import { changeList, neverBought, shownWarnings, statusOf, STATUS_LABEL } from "@/lib/strategyRows";
@@ -36,6 +37,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
   const previous = versions[1];
   const test = latest.backtest;
   const done = test?.status === "done" ? test : null;
+  const hold = isCore(latest.version.spec) ? done?.spy?.hold_ticker : undefined; // Core Position: the fund bought and held
   const diff = previous ? changeList(previous.version.rules_text, latest.version.rules_text) : null;
   const next = latest.version.version + 1;
 
@@ -65,16 +67,16 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
                 <p className="text-sm text-ink-secondary">
                   {day(done.start_date)} to {day(done.split_date)}, the dates the rules were built on
                 </p>
-                <SpyPair strategy={done.in_sample.total_return} spy={done.in_sample.spy_return} points={done.in_sample.vs_spy_points} />
+                <SpyPair strategy={done.in_sample.total_return} spy={done.in_sample.spy_return} points={done.in_sample.vs_spy_points} hold={hold ? { name: hold, value: done.in_sample.hold_return } : undefined} />
                 {done.held_out ? (
                   <>
                     <p className="text-sm text-ink-secondary">
                       {day(done.split_date)} to {day(done.end_date)}, the held-out dates
                     </p>
-                    <SpyPair strategy={done.held_out.total_return} spy={done.held_out.spy_return} points={done.held_out.vs_spy_points} />
+                    <SpyPair strategy={done.held_out.total_return} spy={done.held_out.spy_return} points={done.held_out.vs_spy_points} hold={hold ? { name: hold, value: done.held_out.hold_return } : undefined} />
                   </>
                 ) : null}
-                {done.curve && done.split_date ? <BacktestChart curve={done.curve} splitDate={done.split_date} trades={done.trades ?? []} /> : null}
+                {done.curve && done.split_date ? <BacktestChart curve={done.curve} splitDate={done.split_date} trades={done.trades ?? []} holdName={hold} /> : null}
                 {shownWarnings(done).length > 0 ? (
                   <ul className="grid list-disc gap-1 rounded-2xl bg-warning p-4 ps-9 text-warning-ink">
                     {shownWarnings(done).map((w, i) => (

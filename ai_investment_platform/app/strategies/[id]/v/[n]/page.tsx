@@ -9,6 +9,7 @@ import { RunTestButton } from "@/components/RunTestButton";
 import { Disclaimer } from "@/components/Disclaimer";
 import { NotSetUp } from "@/components/NotSetUp";
 import { Chip, StatusChip } from "@/components/StrategyBits";
+import { isCore } from "@/lib/coreSpec";
 import { fetchResult, read } from "@/lib/queries";
 import { statusOf } from "@/lib/strategyRows";
 import { createClient } from "@/lib/supabase/server";
@@ -79,7 +80,7 @@ export default async function ResultPage({
         </section>
       ) : (
         <div className="fade-in">
-          <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} strategyId={strategy.id} />
+          <ResultBody test={test} versionCount={data.versionCount} rulesText={v.rules_text} strategyId={strategy.id} core={isCore(v.spec)} />
         </div>
       )}
     </div>

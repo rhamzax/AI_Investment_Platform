@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 
 import { BacktestChart } from "@/components/BacktestChart";
+import { Ledger } from "@/components/Ledger";
 import { NoTradesNote } from "@/components/NoTradesNote";
 import { Rules } from "@/components/Rules";
 import { neverBought, shownWarnings } from "@/lib/strategyRows";
@@ -12,26 +13,27 @@ import type { BacktestRow, ComparisonRow, PeriodMetrics } from "@/lib/m1Types";
 const H2 = "text-base font-semibold";
 
 // One period's headline: big return, then SPY on the same dates. The points against SPY come from the row.
-function Headline({ label, dates, m }: { label: string; dates: string; m: PeriodMetrics }) {
+function Headline({ label, dates, m, hold }: { label: string; dates: string; m: PeriodMetrics; hold?: string }) {
   return (
     <div className="grid gap-2">
       <p className="text-sm text-ink-secondary">
         {label} · {dates}
       </p>
-      <SpyPair strategy={m.total_return} spy={m.spy_return} points={m.vs_spy_points} />
+      <SpyPair strategy={m.total_return} spy={m.spy_return} points={m.vs_spy_points} hold={hold ? { name: hold, value: m.hold_return } : undefined} />
     </div>
   );
 }
 
 const NA = <span className="text-ink-secondary">–</span>;
 
-function Numbers({ seen, held }: { seen: PeriodMetrics | null; held: PeriodMetrics | null }) {
+function Numbers({ seen, held, hold }: { seen: PeriodMetrics | null; held: PeriodMetrics | null; hold?: string }) {
   const rows: [string, (m: PeriodMetrics) => React.ReactNode][] = [
     ["Return", (m) => <span className={`font-semibold ${tone(m.total_return)}`}>{signedPct(m.total_return)}</span>],
     ["SPY, same dates", (m) => signedPct(m.spy_return)],
+    ...(hold ? [[`${hold}, bought and held`, (m: PeriodMetrics) => orNone(m.hold_return, signedPct)] as [string, (m: PeriodMetrics) => React.ReactNode]] : []),
     ["Against SPY", (m) => (m.vs_spy_points !== undefined ? signedPoints(m.vs_spy_points) : NA)],
     ["Biggest fall", (m) => signedPct(m.max_drawdown)],
-    ["Trades closed", (m) => String(m.trades)],
+    [hold ? "Orders filled" : "Trades closed", (m) => String(m.trades)],
     ["Win rate", (m) => orNone(m.win_rate, plainPct)],
     ["Sharpe ratio", (m) => orNone(m.sharpe, (n) => n.toFixed(2))],
   ];
@@ -61,14 +63,14 @@ function Numbers({ seen, held }: { seen: PeriodMetrics | null; held: PeriodMetri
 }
 
 // Ending value and return over the whole test, one block per investment, all the same size. Read from the saved rows.
-function Overview({ rows, dates }: { rows: ComparisonRow[]; dates: string }) {
+function Overview({ rows, dates, hold }: { rows: ComparisonRow[]; dates: string; hold?: string }) {
   return (
     <section aria-label="Whole test" className="grid gap-3">
       <p className="text-sm text-ink-secondary">Whole test · {dates}</p>
       <div className="grid grid-cols-3 gap-3 min-[600px]:gap-6">
         {rows.map((r) => (
           <div key={r.name} className="grid min-w-0 gap-1">
-            <p className="text-sm text-ink-secondary">{r.name === "Strategy" ? "Your strategy" : r.name}</p>
+            <p className="text-sm text-ink-secondary">{r.name === "Strategy" ? "Your strategy" : r.name === hold ? `${r.name}, bought and held` : r.name}</p>
             <p className="text-lg font-semibold tracking-tight tabular-nums min-[600px]:text-2xl">{usd0(r.end)}</p>
             <p className={`font-semibold tabular-nums ${tone(r.return)}`}>{signedPct(r.return)}</p>
           </div>
@@ -83,13 +85,15 @@ function Overview({ rows, dates }: { rows: ComparisonRow[]; dates: string }) {
 
 function Comparison({ rows }: { rows: ComparisonRow[] }) {
   const th = "py-2 pe-2 text-end font-semibold";
+  const names = rows.map((r) => r.name);
+  const list = `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return (
     <section aria-labelledby="compare" className="grid gap-3">
       <h2 id="compare" className={H2}>
-        Strategy, SPY and QQQ
+        {list}
       </h2>
       <table className="w-full border-collapse text-start text-xs min-[600px]:text-sm">
-        <caption className="sr-only">Ending value, return, yearly growth and biggest fall for the strategy, SPY and QQQ</caption>
+        <caption className="sr-only">Ending value, return, yearly growth and biggest fall for {list}</caption>
         <thead>
           <tr className="border-b border-line text-ink-secondary">
             <th scope="col" className="py-2 pe-2 text-start font-semibold">Investment</th>
@@ -125,19 +129,41 @@ function Comparison({ rows }: { rows: ComparisonRow[] }) {
   );
 }
 
-export function ResultBody({ test, versionCount, rulesText, strategyId }: { test: BacktestRow; versionCount: number; rulesText: string; strategyId: string }) {
+export function ResultBody({
+  test,
+  versionCount,
+  rulesText,
+  strategyId,
+  core = false,
+}: {
+  test: BacktestRow;
+  versionCount: number;
+  rulesText: string;
+  strategyId: string;
+  core?: boolean; // a Core Position test: the fund bought and held sits beside SPY, and the daily log replaces the trade list
+}) {
   const warnings = shownWarnings(test);
   const compare = test.spy?.comparison?.length ? test.spy.comparison : null;
   const hasQqq = !!test.curve?.some((p) => p.qqq != null);
+  const hold = core ? (test.spy?.hold_ticker ?? compare?.[2]?.name) : undefined;
   return (
     <div className="grid gap-12">
       {neverBought(test) ? <NoTradesNote strategyId={strategyId} /> : null}
-      {compare ? <Overview rows={compare} dates={`${day(test.start_date)} to ${day(test.end_date)}`} /> : null}
+      {compare ? <Overview rows={compare} hold={hold} dates={`${day(test.start_date)} to ${day(test.end_date)}`} /> : null}
+      {core ? (
+        <div className="grid max-w-xl gap-2 text-ink-secondary">
+          <p>
+            This method can trail simply holding the fund{hold ? `, so ${hold} bought and held is shown beside it` : ""}. All three
+            start with the same money.
+          </p>
+          <p>The return counts income taken out as money you still own.</p>
+        </div>
+      ) : null}
 
       {test.curve && test.split_date ? (
         <div className="grid gap-3">
-          <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} />
-          {!compare || !hasQqq ? (
+          <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} holdName={hold} />
+          {!core && (!compare || !hasQqq) ? (
             <p className="text-sm text-ink-secondary">Run this test again to compare it with QQQ.</p>
           ) : null}
         </div>
@@ -148,12 +174,12 @@ export function ResultBody({ test, versionCount, rulesText, strategyId }: { test
       <section aria-label="Returns" className="grid gap-3">
         <div className="grid gap-6 min-[600px]:grid-cols-2">
           {test.in_sample ? (
-            <Headline label="Built on" dates={`${day(test.start_date)} to ${day(test.split_date)}`} m={test.in_sample} />
+            <Headline label="Built on" dates={`${day(test.start_date)} to ${day(test.split_date)}`} m={test.in_sample} hold={hold} />
           ) : (
             <p className="text-ink-secondary">No numbers were saved for the built-on dates.</p>
           )}
           {test.held_out ? (
-            <Headline label="Held out" dates={`${day(test.split_date)} to ${day(test.end_date)}`} m={test.held_out} />
+            <Headline label="Held out" dates={`${day(test.split_date)} to ${day(test.end_date)}`} m={test.held_out} hold={hold} />
           ) : (
             <p className="text-ink-secondary">No numbers were saved for the held-out dates.</p>
           )}
@@ -168,11 +194,16 @@ export function ResultBody({ test, versionCount, rulesText, strategyId }: { test
         <h2 id="numbers" className={H2}>
           The numbers
         </h2>
-        <Numbers seen={test.in_sample} held={test.held_out} />
+        <Numbers seen={test.in_sample} held={test.held_out} hold={hold} />
         <p className="text-sm text-ink-secondary">
           &ldquo;Built on&rdquo; is {day(test.start_date)} to {day(test.split_date)}. The rules were shaped while looking
           at these dates, so they flatter the result.
         </p>
+        {core ? (
+          <p className="text-sm text-ink-secondary">
+            Win rate is a dash because this method has no round trips: it keeps buying and selling a small part of what it holds.
+          </p>
+        ) : null}
       </section>
 
       <section aria-labelledby="warn" className="grid gap-3 rounded-2xl bg-warning p-5 text-warning-ink">
@@ -196,18 +227,23 @@ export function ResultBody({ test, versionCount, rulesText, strategyId }: { test
         ) : null}
       </section>
 
-      <section aria-labelledby="trades" className="grid gap-3">
-        <h2 id="trades" className={H2}>
-          Trades
-        </h2>
-        <TradeList trades={test.trades ?? []} warnings={test.warnings} />
-      </section>
+      {core ? (
+        <Ledger testId={test.id} />
+      ) : (
+        <section aria-labelledby="trades" className="grid gap-3">
+          <h2 id="trades" className={H2}>
+            Trades
+          </h2>
+          <TradeList trades={test.trades ?? []} warnings={test.warnings} />
+        </section>
+      )}
 
       <section aria-labelledby="rules" className="grid gap-4">
         <h2 id="rules" className={H2}>
           Rules
         </h2>
         <Rules text={rulesText} />
+        {core ? <p className="text-ink-secondary">Lean does not check this method, so it is never marked Verified.</p> : null}
       </section>
     </div>
   );
