@@ -47,8 +47,10 @@ Later milestones are broken into tasks when the one before them is done.
 |---|---|---|---|---|
 | M1-1 | StrategySpec schema, indicators and signals, with proof by test that no signal uses future prices | quant-engineer | | doing |
 | M1-2 | Backtester: next-day fills, slippage, held-out period, SPY comparison, warnings | quant-engineer | M1-1 | todo |
+| M1-3 | PriceProvider: one place all prices come from, with a sample one for tests | backend-engineer | | doing |
+| M1-4 | Design: tables, routes, running a test, and the Strategist | system-architect | M0-1 | doing |
 
-Still to break down: PriceProvider and cache, saving strategies (needs M0-3), Strategist, and the Home, new test and results screens.
+M1-4 breaks down the rest: saving strategies (needs M0-3), the Strategist, and the Home, new test and results screens.
 
 ## M2: Paper trading (outline)
 Pretend accounts, order and fill code shared with the backtester, daily scheduler, paper trading screen, pause and stop buttons.
