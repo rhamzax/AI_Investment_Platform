@@ -62,6 +62,17 @@ class OpenTrade:
 
 
 @dataclass(frozen=True)
+class ComparisonRow:
+    """One line of the opening table: the whole run, from the same start money on the same dates."""
+    name: str  # "Strategy", "SPY" or the benchmark ticker
+    start_value: Decimal
+    end_value: Decimal
+    return_pct: Decimal
+    cagr_pct: Decimal | None  # (end / start) ^ (365.25 / calendar days) - 1; None under 365 calendar days
+    max_drawdown_pct: Decimal
+
+
+@dataclass(frozen=True)
 class BacktestResult:
     in_sample: PeriodResult
     held_out: PeriodResult
@@ -74,6 +85,9 @@ class BacktestResult:
     open_positions: tuple[OpenTrade, ...] = ()  # not counted in trades, win rate or any return above
     slippage_paid: Decimal = Decimal(0)  # dollars, every fill: shares times |slipped price - raw price|
     record: dict | None = field(default=None, repr=False)  # M1-23 daily record, JSON-ready; see backtest/explain.py
+    # M1-26: Strategy, SPY, then each benchmark kept, in the order given. curve points carry the
+    # kept benchmarks' values after SPY's, in the same order.
+    comparison: tuple[ComparisonRow, ...] = ()
 
 
 def _round(x: Fraction, places: int) -> Decimal:
@@ -126,6 +140,38 @@ def _sharpe(start: Fraction, values: Sequence[Fraction]):
         sd = var.sqrt()
         sharpe = mean / sd * Decimal(252).sqrt()
     return sharpe.quantize(Decimal("0.01"), ROUND_HALF_EVEN), len(r), mean, sd
+
+
+def _cagr(days, end_value: Fraction) -> Decimal | None:
+    span = (days[-1] - days[0]).days
+    if span < 365:
+        return None
+    # shortcut: 60-digit Decimal ln/exp, as _sharpe; wrong at 2 places only within 1e-50 of a rounding edge.
+    with localcontext(prec=60):
+        ratio = Decimal(end_value.numerator) / end_value.denominator / Decimal(START_CASH.numerator)
+        cagr = ((ratio.ln() * Decimal("365.25") / span).exp() - 1) * 100
+    return cagr.quantize(Decimal("0.01"), ROUND_HALF_EVEN)
+
+
+def _row(name: str, days, values: Sequence[Fraction]) -> ComparisonRow:
+    worst, _ = _drawdown(START_CASH, values)
+    return ComparisonRow(name, _round(START_CASH, 2), _round(values[-1], 2), _return_pct(START_CASH, values),
+                         _cagr(days, values[-1]), _round(worst * 100, 2))
+
+
+def _hold(cols: Columns, days):
+    """A benchmark bought at the first day's open exactly as SPY is, then held. A day without a bar
+    keeps the last known close, as mark() does. The caller checks the first day has a bar."""
+    raw = cols.cols["open"][cols.index[days[0]]]
+    price = raw * BUY_SLIPPAGE
+    shares = floor(START_CASH / price)
+    cash = START_CASH - shares * price
+    values, close = [], None
+    for d in days:
+        i = cols.index.get(d)
+        close = close if i is None else cols.cols["close"][i]
+        values.append(cash + shares * close)
+    return {"raw": raw, "price": price, "shares": shares, "cash": cash, "values": values}
 
 
 def _stats(days, start: Fraction, values: Sequence[Fraction]):
@@ -205,9 +251,11 @@ def _trade(c: ClosedPosition) -> Trade:
 
 
 def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Sequence[Bar],
-                 start: date, end: date) -> BacktestResult:
+                 start: date, end: date, benchmarks: Mapping[str, Sequence[Bar]] = {}) -> BacktestResult:
     """One continuous run from $100,000 over the SPY dates from start to end. Bars before start
-    only warm up indicators; bars after end are never read for any day up to end."""
+    only warm up indicators; bars after end are never read for any day up to end.
+    benchmarks (e.g. {"QQQ": bars}) are bought and held like SPY; one without a bar on the first
+    day is left out, never guessed, with the warning benchmark_left_out."""
     if not isinstance(spec, StrategySpec):
         raise TypeError("spec must be a StrategySpec.")
     if start > end:
@@ -221,6 +269,8 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
     if held < 1:
         raise ValueError("Need at least 4 SPY trading days between start and end, so both periods have days.")
     signals = {t: Signals(spec, bars[t]) for t in spec.universe}
+    bench_cols = {name: Columns(b) for name, b in benchmarks.items()}
+    bench = {name: _hold(c, days) for name, c in bench_cols.items() if days[0] in c.index}
 
     account = Account(cash=START_CASH, log=Log())
     spy_price = spy_cols.cols["open"][spy_cols.index[days[0]]] * BUY_SLIPPAGE
@@ -283,15 +333,24 @@ def run_backtest(spec: StrategySpec, bars: Mapping[str, Sequence[Bar]], spy: Seq
                      "slippage": {"paid": _f(account.slippage, 2), "fills": len(log.fills),
                                   "buy_pct": float((BUY_SLIPPAGE - 1) * 100), "sell_pct": float((1 - SELL_SLIPPAGE) * 100)}},
     }
-    curve = tuple((days[i], _round(values[i], 2), _round(spy_values[i], 2)) for i in range(n)
+    if bench:
+        record["days"]["benchmarks"] = {name: [_f(v, 2) for v in h["values"]] for name, h in bench.items()}
+        record["workings"]["benchmark_buys"] = {
+            name: {"date": days[0].isoformat(), "shares": h["shares"], "raw_price": _f(h["raw"], 4),
+                   "price": _f(h["price"], 4), "cash_left": _f(h["cash"], 2)} for name, h in bench.items()}
+    curve = tuple((days[i], _round(values[i], 2), _round(spy_values[i], 2),
+                   *(_round(h["values"][i], 2) for h in bench.values())) for i in range(n)
                   if i in (0, n - 1) or days[i].isocalendar()[:2] != days[i + 1].isocalendar()[:2])
+    comparison = (_row("Strategy", days, values), _row("SPY", days, spy_values),
+                  *(_row(name, days, h["values"]) for name, h in bench.items()))
     warnings = (("too_few_trades",) if len(closed) < MIN_TRADES else ()) + \
                (("open_positions",) if account.positions else ()) + \
-               (("daily_trading_costs",) if same_day else ())
+               (("daily_trading_costs",) if same_day else ()) + \
+               (("benchmark_left_out",) if len(bench) < len(benchmarks) else ())
     return BacktestResult(in_sample, held_out, split, curve, tuple(map(_trade, closed)), warnings,
                           _vs_spy(START_CASH, values, START_CASH, spy_values), _return_pct(START_CASH, spy_values),
                           tuple(OpenTrade(t, p.buy_date, p.shares, _round(p.buy_price, 4),
                                           _round(account.last_close[t], 4),
                                           _round((account.last_close[t] / p.buy_price - 1) * 100, 2))
                                 for t, p in account.positions.items()),
-                          _round(account.slippage, 2), record)
+                          _round(account.slippage, 2), record, comparison)

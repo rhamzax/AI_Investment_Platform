@@ -9,6 +9,7 @@ Indicators are computed on close unless `of` names another field. `days_ago` rea
 import datetime
 from decimal import Decimal
 from fractions import Fraction
+from functools import lru_cache
 from typing import Mapping, Sequence
 
 from market.base import BadDataError, Bar, check_bar
@@ -65,7 +66,7 @@ class Columns:
         if t < 0:
             return None
         if isinstance(operand, Value):
-            return operand.fraction
+            return _value(operand.value)
         t -= operand.days_ago or 0
         if t < 0:
             return None  # not enough history: the condition is false
@@ -76,6 +77,11 @@ class Columns:
             v = self.indicator(operand.indicator, operand.period, operand.of or "close")[t]
         k = operand.times_fraction
         return v if v is None or k is None else v * k
+
+
+@lru_cache(maxsize=256)
+def _value(x: float) -> Fraction:
+    return Fraction(str(x))  # as Value.fraction, parsed once per constant instead of once per day
 
 
 def _lt(a, b) -> bool:
@@ -111,37 +117,58 @@ def _holds(cond, c: Columns, t: int, held: int | None, entry_price: Fraction | N
     return a0 >= b0 and _lt(a, b)
 
 
-def _group_reason(g: Group, c: Columns, t: int, held=None, entry_price=None) -> tuple | None:
-    """The conditions that make the group hold on day t, or None when it does not hold."""
+def _bits(conds, c: Columns, t: int, held=None, entry_price=None) -> int:
+    """Bit k is set when conds[k] holds on day t."""
+    return sum(1 << k for k, x in enumerate(conds) if _holds(x, c, t, held, entry_price))
+
+
+def _group_reason(g: Group, bits: int) -> tuple | None:
+    """The conditions that make the group hold, from its bits, or None when it does not hold."""
     if g.all is not None:
-        return g.all if all(_holds(x, c, t, held, entry_price) for x in g.all) else None
-    return next(((x,) for x in g.any if _holds(x, c, t, held, entry_price)), None)
+        return g.all if bits == (1 << len(g.all)) - 1 else None
+    return next(((x,) for k, x in enumerate(g.any) if bits >> k & 1), None)
 
 
 class Signals:
     """One ticker's bars, checked once. Every indicator is computed once and shared by all days
-    and trades, so a backtest asks for signals day by day without recomputing anything."""
+    and trades, so a backtest asks for signals day by day without recomputing anything.
+    Each day's conditions are worked out once and shared by the decision and the daily record."""
 
     def __init__(self, spec: StrategySpec, bars: Sequence[Bar]):
         self.spec = spec
         self.c = Columns(bars)
         self.dates, self.index = self.c.dates, self.c.index
+        self._entry_conds = spec.entry.conditions if spec.entry else ()
+        self._entry_bits = {}  # t -> bits; entry conditions never depend on a position
+        self._exit_last = (None, 0)  # ((t, held, entry_price), bits): the decision, then the record, ask in turn
+
+    def _entry(self, t: int) -> int:
+        if t not in self._entry_bits:
+            self._entry_bits[t] = _bits(self._entry_conds, self.c, t)
+        return self._entry_bits[t]
+
+    def _exit(self, t: int, held: int, entry_price: Fraction) -> int:
+        key = (t, held, entry_price)
+        if self._exit_last[0] != key:
+            self._exit_last = (key, _bits(self.spec.exit.conditions, self.c, t, held, entry_price))
+        return self._exit_last[1]
 
     def entry(self, t: int) -> bool:
         # No entry group (overnight, open_to_close only) means every day that has a bar.
-        return self.spec.entry is None or _group_reason(self.spec.entry, self.c, t) is not None
+        return self.spec.entry is None or _group_reason(self.spec.entry, self._entry(t)) is not None
 
     def exit_reason(self, t: int, held: int, entry_price: Fraction) -> tuple | None:
         """The exit conditions that hold on day t for a position held `held` bars, or None."""
         if self.spec.exit is None:
             return None  # the schedule is the exit
-        return _group_reason(self.spec.exit, self.c, t, held, entry_price)
+        return _group_reason(self.spec.exit, self._exit(t, held, entry_price))
 
     def mask(self, t: int, held: int | None = None, entry_price: Fraction | None = None) -> int:
         """Bit k is condition k from _holds: entry conditions first, then exit (only when held)."""
-        conds = (self.spec.entry.conditions if self.spec.entry else ()) + \
-                (self.spec.exit.conditions if self.spec.exit and held is not None else ())
-        return sum(1 << k for k, x in enumerate(conds) if _holds(x, self.c, t, held, entry_price))
+        bits = self._entry(t)
+        if self.spec.exit and held is not None:
+            bits |= self._exit(t, held, entry_price) << len(self._entry_conds)
+        return bits
 
     def rank(self, t: int) -> Fraction | None:
         r = self.spec.rank_by
