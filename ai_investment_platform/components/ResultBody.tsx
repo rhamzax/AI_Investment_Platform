@@ -1,4 +1,7 @@
+"use client";
+
 import { TriangleAlert } from "lucide-react";
+import { useState } from "react";
 
 import { BacktestChart } from "@/components/BacktestChart";
 import { Inspect } from "@/components/Inspect";
@@ -143,6 +146,11 @@ export function ResultBody({
   strategyId: string;
   core?: boolean; // a Core Position test: the fund bought and held sits beside SPY, and the daily log replaces the trade list
 }) {
+  // The last built-on trading day and the first held-out day, as the details route sends them. Until it has
+  // loaded (or when the test has no daily record) the saved split date stands in.
+  const [route, setRoute] = useState<{ builtEnd: string; heldStart: string | null } | null>(null);
+  const builtEnd = route?.builtEnd ?? test.split_date;
+  const heldStart = route?.heldStart ?? test.split_date;
   const warnings = shownWarnings(test);
   const compare = test.spy?.comparison?.length ? test.spy.comparison : null;
   const hasQqq = !!test.curve?.some((p) => p.qqq != null);
@@ -166,7 +174,7 @@ export function ResultBody({
           {core ? (
             <BacktestChart curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} holdName={hold} />
           ) : (
-            <Inspect testId={test.id} curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} />
+            <Inspect testId={test.id} curve={test.curve} splitDate={test.split_date} trades={test.trades ?? []} onDates={setRoute} />
           )}
           {!core && (!compare || !hasQqq) ? (
             <p className="text-sm text-ink-secondary">Run this test again to compare it with QQQ.</p>
@@ -179,12 +187,12 @@ export function ResultBody({
       <section aria-label="Returns" className="grid gap-3">
         <div className="grid gap-6 min-[600px]:grid-cols-2">
           {test.in_sample ? (
-            <Headline label="Built on" dates={`${day(test.start_date)} to ${day(test.split_date)}`} m={test.in_sample} hold={hold} />
+            <Headline label="Built on" dates={`${day(test.start_date)} to ${day(builtEnd)}`} m={test.in_sample} hold={hold} />
           ) : (
             <p className="text-ink-secondary">No numbers were saved for the built-on dates.</p>
           )}
           {test.held_out ? (
-            <Headline label="Held out" dates={`${day(test.split_date)} to ${day(test.end_date)}`} m={test.held_out} hold={hold} />
+            <Headline label="Held out" dates={`${day(heldStart)} to ${day(test.end_date)}`} m={test.held_out} hold={hold} />
           ) : (
             <p className="text-ink-secondary">No numbers were saved for the held-out dates.</p>
           )}
@@ -201,7 +209,7 @@ export function ResultBody({
         </h2>
         <Numbers seen={test.in_sample} held={test.held_out} hold={hold} />
         <p className="text-sm text-ink-secondary">
-          &ldquo;Built on&rdquo; is {day(test.start_date)} to {day(test.split_date)}. The rules were shaped while looking
+          &ldquo;Built on&rdquo; is {day(test.start_date)} to {day(builtEnd)}. The rules were shaped while looking
           at these dates, so they flatter the result.
         </p>
         {core ? (

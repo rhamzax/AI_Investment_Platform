@@ -1,8 +1,12 @@
 import { Check, X } from "lucide-react";
 
 import { Mark } from "@/components/BacktestChart";
-import { day as fmtDay, plainNumber, signedUsd, usd2 } from "@/lib/format";
+import { day as fmtDay, pairText, signedUsd, usd2 } from "@/lib/format";
 import type { Condition, Day, Details } from "@/lib/inspect";
+import { indicatorName } from "@/lib/ruleSentences";
+
+const nm = (x?: string | number) => indicatorName(String(x ?? ""));
+const isPlain = (x?: string | number) => typeof x === "number" || (typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x)));
 
 const OUTCOME: Record<string, string> = {
   ordered: "Order placed",
@@ -14,7 +18,8 @@ const OUTCOME: Record<string, string> = {
 };
 const LIMIT_NAME: Record<string, string> = { stop_loss_pct: "Stop loss", gain_target_pct: "Gain target", max_holding_days: "Maximum days held" };
 
-const ROW = "flex flex-wrap justify-between gap-x-3 gap-y-0.5 border-b border-line py-2.5";
+// No wrapping, so the right-hand figures stay on the right at 390 px; the left text wraps instead.
+const ROW = "flex justify-between gap-x-3 border-b border-line py-2.5";
 
 function Result({ held }: { held: boolean }) {
   // The word and the icon carry the result, not colour.
@@ -38,9 +43,16 @@ function Rule({ c }: { c: Condition }) {
         ? `Held ${c.days_held} ${c.days_held === 1 ? "day" : "days"} so far`
         : `Close ${usd2(c.close)} against ${c.rule === "stop_loss_pct" ? "stop" : "target"} ${usd2(c.level)}`;
   } else {
-    text = `${c.left} ${c.op} ${c.right}`;
-    numbers = `${c.left} was ${plainNumber(c.left_value)}. ${c.right} was ${plainNumber(c.right_value)}.`;
-    if (c.prev_left != null || c.prev_right != null) numbers += ` The day before: ${plainNumber(c.prev_left)} and ${plainNumber(c.prev_right)}.`;
+    const [l, r] = [nm(c.left), nm(c.right)];
+    text = `${l} ${c.op} ${r}`;
+    // A side that is a plain number in the rule (30) is not repeated as "30 was 30".
+    const [showL, showR] = [!isPlain(c.left), !isPlain(c.right)];
+    const [lv, rv] = pairText(c.left_value, c.right_value);
+    const [pl, pr] = pairText(c.prev_left, c.prev_right);
+    const now = [showL ? `${l} was ${lv}.` : "", showR ? `${r} was ${rv}.` : ""].filter(Boolean);
+    const before = [showL && c.prev_left != null ? pl : "", showR && c.prev_right != null ? pr : ""].filter(Boolean);
+    if (before.length) now.push(`The day before: ${before.join(" and ")}.`);
+    numbers = now.join(" ") || null;
   }
   return (
     <li className="grid gap-0.5 border-b border-line py-2.5">
@@ -51,7 +63,7 @@ function Rule({ c }: { c: Condition }) {
         </span>
         <Result held={c.held} />
       </p>
-      <p className="text-sm text-ink-secondary tabular-nums">{numbers}</p>
+      {numbers ? <p className="text-sm text-ink-secondary tabular-nums">{numbers}</p> : null}
     </li>
   );
 }
@@ -114,7 +126,7 @@ export function DayPanel({ d, costs }: { d: Day; costs?: Details["workings"]["sl
                     Bought {fmtDay(h.buy_date)} at {usd2(h.buy_price)} · {h.days_held} {h.days_held === 1 ? "day" : "days"} held
                   </span>
                 </dt>
-                <dd className="text-end">
+                <dd className="shrink-0 text-end">
                   {h.shares} × {usd2(h.close)}
                   <span className="block font-semibold">{usd2(h.value)}</span>
                 </dd>
@@ -151,7 +163,7 @@ export function DayPanel({ d, costs }: { d: Day; costs?: Details["workings"]["sl
                 </p>
                 <p className="text-sm text-ink-secondary">
                   Decided {fmtDay(f.decided)}
-                  {f.reason ? ` because ${f.reason}` : ""}
+                  {f.reason ? ` because ${indicatorName(f.reason)}` : ""}
                 </p>
               </li>
             ))}

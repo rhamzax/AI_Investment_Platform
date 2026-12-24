@@ -61,9 +61,25 @@ function StockView({ test, tickers, dates, sel, onPick }: { test: ReturnType<typ
 
 // Inspect a test day by day, from the saved daily record. Until it loads, and when it is missing or closed,
 // the weekly chart stays and one plain line says why.
-export function Inspect({ testId, curve, splitDate, trades }: { testId: string; curve: CurvePoint[]; splitDate: string; trades: TradeRow[] }) {
+export function Inspect({
+  testId,
+  curve,
+  splitDate,
+  trades,
+  onDates,
+}: {
+  testId: string;
+  curve: CurvePoint[];
+  splitDate: string;
+  trades: TradeRow[];
+  onDates?: (d: { builtEnd: string; heldStart: string | null }) => void; // the route's own dates, for the page's labels
+}) {
   const api = useInspect(testId);
   const { details } = api;
+  const work = details?.data?.workings;
+  useEffect(() => {
+    if (work) onDates?.({ builtEnd: work.in_sample.end_date, heldStart: work.held_out?.start_date ?? null });
+  }, [work, onDates]);
   const dates = details?.data?.dates;
   const [pickedDay, setPicked] = useState<number | null>(null);
   const sel = dates ? Math.min(pickedDay ?? dates.length - 1, dates.length - 1) : 0;
@@ -79,7 +95,7 @@ export function Inspect({ testId, curve, splitDate, trades }: { testId: string; 
   }, [dates, sel, fetchDay]);
 
   const daily = useMemo<CurvePoint[] | null>(
-    () => (details?.data ? details.data.dates.map((t, i) => ({ date: t, strategy: details.data!.strategy[i], spy: details.data!.spy[i] })) : null),
+    () => (details?.data ? details.data.dates.map((t, i) => ({ date: t, strategy: details.data!.strategy[i], spy: details.data!.spy[i], qqq: details.data!.qqq?.[i] ?? null })) : null),
     [details],
   );
 
