@@ -155,7 +155,7 @@ OTP_TYPES = ["email", "magiclink"]
 
 def make_link(db, email: str):
     """
-    An admin-generated sign-in token and 6-digit code. generate_link sends no
+    An admin-generated sign-in token and code. generate_link sends no
     email. A user has one live magic-link token, so a new one replaces the last:
     do not run two sign-ins for the same account at once (no pytest-xdist).
     """
@@ -224,7 +224,7 @@ def sign_in(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -
 
 def enter_code(driver, wait, base_url: str, db, user: dict, next_path: str = "/") -> None:
     """
-    Types an admin-made 6-digit code into the real form and stops there (the
+    Types an admin-made code into the real form and stops there (the
     page may show the save-a-passkey step). The "send a code" request is
     stubbed (see STUB_OTP_JS), so no email is sent. Never prints the code.
     """

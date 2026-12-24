@@ -3,7 +3,7 @@ Sign-in (docs/SPEC.md 3.1 and 3.2, docs/design/M0-20.md sections 1, 2 and 6).
 
 There are no passwords. /login is the only sign-in page: Google, Apple (only
 when NEXT_PUBLIC_APPLE_SIGN_IN is 1) and "Email me a code". The test account
-(`test_user`, `signed_in` in conftest.py) types an admin-made 6-digit code into
+(`test_user`, `signed_in` in conftest.py) types an admin-made code into
 the real form (generate_link sends no email). /auth/confirm no longer takes
 token_hash; the emailed link is gone.
 

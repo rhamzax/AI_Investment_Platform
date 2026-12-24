@@ -12,6 +12,9 @@ import { createClient } from "@/lib/supabase/client";
 const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN === "1";
 const APPLE_ON = process.env.NEXT_PUBLIC_APPLE_SIGN_IN === "1";
 const RESEND_SECONDS = 60;
+// Supabase codes are 6 to 10 digits, set in its dashboard.
+const CODE_MIN = 6;
+const CODE_MAX = 10;
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // 16 px text stops iOS zooming into the field. 52 px high for touch.
@@ -48,6 +51,7 @@ function LoginForm() {
   const [emailError, setEmailError] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
   const [resendAt, setResendAt] = useState(0);
@@ -107,15 +111,25 @@ function LoginForm() {
     if (!wasCancelled(failure)) setError("That passkey didn't work. Try again, or use an email code.");
   }
 
+  function emailIsOk() {
+    const ok = EMAIL_OK.test(email.trim());
+    setEmailError(ok ? "" : "Enter an email address, like name@example.com");
+    if (!ok) document.getElementById("email")?.focus();
+    return ok;
+  }
+
+  // For a code that was already emailed, so the send limit never leaves someone stuck.
+  function haveCode() {
+    if (!emailIsOk()) return;
+    setError("");
+    setCode("");
+    setSent(false);
+    setStep("code");
+  }
+
   async function sendCode(e?: React.FormEvent) {
     e?.preventDefault();
-    if (busy || (step === "code" && wait > 0)) return;
-    if (!EMAIL_OK.test(email.trim())) {
-      setEmailError("Enter an email address, like name@example.com");
-      document.getElementById("email")?.focus();
-      return;
-    }
-    setEmailError("");
+    if (busy || (step === "code" && wait > 0) || !emailIsOk()) return;
     setBusy(true);
     setError("");
     const { error } = await createClient().auth.signInWithOtp({ email: email.trim() });
@@ -130,6 +144,7 @@ function LoginForm() {
       return;
     }
     setCode("");
+    setSent(true);
     setStep("code");
     setNow(Date.now());
     setResendAt(Date.now() + RESEND_SECONDS * 1000);
@@ -138,8 +153,8 @@ function LoginForm() {
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (code.length !== 6) {
-      setError("Enter the 6-digit code.");
+    if (code.length < CODE_MIN) {
+      setError("Enter the whole code from the email.");
       return;
     }
     setBusy(true);
@@ -186,16 +201,19 @@ function LoginForm() {
         <button type="submit" disabled={off} className={`mt-3 ${above ? SECONDARY_BTN : PRIMARY_BTN}`}>
           {busy ? "Sending…" : "Email me a code"}
         </button>
+        <button type="button" onClick={haveCode} disabled={off} className={`${LINK} mt-1 w-full justify-center font-medium`}>
+          I already have a code
+        </button>
       </form>
     ) : (
       <form onSubmit={verify} className="space-y-3">
-        <FormNotice message={`We sent a 6-digit code to ${email.trim()}. It can take a minute.`} />
+        <FormNotice message={`${sent ? "We sent a code to" : "Enter the newest code we sent to"} ${email.trim()}.${sent ? " It can take a minute." : ""}`} />
         <div>
-          <label htmlFor="code" className="block font-medium">6-digit code</label>
+          <label htmlFor="code" className="block font-medium">Code from the email</label>
           <input
             id="code" type="text" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*"
-            maxLength={6} required autoFocus value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            maxLength={CODE_MAX} required autoFocus value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, CODE_MAX))}
             className={`${INPUT} tracking-[0.4em]`}
           />
         </div>
