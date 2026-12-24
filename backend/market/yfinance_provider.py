@@ -100,11 +100,13 @@ class YFinanceProvider:
             raise UnknownTickerError(f"Unknown ticker {ticker}.")
         name = info.get("longName") or info.get("shortName") or ticker
         about = info.get("longBusinessSummary") or info.get("longBusinessDescription")
+        # Percent for both: Yahoo's dividendYield is already a percent, a fund's yield is a fraction.
+        fund = _number(info.get("yield"))
         return Details(
             str(name)[:200], _text(info.get("fullExchangeName") or info.get("exchange")),
             "etf" if info["quoteType"] == "ETF" else "stock",
             _number(info.get("marketCap")), _number(info.get("trailingPE")),
-            _number(info.get("dividendYield") if info["quoteType"] == "EQUITY" else info.get("yield")),
+            _number(info.get("dividendYield")) if info["quoteType"] == "EQUITY" else fund and fund * 100,
             _text(about, 1500))
 
     def search(self, query: str) -> tuple[SearchHit, ...]:
@@ -115,7 +117,9 @@ class YFinanceProvider:
             return ()
         hits = []
         for q in quotes if isinstance(quotes, list) else ():
-            symbol = q.get("symbol") if isinstance(q, dict) else None
+            if not isinstance(q, dict):
+                continue
+            symbol = q.get("symbol")
             if q.get("quoteType") in ("EQUITY", "ETF") and isinstance(symbol, str) and TICKER_PATTERN.fullmatch(symbol):
                 hits.append(SearchHit(symbol, _text(q.get("longname") or q.get("shortname"), 200) or symbol,
                                       _text(q.get("exchDisp")), "etf" if q["quoteType"] == "ETF" else "stock"))
