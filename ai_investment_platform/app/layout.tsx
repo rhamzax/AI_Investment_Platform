@@ -28,6 +28,8 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // Browser extensions add attributes here before React loads. Covers this tag only.
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col md:flex-row bg-page text-ink">
         <Sidebar />
