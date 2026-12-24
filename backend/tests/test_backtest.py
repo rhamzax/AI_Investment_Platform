@@ -11,6 +11,7 @@ import backtest
 from backtest import run_backtest
 from backtest.engine import Account, Order, fill_orders, mark
 from market import Bar
+from strategy import indicators
 from strategy.spec import parse_spec
 
 MON = datetime.date(2024, 1, 1)  # a Monday
@@ -240,9 +241,9 @@ SLOW_SPEC = dict(
     rank_by={"indicator": "ema", "period": 250, "order": "lowest_first"})
 
 
-def _timed_run(tickers):
+def _timed_run(tickers, years=10):
     rng = random.Random(7)
-    n = 3650 + 400  # 10 years of calendar days plus warm-up, about 2,900 bars each
+    n = 365 * years + 400  # calendar days plus warm-up, about 260 bars a year each
     universe = ["T%d" % i for i in range(tickers)]
     spec = make_spec(universe, SLOW_SPEC["entry"], SLOW_SPEC["exit"], sizing=100 if tickers == 1 else 10,
                      max_positions=min(tickers, 10), rank_by=SLOW_SPEC["rank_by"])
@@ -260,8 +261,16 @@ def test_one_ticker_ten_years_under_10_seconds():
     assert seconds < 10
 
 
-def test_25_tickers_ten_years():
-    seconds, r = _timed_run(25)
-    print(f"\n25 tickers, 10 years: {seconds:.2f}s, {len(r.trades)} trades")
+def test_25_tickers_compute_each_indicator_once(monkeypatch):
+    # Counts work instead of timing it, so a slow machine cannot fail this but a
+    # per-day or per-trade recompute (the real slowdown) does.
+    calls = {}
+    for name, f in list(indicators.BY_NAME.items()):
+        def counted(closes, period, name=name, f=f):
+            calls[name, period] = calls.get((name, period), 0) + 1
+            return f(closes, period)
+        monkeypatch.setitem(indicators.BY_NAME, name, counted)
+    seconds, r = _timed_run(25, years=1)
+    print(f"\n25 tickers, 1 year: {seconds:.2f}s, {len(r.trades)} trades")
     assert len(r.trades) > 0
-    assert seconds < 25 * 10  # SPEC only sets a limit for one ticker; this catches a blow-up
+    assert calls == {("rsi", 250): 25, ("ema", 250): 25}  # once per ticker, never per day
