@@ -221,8 +221,8 @@ class Q:
             raise RuntimeError("database down")
         t.requests += 1
         if self.op == "upsert":
-            for new in copy.deepcopy(self.payload):
-                t.rows[:] = [r for r in t.rows if (r["ticker"], r["date"]) != (new["ticker"], new["date"])] + [new]
+            fresh = {(n["ticker"], n["date"]): n for n in copy.deepcopy(self.payload)}  # one pass, not one per row
+            t.rows[:] = [r for r in t.rows if (r["ticker"], r["date"]) not in fresh] + list(fresh.values())
             return SimpleNamespace(data=self.payload)
         hit = [r for r in t.rows if all(f(r) for f in self.f)]
         if self.op == "delete":

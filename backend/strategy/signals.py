@@ -134,9 +134,9 @@ class Signals:
     and trades, so a backtest asks for signals day by day without recomputing anything.
     Each day's conditions are worked out once and shared by the decision and the daily record."""
 
-    def __init__(self, spec: StrategySpec, bars: Sequence[Bar]):
+    def __init__(self, spec: StrategySpec, bars: Sequence[Bar] | Columns):
         self.spec = spec
-        self.c = Columns(bars)
+        self.c = bars if isinstance(bars, Columns) else Columns(bars)  # Columns: already checked, cache shared
         self.dates, self.index = self.c.dates, self.c.index
         self._entry_conds = spec.entry.conditions if spec.entry else ()
         self._entry_bits = {}  # t -> bits; entry conditions never depend on a position
@@ -175,10 +175,10 @@ class Signals:
         return None if r is None else self.c.indicator(r.indicator, r.period)[t]
 
 
-def entry_signals(spec: StrategySpec, bars: Sequence[Bar]) -> list[bool]:
+def entry_signals(spec: StrategySpec, bars: Sequence[Bar] | Columns) -> list[bool]:
     """True on day t when the entry conditions hold at t's close (fill would be t+1's open)."""
     s = Signals(spec, bars)
-    return [s.entry(t) for t in range(len(bars))]
+    return [s.entry(t) for t in range(len(s.dates))]
 
 
 def exit_signals(spec: StrategySpec, bars: Sequence[Bar], entry_date: datetime.date,
