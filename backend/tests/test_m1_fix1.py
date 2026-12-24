@@ -37,7 +37,7 @@ def test_row_closed_during_the_call_saves_no_strategy(client, db, monkeypatch):
     def close():
         db.tables["agent_runs"][0].update(status="failed", error=quota.STALE_MESSAGE)
     use_hook_llm(monkeypatch, close, GOOD)
-    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold"})
+    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold, sell when it recovers"})
     run = db.tables["agent_runs"][0]
     assert run["status"] == "failed" and run["error"] == quota.STALE_MESSAGE
     assert not db.tables.get("strategies") and not db.tables.get("strategy_versions")
@@ -52,7 +52,7 @@ def test_row_closed_after_the_save_takes_the_strategy_back(client, db, monkeypat
         return out
     monkeypatch.setattr(strategist, "_save", save_then_close)
     use_llm(monkeypatch, GOOD)
-    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold"})
+    client.post("/strategist/runs", json={"idea": "Buy AAA when oversold, sell when it recovers"})
     assert db.tables["agent_runs"][0]["status"] == "failed"
     assert not db.tables["strategies"] and not db.tables["strategy_versions"]
 
@@ -152,7 +152,7 @@ def fill_up(db, n=24):
 def test_cap_is_checked_again_when_saving(client, db, monkeypatch):
     fill_up(db)  # 24: the check at the start passes
     use_hook_llm(monkeypatch, lambda: db.add("strategies", user_id=ME, name="late"), GOOD)
-    r = client.post("/strategist/runs", json={"idea": "Buy AAA when oversold"})
+    r = client.post("/strategist/runs", json={"idea": "Buy AAA when oversold, sell when it recovers"})
     assert r.status_code == 202
     run = db.tables["agent_runs"][0]
     assert run["status"] == "failed" and run["error"] == strategist.FULL_MESSAGE

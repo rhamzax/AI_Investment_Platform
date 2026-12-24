@@ -25,7 +25,7 @@ def test_all_stop_and_gain_is_refused_any_is_fine():
 def test_judge_refuses_then_accepts_the_corrected_reply():
     bad, good = {"kind": "spec", "spec": _spec("all", GAIN, STOP)}, {"kind": "spec", "spec": _spec("any", GAIN, STOP)}
     llm = FakeLLM(bad, good)
-    res = run_strategist(llm, "Buy apple whenever it drops more than 5%")
+    res = run_strategist(llm, "Buy apple whenever it drops more than 5%, sell after a 10% gain or a 5% loss")
     assert isinstance(res.outcome, Built) and res.tries == 2
     assert "Use \"any\"" in llm.calls[1][-1]["content"]  # the model was told why
 

@@ -55,7 +55,7 @@ def test_drops_5_percent_is_a_drop_rule_with_no_stop_loss():
         universe=["AAPL"], schedule="daily_after_close",
         entry={"all": [{"left": {"field": "close"}, "op": "<", "right": {"field": "close", "days_ago": 1, "times": 0.95}}]},
         exit={"any": [{"left": {"indicator": "rsi", "period": 14}, "op": ">", "right": {"value": 55}}]})))
-    res = run_strategist(llm, "Buy apple whenever it drops more than 5%")
+    res = run_strategist(llm, "Buy apple whenever it drops more than 5%, sell when it recovers")
     assert isinstance(res.outcome, Built)
     right = res.outcome.spec.entry.conditions[0].right
     assert (right.days_ago, right.times) == (1, 0.95)

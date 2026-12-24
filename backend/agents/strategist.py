@@ -19,7 +19,7 @@ from agents.llm import LLMConfigError, fallback_model, get_configured_llm
 from agents.prompts import STRATEGIST_SYSTEM_PROMPT
 from strategy.describe import describe
 from strategy.possible import problems
-from strategy.spec import SpecError, StrategySpec, parse_spec
+from strategy.spec import GainTargetPct, MaxHoldingDays, SpecError, StopLossPct, StrategySpec, parse_spec
 
 log = logging.getLogger(__name__)
 
@@ -282,6 +282,50 @@ def _judge(out, asked: bool) -> Questions | Built | Unsupported | list[str]:
     return Unsupported(reply.missing, spec)
 
 
+# ---- The sell rule must come from the user, never from the model ----
+
+_SELL_WORDS = re.compile(
+    r"\b(sell\w*|sold|exit\w*|close[sd]?\s+out|closing\s+out|take[sn]?\s+profits?|profit\w*|gain\w*|stop\w*|loss\w*|lose|lost"
+    r"|hold\w*\s+for|held\s+for|after\s+(?:\w+\s+)?(?:days?|weeks?|months?)|until|recover\w*|swing\w*|target\w*|rebound\w*|cash\s+out)\b", re.I)
+_NUMBER_WORDS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+    "eighteen nineteen twenty".split())}
+_NUMBER_WORDS.update({"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+                      "hundred": 100})
+SELL_QUESTION = ("When should it sell? For example: after a 10% gain, after a 5% loss or after 20 days.",)
+
+
+def _numbers_in(text: str) -> set[float]:
+    words = re.findall(r"\d+(?:\.\d+)?|[a-z]+", text.lower())
+    out = {float(w) for w in words if w[0].isdigit()}
+    vals = [_NUMBER_WORDS.get(w) for w in words]
+    out |= {float(v) for v in vals if v is not None}
+    out |= {float(a + b) for a, b in zip(vals, vals[1:]) if a and b and a % 10 == 0 and a >= 20 and b < 10}  # "twenty five"
+    return out
+
+
+def _made_up_sell_rule(request: str, spec: StrategySpec) -> str | None:
+    """A message for the model when a new daily_after_close idea has no sell words, or an exit number is not in the text."""
+    if spec.schedule != "daily_after_close":
+        return None
+    low = request.lower()
+    if not _SELL_WORDS.search(request):
+        return ('The idea has no sell rule and you made one up. Do not. Reply with kind "questions" and ask when it should sell, '
+                'with examples: after a 10% gain, after a 5% loss, after 20 days.')
+    nums = _numbers_in(request)
+    days = set(nums) | ({5.0, *(n * 5 for n in nums)} if re.search(r"\bweeks?\b", low) else set()) \
+        | ({21.0, *(n * 21 for n in nums)} if re.search(r"\bmonths?\b", low) else set()) \
+        | ({252.0, *(n * 252 for n in nums)} if re.search(r"\byears?\b", low) else set())
+    for c in spec.exit.conditions if spec.exit else ():
+        if isinstance(c, (MaxHoldingDays, StopLossPct, GainTargetPct)):
+            # shortcut: "swing" allows any day count, because the prompt names no default. Pin it once the prompt does.
+            ok = c.value in (days if isinstance(c, MaxHoldingDays) else nums) or (isinstance(c, MaxHoldingDays) and "swing" in low)
+            if not ok:
+                return (f'You made up {c.rule} {c.value}: the idea does not say that number. Do not. '
+                        'Reply with kind "questions" and ask when it should sell, with examples.')
+    return None
+
+
 def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None,
                    current_spec: StrategySpec | None = None, in_sample: InSample | dict | None = None,
                    before_call: Callable[[], None] | None = None, fallback_llm=None) -> StrategistResult:
@@ -301,6 +345,7 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
             {"role": "user", "content": _user_message(inp)}]
     structured = llm.with_structured_output(StrategistReply, include_raw=True)
     messages, usage = base, []
+    refused_sell = False
     on_fallback = busy = unrefused = False  # unrefused: a failed call that was not a 429/5xx, so it may have been billed
     for n in range(1, MAX_TRIES + 1):
         if before_call:
@@ -329,6 +374,11 @@ def run_strategist(llm, request: str, *, answers: Sequence[Answer] | None = None
             out = {"parsed": out}
         usage.append(_usage(out.get("raw"), on_fallback))
         verdict = _judge(out, inp.answers is not None)
+        if isinstance(verdict, Built) and inp.current_spec is None and inp.answers is None \
+                and (made_up := _made_up_sell_rule(inp.request, verdict.spec)):
+            if refused_sell or n == MAX_TRIES:  # asked once already, or no tries left: ask ourselves, never fail the idea
+                return StrategistResult(Questions(SELL_QUESTION), tuple(usage), n)
+            refused_sell, verdict = True, [made_up]
         if not isinstance(verdict, list):
             return StrategistResult(verdict, tuple(usage), n)
         messages = base + [{"role": "assistant", "content": _previous_output(out)},
