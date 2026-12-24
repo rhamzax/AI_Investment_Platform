@@ -15,8 +15,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "anthropic:claude-opus-5-6"
-GEMINI_FALLBACK = "google_genai:gemini-3.5-flash-lite"  # every agent, when nothing is set and there is no Anthropic key
+DEFAULT_MODEL = "google_genai:gemini-3.5-flash-lite"
 KEY_ENV = {"anthropic": "ANTHROPIC_API_KEY", "google_genai": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}
 ROLE_SETTING = {"strategist": "STRATEGIST_MODEL", "research": "RESEARCH_MODEL"}
 
@@ -30,8 +29,6 @@ def _setting(role: str) -> tuple[str, str]:
     for name in (ROLE_SETTING[role], "AGENT_MODEL"):
         if (value := os.environ.get(name, "").strip()):
             return name, value
-    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
-        return "default (no model set, no ANTHROPIC_API_KEY)", GEMINI_FALLBACK
     return "default", DEFAULT_MODEL
 
 
