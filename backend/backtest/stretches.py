@@ -1,6 +1,7 @@
 """M1-28 I1: the A/B/C date parts, stretch scores, the keep rule and the neighbour check.
 Code decides what is kept; agents only propose. Every number is read from a record that
 run_backtest wrote over A and B only (C is never passed in during a loop)."""
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal, localcontext
 from fractions import Fraction
 from math import sqrt
 from statistics import NormalDist, fmean, stdev
@@ -35,14 +36,30 @@ def _b(record: dict) -> tuple[list, int]:
     return [j + n * s // STRETCHES for s in range(STRETCHES + 1)], j
 
 
+_EXACT = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)  # Decimal products never round here
+
+
 def _score(values: list) -> Fraction:
-    """Return % minus max drawdown %, both from values[0], the close before the stretch's first day."""
-    vs = [Fraction(str(v)) for v in values]
-    peak, dd = vs[0], Fraction(0)
-    for v in vs:
-        peak = max(peak, v)
-        dd = max(dd, (peak - v) / peak)
-    return (vs[-1] / vs[0] - 1 - dd) * 100
+    """Return % minus max drawdown %, both from values[0], the close before the stretch's first day.
+    Exact: the deepest fall is found by comparing low/peak ratios as exact Decimal cross products, and
+    only that pair goes through Fraction (parsing every value as a Fraction was the slow part)."""
+    with localcontext(_EXACT):
+        vs = [Decimal(str(v)) for v in values]
+        if not vs[0] > 0:
+            raise ValueError("A stretch must start from a value above zero.")
+        peak = low = low_peak = vs[0]  # low / low_peak is the smallest value / running peak so far
+        for v in vs:
+            if v > peak:
+                peak = v
+            elif v * low_peak < low * peak:  # v/peak < low/low_peak; both peaks are > 0
+                low, low_peak = v, peak
+    first, last, low, low_peak = (Fraction(x) for x in (vs[0], vs[-1], low, low_peak))
+    return (last / first - 1 - (low_peak - low) / low_peak) * 100
+
+
+def _scores(record: dict, key: str) -> list:
+    bounds, _ = _b(record)
+    return [_score(record["days"][key][lo - 1:hi]) for lo, hi in zip(bounds, bounds[1:])]
 
 
 def stretch_scores(record: dict) -> dict:
@@ -50,10 +67,8 @@ def stretch_scores(record: dict) -> dict:
     the close before it, as the engine measures held_out. SPY gets the same measure, for display only."""
     bounds, _ = _b(record)
     d = record["days"]
-    pairs = list(zip(bounds, bounds[1:]))
-    return {"dates": [[d["dates"][lo], d["dates"][hi - 1]] for lo, hi in pairs],
-            "strategy": [_score(d["value"][lo - 1:hi]) for lo, hi in pairs],
-            "spy": [_score(d["spy"][lo - 1:hi]) for lo, hi in pairs]}
+    return {"dates": [[d["dates"][lo], d["dates"][hi - 1]] for lo, hi in zip(bounds, bounds[1:])],
+            "strategy": _scores(record, "value"), "spy": _scores(record, "spy")}
 
 
 def luck_chance(candidate: dict, current: dict) -> float:
@@ -77,7 +92,7 @@ def keep(candidate: dict, current: dict, adds_rule: bool, tried: int) -> str:
     5% x (1/2 + 1/6 + 1/12 + ...) < 5%, so all tries together keep a pure-luck change under 5% (alpha spending)."""
     if tried < 1:
         raise ValueError("tried counts this candidate, so it is at least 1.")
-    cand, cur = stretch_scores(candidate)["strategy"], stretch_scores(current)["strategy"]
+    cand, cur = _scores(candidate, "value"), _scores(current, "value")
     wins = sum(c > u + MARGIN for c, u in zip(cand, cur))
     if wins < (STRETCHES if adds_rule else STRETCHES - 1):
         return "too_few_stretches"
@@ -98,6 +113,6 @@ def neighbours(x: int | float) -> list:
 def fragile(neighbour_records: list, current: dict) -> bool:
     """True when any neighbour fails to beat the current version in 3 of 4 stretches (no margin).
     Neighbours that parse_spec or problems refused are skipped by the caller, not passed here."""
-    cur = stretch_scores(current)["strategy"]
-    return any(sum(c > u for c, u in zip(stretch_scores(r)["strategy"], cur)) < STRETCHES - 1
+    cur = _scores(current, "value")
+    return any(sum(c > u for c, u in zip(_scores(r, "value"), cur)) < STRETCHES - 1
                for r in neighbour_records)
