@@ -14,7 +14,7 @@ export type ImproveRunRow = {
   max_rounds: number;
   cost_cents: number;
   best_round: number | null;
-  // Scored once at the end. The shape inside is the backend's: read it only through `heldOutNumber`.
+  // Scored once. The shape inside is the backend's: read it only through `heldOutReturn`.
   held_out: Record<string, unknown> | null;
   held_out_uses: number | null;
   tried_total: number | null;
@@ -38,18 +38,18 @@ export type ImproveRoundRow = {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-// The four stretch scores (return % minus biggest fall %, in points) out of a saved `before`, `after` or `spy` blob.
-// ASSUMED shape: an array, or an object holding the array under `scores` or `strategy`. Anything else gives no numbers.
+// The four stretch scores (return % minus biggest fall %, in points) out of a saved `before`, `after` or `spy` blob: `{scores: [...]}`.
 export function stretchScores(blob: unknown): (number | null)[] {
-  const list = Array.isArray(blob) ? blob : isRecord(blob) ? (blob.scores ?? blob.strategy ?? blob.stretches) : null;
+  const list = isRecord(blob) ? blob.scores : null;
   const out = Array.isArray(list) ? list.map((x) => (x == null || Number.isNaN(Number(x)) ? null : Number(x))) : [];
   return [0, 1, 2, 3].map((i) => out[i] ?? null);
 }
 
-// One of the three held-out blocks (`original`, `winner`, `spy`): its return as a fraction. ASSUMED key `total_return`.
+// Held-out is `{start, end, winner, original}`; each block has `total_return` and `spy_return` as fractions.
+// SPY is the same for both blocks (same dates), so it is read from the winner's.
 export function heldOutReturn(held: ImproveRunRow["held_out"], who: "original" | "winner" | "spy"): number | null {
-  const block = held?.[who];
-  const v = isRecord(block) ? (block.total_return ?? block.return) : block;
+  const block = held?.[who === "spy" ? "winner" : who];
+  const v = isRecord(block) ? block[who === "spy" ? "spy_return" : "total_return"] : null;
   return typeof v === "number" ? v : null;
 }
 

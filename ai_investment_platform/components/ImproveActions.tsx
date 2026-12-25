@@ -57,7 +57,6 @@ export function ImproveStart({ strategyId, version, keepOn }: { strategyId: stri
           <RefreshCw size={20} strokeWidth={2} aria-hidden="true" />
           {sending === "once" ? "Starting…" : "Run once"}
         </button>
-        {/* ASSUMED path: M1-28 section 6 does not list the route that switches "Keep improving" on. */}
         <button
           type="button"
           disabled={sending !== null || keepOn}
@@ -95,6 +94,24 @@ export function StopButton({ runId, keepId }: { runId: string; keepId?: string |
 // Stops "Keep improving" when no run is going right now (it is waiting for tomorrow).
 export function StopKeepButton({ keepId }: { keepId: string }) {
   return <StopButton runId="" keepId={keepId} />;
+}
+
+// Scores the last dates for a finished "Keep improving" run. Slow, and every scoring makes the dates weaker evidence, so it says so first.
+export function ScoreButton({ runId }: { runId: string }) {
+  const { sending, error, send } = useSend();
+  return (
+    <div className="grid max-w-xl gap-3">
+      <p className="text-ink-secondary">
+        Your original test already showed these last dates, so this is not new evidence. Each time they are scored, a good result means less.
+      </p>
+      <button type="button" disabled={sending !== null} aria-busy={sending !== null} className={APP_PRIMARY} onClick={() => send("score", `/improve/${runId}/held-out`, {}, (s) => (s === 200 ? null : undefined))}>
+        <Check size={20} strokeWidth={2} aria-hidden="true" />
+        {sending ? "Scoring… this can take a minute" : "Score the last dates"}
+      </button>
+      <p role="status" className="text-ink-secondary empty:hidden">{sending ? "Testing both versions on the last dates. Keep this page open." : ""}</p>
+      <Error_ text={error} />
+    </div>
+  );
 }
 
 export function DecisionButtons({ runId }: { runId: string }) {
