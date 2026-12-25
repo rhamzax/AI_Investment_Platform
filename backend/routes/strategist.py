@@ -105,7 +105,7 @@ def start_run(user_id: str, kind: str, idea: str, tasks: BackgroundTasks,
 @router.post("/strategist/runs", status_code=202)
 def create_run(body: IdeaIn, tasks: BackgroundTasks, user: Annotated[CurrentUser, Depends(get_current_user)]):
     saved = get_client().table("strategies").select("id").eq("user_id", user.id).execute().data
-    if len(saved) >= MAX_SAVED_STRATEGIES:
+    if len(saved) >= MAX_SAVED_STRATEGIES and not quota.unlimited(user.id):
         return JSONResponse({"detail": f"You have {MAX_SAVED_STRATEGIES} saved strategies. Delete one to add another."},
                             status_code=409)
     return start_run(user.id, "idea", body.idea, tasks)
@@ -194,7 +194,8 @@ def _save(run: dict, user_id: str, built: Built) -> str | None:
         number, source = rows[0]["version"] + 1, "change"
     else:
         # The cap is checked again here: the check at the start was minutes ago.
-        if len(db.table("strategies").select("id").eq("user_id", user_id).execute().data) >= MAX_SAVED_STRATEGIES:
+        if len(db.table("strategies").select("id").eq("user_id", user_id).execute().data) >= MAX_SAVED_STRATEGIES \
+                and not quota.unlimited(user_id):
             raise _Full()
         strategy_id = created = db.table("strategies").insert({"user_id": user_id, "name": built.spec.name}) \
             .execute().data[0]["id"]

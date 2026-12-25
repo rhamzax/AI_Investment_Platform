@@ -11,18 +11,20 @@ const H2 = "text-sm font-semibold";
 const ROW = "flex items-center justify-between gap-4 py-3";
 
 // The bar is drawn from the stored counts. The words beside it carry the same information.
-function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
+function Meter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
   return (
     <li className="grid gap-2 py-3">
       <div className="flex justify-between gap-4">
         <span>{label}</span>
         <span className="tabular-nums">
-          {limit - used} of {limit} left
+          {limit == null ? `${used} used, no limit` : `${Math.max(0, limit - used)} of ${limit} left`}
         </span>
       </div>
-      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-neutral-surface">
-        <div className="h-full rounded-full bg-ink" style={{ width: `${(used / limit) * 100}%` }} />
-      </div>
+      {limit == null ? null : (
+        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-neutral-surface">
+          <div className="h-full rounded-full bg-ink" style={{ width: `${Math.min(1, used / limit) * 100}%` }} />
+        </div>
+      )}
     </li>
   );
 }
@@ -58,7 +60,7 @@ export default async function UsagePage() {
           <ul className="divide-y divide-line">
             <li className={ROW}>
               <span>Saved strategies</span>
-              <span className="tabular-nums">{usage.saved.used} of {usage.saved.limit}</span>
+              <span className="tabular-nums">{usage.saved.limit == null ? `${usage.saved.used}, no limit` : `${usage.saved.used} of ${usage.saved.limit}`}</span>
             </li>
             <li className={ROW}>
               <span>Longest idea</span>

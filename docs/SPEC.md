@@ -124,6 +124,8 @@ Every idea costs you model fees, so limits exist from the first sign-up.
 | Idea length | 1,000 characters |
 | Total model spend, all users | $5 a day, then new ideas pause until tomorrow. Backtests keep working |
 
+An account can be freed from the first three limits by setting `no_limits` on it in Supabase (Hamza's is, 2026-12-24). It still has the shared model spend limit, one running test at a time and the idea length.
+
 ### 3.6 Company view
 A page only you can open: the 14 agents, who is working, a timeline of A2A messages, and cost, read from `.company/messages.jsonl`.
 

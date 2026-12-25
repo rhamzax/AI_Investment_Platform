@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 
 const LINK_ROW = "flex min-h-11 items-center justify-between gap-4 py-3";
 
+const left = (u: { used: number; limit: number | null }) => (u.limit == null ? "No limit" : `${Math.max(0, u.limit - u.used)} of ${u.limit}`);
+
 // Section 9 of the approved pages. Download and delete have no backend yet, so they are left out.
 export default async function AccountPage() {
   const db = await createClient();
@@ -39,7 +41,7 @@ export default async function AccountPage() {
                   <Link href="/usage" className={LINK_ROW}>
                     <span className="font-semibold">{label as string}</span>
                     <span className="flex items-center gap-2 tabular-nums">
-                      {(u as typeof usage.ideas).limit - (u as typeof usage.ideas).used} of {(u as typeof usage.ideas).limit}
+                      {left(u as typeof usage.ideas)}
                       <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-ink-secondary" />
                     </span>
                   </Link>

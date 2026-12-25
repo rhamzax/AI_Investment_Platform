@@ -59,17 +59,19 @@ export async function fetchVersionById(db: SupabaseClient, id: string): Promise<
 // Today is the UTC day, as in the `usage` table. Limits are the ones in M1-4 (10 ideas, 50 tests, 25 strategies).
 export async function fetchUsage(db: SupabaseClient): Promise<UsageRow> {
   const today = new Date().toISOString().slice(0, 10);
-  const [used, saved] = await Promise.all([
+  const [used, saved, me] = await Promise.all([
     db.from("usage").select("kind, n").eq("day", today),
     db.from("strategies").select("id", { count: "exact", head: true }),
+    db.auth.getUser(),
   ]);
   if (used.error) fail(used.error);
   if (saved.error) fail(saved.error);
   const n = (kind: string) => (used.data ?? []).filter((r) => r.kind === kind).reduce((sum, r) => sum + Number(r.n), 0);
+  const free = me.data.user?.app_metadata?.no_limits === true; // display only: the backend decides
   return {
-    ideas: { used: n("strategist"), limit: 10 },
-    backtests: { used: n("backtest"), limit: 50 },
-    saved: { used: saved.count ?? 0, limit: 25 },
+    ideas: { used: n("strategist"), limit: free ? null : 10 },
+    backtests: { used: n("backtest"), limit: free ? null : 50 },
+    saved: { used: saved.count ?? 0, limit: free ? null : 25 },
     idea_chars: 1000,
   };
 }

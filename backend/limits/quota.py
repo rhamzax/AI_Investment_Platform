@@ -13,6 +13,7 @@ STALE_AFTER = timedelta(minutes=5)
 STALE_MESSAGE = "That run took too long, run it again"
 RESTART_MESSAGE = "Server restarted, run it again"
 UNIQUE_VIOLATION = "23505"
+NO_LIMIT = 1_000_000_000
 
 
 class JobRunning(Exception):
@@ -24,8 +25,26 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def unlimited(user_id: str) -> bool:
+    """True for an account Hamza has freed from the per-account limits (app_metadata.no_limits, which only the
+    secret key can write). The shared daily spend cap still holds. A failed lookup keeps the limit."""
+    try:
+        user = get_client().auth.admin.get_user_by_id(user_id).user
+        return user.app_metadata.get("no_limits") is True
+    except Exception:
+        log.warning("Could not check whether an account has limits", exc_info=True)
+        return False
+
+
 def take(user_id: str, kind: str | None, limit: int, cents: Decimal = Decimal(0)) -> str:
     """'ok', 'user_limit' or 'spend_limit'. kind None reserves spend only."""
+    result = _take(user_id, kind, limit, cents)
+    if result == "user_limit" and unlimited(user_id):
+        result = _take(user_id, kind, NO_LIMIT, cents)  # still counted, so the pages show what was used
+    return result
+
+
+def _take(user_id: str, kind: str | None, limit: int, cents: Decimal) -> str:
     result = get_client().rpc("take_quota", {"p_user": user_id, "p_kind": kind, "p_limit": limit,
                                              "p_cents": str(cents)}).execute().data
     if result not in ("ok", "user_limit", "spend_limit"):

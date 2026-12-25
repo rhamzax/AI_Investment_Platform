@@ -136,9 +136,9 @@ export type AgentRunRow = {
 
 // Counts from the `usage` and `strategies` tables, with the limits from M1-4.
 export type UsageRow = {
-  ideas: { used: number; limit: number };
-  backtests: { used: number; limit: number };
-  saved: { used: number; limit: number };
+  ideas: { used: number; limit: number | null }; // null: no limit
+  backtests: { used: number; limit: number | null }; // null: no limit
+  saved: { used: number; limit: number | null }; // null: no limit
   idea_chars: number;
 };
 
