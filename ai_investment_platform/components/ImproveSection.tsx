@@ -6,16 +6,20 @@ import { createClient } from "@/lib/supabase/server";
 import { day } from "@/lib/format";
 import { fetchImproveOverview, fetchRunningImprove, read } from "@/lib/queries";
 
+export function ImproveNotSetUp() {
+  return (
+    <section role="status" className="grid gap-1 rounded-2xl border border-line bg-card p-5">
+      <h2 className="text-base font-semibold">Improving isn’t set up yet</h2>
+      <p className="text-ink-secondary">The database is missing the tables the improving agent needs. Everything else works.</p>
+    </section>
+  );
+}
+
 // "Improve this strategy", on a tested version. Missing tables show the same plain notice as the rest of the app.
 export async function ImproveSection({ strategyId, version }: { strategyId: string; version: number }) {
   const loaded = await read(async () => fetchImproveOverview(await createClient(), strategyId));
   if (!loaded.ready) {
-    return (
-      <section role="status" className="grid gap-1 rounded-2xl border border-line bg-card p-5">
-        <h2 className="text-base font-semibold">Improving isn’t set up yet</h2>
-        <p className="text-ink-secondary">The database is missing the tables the improving agent needs. Everything else works.</p>
-      </section>
-    );
+    return <ImproveNotSetUp />;
   }
   const { runs, keepId, tried } = loaded.data;
   return (

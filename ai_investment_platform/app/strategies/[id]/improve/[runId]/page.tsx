@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { WorkingOnIt } from "@/components/BuildProgress";
 import { Disclaimer } from "@/components/Disclaimer";
 import { DecisionButtons, ScoreButton, StopButton } from "@/components/ImproveActions";
-import { NotSetUp } from "@/components/NotSetUp";
+import { ImproveNotSetUp } from "@/components/ImproveSection";
 import { Poller, SlowNotice } from "@/components/Poller";
 import { Chip } from "@/components/StrategyBits";
 import { day, NONE, signedPct, signedPoints, tone } from "@/lib/format";
@@ -122,7 +122,7 @@ export default async function ImproveRunPage({ params }: { params: Promise<{ id:
   if (!loaded.ready) {
     return (
       <div className={WRAP}>
-        <NotSetUp />
+        <ImproveNotSetUp />
       </div>
     );
   }
@@ -133,6 +133,7 @@ export default async function ImproveRunPage({ params }: { params: Promise<{ id:
   const warnings = result?.backtest ? shownWarnings(result.backtest) : [];
   const winner = run.best_round != null;
   const uses = run.held_out_uses ?? 0;
+  const beatOriginal = (heldOutReturn(run.held_out, "winner") ?? -Infinity) > (heldOutReturn(run.held_out, "original") ?? Infinity);
   const awaitingScore = !!run.keep_id && run.status === "done" && winner && !run.held_out;
 
   return (
@@ -204,7 +205,7 @@ export default async function ImproveRunPage({ params }: { params: Promise<{ id:
             </>
           ) : (
             <>
-              <h2 id="end" className={H2}>{run.held_out ? "A better version, on past dates" : awaitingScore ? "A candidate, not yet scored on the last dates" : "Stopped before the last dates were scored"}</h2>
+              <h2 id="end" className={H2}>{run.held_out ? (beatOriginal ? "It beat your original on the last dates" : "It did not beat your original on the last dates") : awaitingScore ? "A candidate, not yet scored on the last dates" : "Stopped before the last dates were scored"}</h2>
               <p className="max-w-xl text-ink-secondary">
                 {stopText(run.stop_reason, run.max_rounds)} Doing better on past dates does not mean it will do better from here.
               </p>
