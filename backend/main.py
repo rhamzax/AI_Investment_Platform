@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import uuid
@@ -15,8 +16,9 @@ from db.client import get_client
 from ingestion.base import ensure_ticker
 from ingestion.daily_price import sync_daily_prices
 from ingestion.validate import resolve_ticker
+from improve.start import starter
 from limits.quota import sweep_running
-from routes import backtests, market, paper, strategies, strategist
+from routes import backtests, improve, market, paper, strategies, strategist
 
 logging.basicConfig(level=logging.INFO)
 
@@ -27,7 +29,9 @@ async def lifespan(_app: FastAPI):
         sweep_running()  # nothing can still be running after a restart
     except Exception:
         logging.exception("Startup sweep failed")
+    daily = asyncio.create_task(starter())  # "Keep improving": wakes at a fixed interval inside this process
     yield
+    daily.cancel()
 
 
 # The docs pages answer without a token, so they are off unless ENABLE_API_DOCS=1 (local work only).
@@ -37,6 +41,7 @@ app = FastAPI(title="Agentum", lifespan=lifespan, docs_url="/docs" if _docs else
 app.include_router(backtests.router)
 app.include_router(strategies.router)
 app.include_router(strategist.router)
+app.include_router(improve.router)
 app.include_router(paper.router)
 app.include_router(market.router)
 
