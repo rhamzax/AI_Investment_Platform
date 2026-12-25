@@ -1,10 +1,12 @@
-"""Watch the company work. Refreshes every 2 seconds, Ctrl+C to close.
+"""Watch the company work. In a terminal it refreshes every 2 seconds, Ctrl+C to close.
+Piped, or with --once, it prints once and exits.
 
-    python -m company.status
+    python -m company.status [--once]
 """
 
 import json
 import os
+import sys
 import time
 
 from company.roster import STATE_DIR, employees, model_for
@@ -32,7 +34,10 @@ def screen() -> str:
     return "\n".join(lines)
 
 
-if __name__ == "__main__":
+def main(argv: list[str], interactive: bool) -> None:
+    if "--once" in argv or not interactive:  # piped output or --once: print one screen and exit
+        print(screen())
+        return
     try:
         while True:
             text = screen()
@@ -41,3 +46,7 @@ if __name__ == "__main__":
             time.sleep(2)
     except KeyboardInterrupt:
         pass
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:], sys.stdout.isatty())

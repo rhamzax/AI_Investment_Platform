@@ -20,12 +20,22 @@ python -m company.status
 
 Shows who is working, on what, for how long, and the files each one has changed. Finished work, with time and cost, is in `.company/messages.jsonl`.
 
+In a terminal it refreshes every 2 seconds until Ctrl+C. Agents and scripts should use `python -m company.status --once`: it also prints once and exits whenever its output is piped, so no copy is left running.
+
 Each role has its own copy of the repo in `.company/worktrees/<role>`, on its own branch named `<role>/<task-id>`, so two roles cannot overwrite each other. The orchestrator commits each role's work there, has it reviewed, then merges it into `v2`. To see who did what:
 
 ```
 git log --graph --oneline --all
 git diff v2...backend-engineer/M0-2
 ```
+
+## Run the backend tests
+
+```
+python scripts/test_backend.py
+```
+
+Splits the backend tests over up to 5 pytest processes (slow files get their own), prints each group's summary and the full output of failing groups, and exits non-zero if any group fails or collects nothing. While working, run only the test files you touched (`cd backend && pytest tests/test_x.py`); run the full suite once at the end.
 
 ## Test the messaging for free
 
